@@ -10,7 +10,7 @@ const T = (id: string, over: Partial<Task> = {}): Task => ({
 });
 const S = (...tasks: Task[]): ScheduleState => ({ ...EMPTY_SCHEDULE, tasks });
 const row = (element: string, storey = 'Level 1', cls = 'IfcWall'): QuantityRow => ({
-  element, name: element, cls, storey, material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1,
+  element, mesh: element, name: element, cls, storey, material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1,
 });
 
 describe('fechas efectivas', () => {

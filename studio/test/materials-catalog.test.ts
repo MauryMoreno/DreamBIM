@@ -4,7 +4,7 @@ import { LAYER_COLORS } from '../src/composer/stack';
 import { catalog, matchRule, modelColor, usage, type CatalogNode } from '../src/materials/catalog';
 
 const row = (element: string, over: Partial<QuantityRow> = {}): QuantityRow => ({
-  element, name: element, cls: 'IfcWall', storey: 'Level 1', material: 'x', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 2, ...over,
+  element, mesh: element, name: element, cls: 'IfcWall', storey: 'Level 1', material: 'x', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 2, ...over,
 });
 
 const lib = (code: string, name = code, over: Partial<CatalogNode> = {}): CatalogNode => ({

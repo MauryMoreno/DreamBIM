@@ -141,7 +141,7 @@ export class ViewerAppearance {
         else if (inHov.has(o)) hl = this.hoverMat;
         if (this.xray) mat = this.ghostMat;
         else if (this.style !== 'wireframe' && this.isCut(o)) mat = this.cutMat;
-        else mat = this.styleMats.get(this.colorOverride.materialFor(this.elementPathOf(o)) ?? base, this.style);
+        else mat = this.styleMats.get(this.colorOverride.materialFor(this.elementPathOf(o), o.userData.path) ?? base, this.style);
       } else if (o instanceof THREE.Line) {
         if (inSel.has(o)) mat = this.selectLineMat;
       }

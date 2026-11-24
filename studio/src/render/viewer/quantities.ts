@@ -8,11 +8,13 @@ import type { ViewerCore } from './core';
 
 export interface QuantityRow {
   element: string; // element path
+  /** Path of the drawn mesh (a part of the element); the element itself when it has no mesh. */
+  mesh: string;
   name: string;
   cls: string;
   storey: string;
   material: string;
-  /** `code` of the effective material (the element's or, if it has none, the mesh's); null if none. */
+  /** `code` of the effective material (the mesh's or, if it has none, the element's); null if none. */
   materialCode: string | null;
   /** Mesh box in world space: [minX, minY, minZ, maxX, maxY, maxZ] in metres. */
   box: WorldBox;
@@ -46,10 +48,11 @@ export class ViewerQuantities {
       const node = this.core.nodes.get(o.userData.path);
       const elNode = this.core.nodes.get(element.userData.path);
       const storey = ancestorWithClass(element, 'IfcBuildingStorey');
-      const mat = (elNode?.attributes['bsi::ifc::material'] ?? node?.attributes['bsi::ifc::material']) as any; // the element's wins over the mesh's
+      const mat = (node?.attributes['bsi::ifc::material'] ?? elNode?.attributes['bsi::ifc::material']) as any; // the mesh's wins over the element's
       const desc = node?.attributes['bsi::ifc::prop::Description'];
       rows.push({
         element: element.userData.path,
+        mesh: o.userData.path,
         name: elNode?.name ?? '',
         cls: element.userData.ownClass ?? element.userData.cls ?? 'Unclassified',
         storey: storey ? this.core.nodes.get(storey.userData.path)?.name ?? '' : 'No storey',

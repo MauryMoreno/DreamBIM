@@ -6,11 +6,12 @@ import { fileName } from '../model/open';
 import { NOT_EDITABLE } from '../ribbon/filemenu';
 import { BASE_URI, ForeignSession, importsFor } from '../modeling/foreign';
 import type { MaterialDef } from '../materials/state';
-import { K_DENSITY, materialNodes, modelColor, type MaterialNode } from '../materials/nodes';
-import { assignTo, checkDef, clearKeys, defChanges, elementMaterial, newMaterialNode, OVERRIDABLE_KEYS, writeAttrs, type AssignTarget } from '../materials/overs';
+import { K_DENSITY, K_DIFFUSE, K_OPACITY, materialNodes, modelColor, type MaterialNode } from '../materials/nodes';
+import { assignTo, checkDef, clearKeys, defChanges, elementMaterial, newMaterialNode, OVERRIDABLE_KEYS, syncPresentation, writeAttrs, type AssignTarget } from '../materials/overs';
 import { emptyAssignment } from '../costs/assign';
 import type { EditSession } from '../modeling/session';
 import type { DocumentContext } from './context';
+import { LibraryMaterials } from './library-materials';
 import { OverEdit, OverResult, DOCUMENT_LAYER } from './shared';
 
 /** Empty material library; the material keys bring their standard schemas when added. */
@@ -29,8 +30,30 @@ function withNode(lib: IfcxFile, node: IfcxNode, keys: string[]): IfcxFile {
   return { ...lib, imports: importsFor(lib, keys), schemas, data: [...lib.data, node] };
 }
 
+const PENDING_EDIT = 'Assign this material to a part first: the model imports its file then';
+
 export class MaterialsService {
-  constructor(private readonly ctx: DocumentContext) {}
+  /** The library's materials file (read without the model importing it). */
+  private readonly library: LibraryMaterials;
+
+  constructor(private readonly ctx: DocumentContext) {
+    this.library = new LibraryMaterials(ctx);
+  }
+
+  /** Reads the library's materials file, so that its materials show up (pending) before the model imports it. */
+  loadLibrary(): Promise<void> {
+    return this.library.load();
+  }
+
+  /** Materials the model defines itself (not in the library file) and whether the library file was not found. */
+  libraryStatus(): { ownMaterials: number; libraryMissing: boolean } {
+    return this.library.status(this.composedMaterialNodes);
+  }
+
+  /** The reason not to edit a material that is only pending (its file is not imported yet), or null. */
+  private pendingGuard(code: string | null): string | null {
+    return code !== null && this.materialNodes.some((n) => n.def.code === code && n.pending) ? PENDING_EDIT : null;
+  }
 
   /**
    * The assignments of the legacy `*.materials.ifcx` move to `inherits.material` in the over
@@ -40,7 +63,7 @@ export class MaterialsService {
   async migrateLegacyAssignments(s: EditSession, assign: Record<string, string>, file: string): Promise<void> {
     const result = this.ctx.state.shown?.result;
     if (!result) return;
-    const nodes = this.materialNodes;
+    const nodes = this.composedMaterialNodes;
     const elements = this.elementsByEditPath(result);
     const made = new Map<string, string>();
     let overs = this.docOvers();
@@ -72,8 +95,17 @@ export class MaterialsService {
     this.ctx.d.toast(`Converted ${converted} material assignment${converted === 1 ? '' : 's'} from ${file}; its colors are no longer used`, 'info');
   }
 
+  /** The materials of the model plus those of the library file it does not import yet (`pending`). */
+  get materialNodes(): (MaterialNode & { overridden: string[]; pending?: boolean })[] {
+    const composed = this.composedMaterialNodes;
+    if (!composed.length && !this.ctx.state.shown?.result) return [];
+    const have = new Set(composed.map((n) => n.def.code));
+    const pending = this.library.nodes.filter((n) => !have.has(n.def.code)).map((n) => ({ ...n, pending: true }));
+    return [...composed, ...pending].sort((a, b) => a.def.name.localeCompare(b.def.name));
+  }
+
   /** The materials of the shown model (IFCX nodes), with what the document overrides of each one. */
-  get materialNodes(): (MaterialNode & { overridden: string[] })[] {
+  private get composedMaterialNodes(): (MaterialNode & { overridden: string[] })[] {
     const result = this.ctx.state.shown?.result;
     if (!result?.provenance) return [];
     return materialNodes(result, (src) => this.isDocumentSource(src)).map((n) => {
@@ -205,7 +237,7 @@ export class MaterialsService {
   private async placeInLibrary(node: IfcxNode, overs: IfcxNode[], result: ComposeResult): Promise<OverEdit | string> {
     const s = this.ctx.state.current;
     if (!s) return NOT_EDITABLE;
-    const nodes = this.materialNodes.filter((n) => n.site === 'library' && n.source.location);
+    const nodes = this.composedMaterialNodes.filter((n) => n.site === 'library' && n.source.location);
     const first = result.provenance.sources.find((src) => nodes.some((n) => n.source === src));
     const keys = Object.keys(node.attributes ?? {});
     if (first?.location) {
@@ -227,6 +259,8 @@ export class MaterialsService {
   setMaterial(code: string | null, def: MaterialDef): Promise<boolean> {
     const next: MaterialDef = { ...def, name: def.name.trim(), code: def.code.trim() };
     return this.overChange(code === null ? 'New Material' : 'Change Material', async (overs, result) => {
+      const guard = this.pendingGuard(code);
+      if (guard) return guard;
       const bad = checkDef(next);
       if (bad) return bad;
       const nodes = this.materialNodes;
@@ -249,6 +283,7 @@ export class MaterialsService {
   /** Removes the overs of this material in the document and restores what its file says. false if there were none. */
   resetMaterial(code: string): Promise<boolean> {
     return this.overChange('Reset Material', (overs) => {
+      if (this.pendingGuard(code)) return overs;
       const node = this.materialNodes.find((n) => n.def.code === code);
       if (!node || !node.overridden.length) return overs;
       return this.withoutOver(node, overs);
@@ -269,6 +304,7 @@ export class MaterialsService {
   /** Moves this material's overrides in the document to its library and removes them from the document. */
   promoteMaterial(code: string): Promise<boolean> {
     return this.overChange('Change Material in Library', async (overs, result) => {
+      if (this.pendingGuard(code)) return overs;
       const node = this.materialNodes.find((n) => n.def.code === code);
       if (!node || !node.overridden.length) return overs;
       if (node.site === 'readonly') return 'This material comes from a file Dream BIM cannot write';
@@ -293,6 +329,8 @@ export class MaterialsService {
   async duplicateMaterial(code: string): Promise<string | null> {
     let made: string | null = null;
     const ok = await this.overChange('Duplicate Material', (overs, result) => {
+      const guard = this.pendingGuard(code);
+      if (guard) return guard;
       const src = this.materialNodes.find((n) => n.def.code === code);
       if (!src) return overs;
       const taken = new Set(this.materialNodes.map((n) => n.def.code));
@@ -308,6 +346,8 @@ export class MaterialsService {
   /** Removes the material and its assignment to the elements, in a single step. */
   deleteMaterial(code: string): Promise<boolean> {
     return this.overChange('Delete Material', async (overs, result) => {
+      const guard = this.pendingGuard(code);
+      if (guard) return guard;
       const node = this.materialNodes.find((n) => n.def.code === code);
       const users = this.usersOf(result, node, code);
       if (!node && !users.length) return overs;
@@ -335,7 +375,18 @@ export class MaterialsService {
       let out = overs;
       for (const p of paths) {
         const n = elements.get(p);
-        if (n) out = assignTo(out, p, target, elementMaterial(n, result));
+        if (!n) continue;
+        out = assignTo(out, p, target, elementMaterial(n, result));
+        if (code === null || node) {
+          const why = result.provenance.explain(n);
+          out = syncPresentation(out, p, node?.def ?? null, { diffuse: why[K_DIFFUSE]?.kind === 'local', opacity: why[K_OPACITY]?.kind === 'local' });
+        }
+      }
+      if (node?.pending && out !== overs) {
+        // the first assignment of a library material imports its file into the model, in the same history step
+        const imp = this.library.importFor(node.source.location!);
+        if (typeof imp === 'string') return imp;
+        return { ...imp, overs: out };
       }
       return out;
     });

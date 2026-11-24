@@ -1,7 +1,7 @@
 // What the workspace can ask for: each panel and mode receives its commands, and here they are connected
 // to the document controller and to the disk. The workspace knows neither of the two.
 
-import { listLibrary, saveLibraryFolder, savedLibraryFolder } from '../library/disk';
+import { listLibrary, saveLibraryFolder, saveMaterialsLibraryFile, savedLibraryFolder } from '../library/disk';
 import { pickQuoteFile, readQuoteFile } from '../costs/disk';
 import { errorMessage, fileName } from '../model/open';
 import { pickScheduleFile, saveScheduleFile } from '../schedule/disk';
@@ -13,7 +13,7 @@ import { toast } from '../shell/toast';
 import { openModelWindow } from '../shell/windows';
 import type { AssistantPanel, WorkspaceOptions } from '../workspace/workspace';
 import type { DocumentFlow } from './documents';
-import { pickLibraryFolderOrWarn } from './pickers';
+import { pickLibraryFolderOrWarn, pickModelOrWarn } from './pickers';
 import { exitApp } from './window';
 
 export interface WorkspaceWiring {
@@ -42,6 +42,14 @@ export function workspaceOptions(w: WorkspaceWiring): WorkspaceOptions<Viewer> {
       duplicateMaterial: (code) => doc().duplicateMaterial(code),
       deleteMaterial: (code) => doc().deleteMaterial(code),
       assignMaterial: (paths, code, label) => doc().assignMaterial(paths, code, label),
+      loadLibrary: () => doc().loadLibraryMaterials(),
+      libraryStatus: () => doc().libraryStatus(),
+      chooseLibrary: async () => {
+        const path = await pickModelOrWarn();
+        if (!path) return;
+        saveMaterialsLibraryFile(path);
+        await doc().loadLibraryMaterials();
+      },
       confirm: askConfirm,
     },
     schedule: {
@@ -63,6 +71,7 @@ export function workspaceOptions(w: WorkspaceWiring): WorkspaceOptions<Viewer> {
     assistant: w.assistant,
     fileMenu: {
       onOpen: () => void w.flow.openDialog(),
+      ...(w.flow.canImportIfc() ? { onImportIfc: () => void w.flow.importIfcDialog() } : {}),
       onSave: () => void doc().save(),
       onSaveAs: () => void doc().saveAs(),
       canSave: () => doc().session !== null,

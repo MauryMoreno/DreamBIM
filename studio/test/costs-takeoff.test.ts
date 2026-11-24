@@ -5,7 +5,7 @@ import { elementMeasures, valueOf, type ElementMeasures } from '../src/costs/tak
 import type { MaterialDef } from '../src/materials/state';
 
 const row = (element: string, over: Partial<QuantityRow> = {}): QuantityRow => ({
-  element, name: element, cls: 'IfcWall', storey: 'Level 1', material: '', materialCode: null,
+  element, mesh: element, name: element, cls: 'IfcWall', storey: 'Level 1', material: '', materialCode: null,
   box: [0, 0, 0, 4, 0.2, 3], volume: 2.4, area: 30, ...over,
 });
 const none: MaterialDef[] = [];

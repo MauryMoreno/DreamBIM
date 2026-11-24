@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { promptFor } from '../src/photoreal/presets';
 import { svgIcon } from '../src/shell/icons';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -143,6 +144,10 @@ function mount(extra: Partial<WorkspaceOptions<FakeViewer>> = {}) {
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const action = (a: string) => $<HTMLButtonElement>(`button[data-action="${a}"]`);
+const pickRender = (name: string) => {
+  action('render').click();
+  [...document.querySelectorAll<HTMLElement>('.ribbon-menu [role="menuitemradio"]')].find((i) => i.textContent === name)!.click();
+};
 const tabLabels = () => [...document.querySelectorAll('.ws-tab .ws-tab-label')].map((t) => t.textContent);
 const activeTab = () => $('.ws-tab.active .ws-tab-label').textContent;
 const key = (k: string, target: EventTarget = document.body) =>
@@ -353,6 +358,63 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
     expect(action('walk').getAttribute('aria-pressed')).toBe('false');
     action('screenshot').click();
     expect(fake.named('screenshot')).toHaveLength(1);
+  });
+
+  it('Render without a model shows a notice and does not open the panel', () => {
+    mount();
+    pickRender('Day — Clear Sky');
+    expect(document.querySelector('.toast')?.textContent).toContain('Open a model to render it');
+    expect(document.querySelector('.render-panel')).toBeNull();
+  });
+
+  it('Render with a model and no key opens the settings with the capture', async () => {
+    localStorage.clear();
+    const { ws, fake } = mount();
+    ws.setModel(wall);
+    pickRender('Day — Clear Sky');
+    await vi.waitFor(() => expect(document.querySelector('.render-panel')).not.toBeNull());
+    expect(fake.named('screenshot').length).toBeGreaterThan(0);
+    expect(document.querySelector<HTMLImageElement>('.render-capture')!.src).toBe('data:image/png;base64,');
+    document.querySelector('.modal-scrim')?.remove();
+  });
+
+  it('Render ▾ with a saved key renders the chosen type over the view; moving the camera goes back to 3D', async () => {
+    localStorage.setItem('ifcx.render.byteplus.v1', JSON.stringify({ apiKey: 'k', model: 'm', prompt: 'brick', preset: 'night' }));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: [{ b64_json: 'iVBORw0' }] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const { ws } = mount();
+      ws.setModel(wall);
+      // the saved default (night) is the one marked in the menu
+      action('render').click();
+      const checked = document.querySelector('.ribbon-menu [role="menuitemradio"][aria-checked="true"]');
+      expect(checked?.textContent).toBe('Night — Lights On');
+      action('render').click(); // closes the menu
+      pickRender('Blue Hour — Lights On');
+      await vi.waitFor(() => expect(document.querySelector('.ws-view .render-overlay-image')).not.toBeNull());
+      expect(document.querySelector('.render-panel')).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      // the default render type's prompt plus the additional instructions
+      const sent = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+      expect(sent.prompt).toBe(promptFor('dusk', 'brick'));
+      expect(JSON.parse(localStorage.getItem('ifcx.render.byteplus.v1')!).preset).toBe('dusk'); // the chosen type becomes the default
+      expect(document.querySelector('.render-overlay-bar')).not.toBeNull();
+      action('front').click(); // the camera changes
+      await vi.waitFor(() => expect(document.querySelector('.render-overlay')).toBeNull());
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
+
+  it('Render Settings always opens the settings, even with a saved key', async () => {
+    localStorage.setItem('ifcx.render.byteplus.v1', JSON.stringify({ apiKey: 'k', model: 'm', prompt: '' }));
+    const { ws } = mount();
+    ws.setModel(wall);
+    action('renderSettings').click();
+    await vi.waitFor(() => expect(document.querySelector('.render-panel')).not.toBeNull());
+    document.querySelector('.modal-scrim')?.remove();
+    localStorage.clear();
   });
 
   it('atajos F, 1–4, X, C, G, S, P y Esc sincronizan la cinta; se ignoran al escribir', () => {
@@ -2879,6 +2941,8 @@ describe('mountWorkspace: modo Materials', () => {
     expect($('.ws-right .mat-editor')).toBeTruthy();
     expect($('.ws-library .mat-usage')).toBeTruthy();
     expect($('.ws-left .mode-empty')).toBeNull();
+    expect(overrides(fake).at(-1) ?? null).toBeNull(); // Material Colors starts off
+    action('matColors').click();
     expect(overrides(fake).at(-1)).toBeTypeOf('function');
     ws.setMode('model');
     expect(overrides(fake).at(-1)).toBeNull();
@@ -2886,11 +2950,31 @@ describe('mountWorkspace: modo Materials', () => {
     expect(overrides(fake).at(-1)).toBeTypeOf('function');
   });
 
-  it('la cinta de Materials tiene sus botones y Material Colors arranca pulsado', () => {
+  it('a Usage row selects its elements in the model and its right click offers Hide/Isolate', () => {
+    const { ws, fake } = mountMat();
+    ws.setModel(wall);
+    const w = firstElementWithClass(wall.result.root!)!;
+    fake.quantitiesOut = [{
+      element: w.path, mesh: w.path, name: '', cls: 'IfcWall', storey: 'Level 1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1,
+    }];
+    ws.setMode('materials');
+    const usageRow = $<HTMLElement>('.mat-usage-row');
+    usageRow.click();
+    expect(fake.last('select')).toEqual(['select', w.path]); // the workspace selection, not only a highlight
+    usageRow.dispatchEvent(new MouseEvent('contextmenu', { clientX: 50, clientY: 60, bubbles: true, cancelable: true }));
+    const items = [...document.querySelectorAll<HTMLButtonElement>('.ribbon-menu [role="menuitem"]')];
+    expect(items.map((b) => b.firstChild!.textContent)).toEqual(['Isolate Category', 'Hide Category', 'Isolate Element', 'Hide Element']);
+    items.find((b) => b.textContent?.startsWith('Isolate Element'))!.click();
+    expect([...(fake.last('setTemporary')![1] as TemporaryView).isolate!]).toEqual([w.path]);
+  });
+
+  it('the Materials ribbon has its buttons and Material Colors starts unpressed', () => {
     const { ws, fake } = mountMat();
     ws.setMode('materials');
     expect(['matNew', 'matAssign', 'matRule', 'matColors'].every((a) => !!action(a))).toBe(true);
-    expect(action('matColors').getAttribute('aria-pressed')).toBe('true');
+    expect(action('matColors').getAttribute('aria-pressed')).toBe('false');
+    action('matColors').click();
+    expect(overrides(fake).at(-1)).toBeTypeOf('function');
     action('matColors').click();
     expect(overrides(fake).at(-1)).toBeNull();
   });
@@ -2904,6 +2988,20 @@ describe('mountWorkspace: modo Materials', () => {
     fake.pickOut = el.path;
     dropMaterial('C30');
     expect(a.assignMaterial).toHaveBeenCalledWith([editPath(el, wall.result)], 'C30');
+  });
+
+  it('in Materials mode a viewer pick also marks the mesh as the active part', () => {
+    const { ws, fake } = mountMat();
+    ws.setModel(wall);
+    const w = firstElementWithClass(wall.result.root!)!;
+    fake.quantitiesOut = [{
+      element: w.path, mesh: w.path, name: '', cls: 'IfcWall', storey: 'Level 1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1,
+    }];
+    ws.setMode('materials');
+    fake.onPick(w.path);
+    expect($(`[data-part="${w.path}"]`).getAttribute('aria-current')).toBe('true');
+    fake.onPick(null);
+    expect(document.querySelector('[aria-current="true"][data-part]')).toBeNull();
   });
 
   it('soltar fuera del modo Materials no asigna', () => {
@@ -3088,7 +3186,7 @@ describe('mountWorkspace: modo Schedule', () => {
     ws.setModel(wall);
     const el = firstElementWithClass(wall.result.root!)!;
     fake.quantitiesOut = [{
-      element: el.path, name: '', cls: 'IfcWall', storey: 'Level 1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1,
+      element: el.path, mesh: el.path, name: '', cls: 'IfcWall', storey: 'Level 1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1,
     }];
     ws.setMode('schedule');
     // the slider starts at the start of the task: the wall is in progress, nothing hidden

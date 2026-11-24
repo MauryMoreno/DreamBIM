@@ -371,6 +371,10 @@
   background: var(--hover-bg);
 }
 
+.mat-usage-row[aria-selected='true'] {
+  background: var(--selection);
+}
+
 .mat-btn:focus-visible,
 .mat-action:focus-visible,
 .mat-sort:focus-visible,
@@ -443,3 +447,23 @@
   text-align: center;
   color: var(--text-muted);
 }
+
+/* Parts: one row per mesh of the selected element, with a material picker */
+.mat-parts-notice { padding: 6px 10px; font-size: 12px; color: var(--text-muted, var(--text)); border-top: 1px solid var(--border); }
+.mat-parts-notice p { margin: 0 0 6px; }
+.mat-part-line { position: relative; }
+.mat-part-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; }
+.mat-part-row:hover { background: var(--hover-bg); }
+.mat-part-row[aria-current='true'] { background: var(--selection); }
+.mat-part-swatch { flex: none; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--border); }
+.mat-part-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mat-part-pick { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+.mat-part-pick:disabled { color: var(--text-disabled); cursor: default; }
+.mat-part-pick:focus-visible, .mat-part-opt:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+.mat-part-pop { position: absolute; z-index: 5; right: 10px; left: 10px; margin-top: 2px; background: var(--chip-bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; box-shadow: var(--shadow-menu); }
+.mat-part-search { width: 100%; box-sizing: border-box; margin-bottom: 4px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); border-radius: 4px; padding: 3px 6px; }
+.mat-part-options { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; }
+.mat-part-opt { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: none; color: var(--text); padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.mat-part-opt:hover { background: var(--hover-bg); }
+.mat-part-pending { margin-left: auto; font-size: 11px; opacity: 0.7; }
+.mat-parts-host { flex: none; }

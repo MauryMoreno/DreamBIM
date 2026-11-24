@@ -8,8 +8,8 @@ export interface ElementColor {
   opacity: number;
 }
 
-/** Colour of an element by its composed path; null = its own material. */
-export type ColorFn = (elementPath: string) => ElementColor | null;
+/** Colour of an element by its composed path (and of the mesh being drawn, a part of it); null = its own material. */
+export type ColorFn = (elementPath: string, meshPath?: string) => ElementColor | null;
 
 export class ColorOverride {
   private fn: ColorFn | null = null;
@@ -36,9 +36,9 @@ export class ColorOverride {
   }
 
   /** Material of the element, or null when there is no override or it does not colour it. Same colour and opacity, same object. */
-  materialFor(elementPath: string | null): THREE.MeshStandardMaterial | null {
+  materialFor(elementPath: string | null, meshPath?: string): THREE.MeshStandardMaterial | null {
     if (elementPath === null) return null;
-    const c = this.top?.get(elementPath) ?? this.fn?.(elementPath) ?? this.saved?.get(elementPath);
+    const c = this.top?.get(elementPath) ?? this.fn?.(elementPath, meshPath) ?? this.saved?.get(elementPath);
     if (!c) return null;
     const key = `${c.color}|${c.opacity}`;
     let m = this.cache.get(key);
@@ -68,13 +68,13 @@ export class ColorOverride {
 }
 
 /**
- * `code` of the effective material of a mesh: the element's if it has one (it wins over its parts') and
- * otherwise the mesh's own; null if neither.
+ * `code` of the effective material of a mesh: the mesh's own if it has one (a part wins over its element,
+ * as in the renderer) and otherwise the element's; null if neither.
  */
 export function effectiveMaterialCode(element: ComposedNode | undefined, mesh: ComposedNode | undefined): string | null {
   const code = (n: ComposedNode | undefined): string | null => {
     const m = n?.attributes['bsi::ifc::material'] as { code?: unknown } | undefined;
     return typeof m?.code === 'string' ? m.code : null;
   };
-  return code(element) ?? code(mesh);
+  return code(mesh) ?? code(element);
 }

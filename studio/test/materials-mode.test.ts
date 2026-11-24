@@ -15,10 +15,12 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 let model: LoadedModel;
 let p1: string;
 let p2: string;
+let m1: string;
+let m2: string;
 beforeAll(async () => {
   const path = resolve(HERE, 'fixtures/hello-wall.ifcx');
   model = await loadModel('hello-wall', path, readFileSync(path, 'utf8'), offlineFetcher);
-  [p1, p2] = [...model.result.byPath.keys()].filter(Boolean); // the root has an empty path
+  [p1, p2, m1, m2] = [...model.result.byPath.keys()].filter(Boolean); // the root has an empty path
 });
 
 const C30 = { name: 'Concrete C30', code: 'C30', color: '#8a8a8a', opacity: 1 };
@@ -26,7 +28,7 @@ const node = (over: Partial<CatalogNode> = {}): CatalogNode => ({
   path: 'n-C30', def: C30, source: { role: 'import', name: 'lib', uri: '../lib.ifcx', location: 'C:/b/materiales/lib.ifcx' }, site: 'library', overridden: [], ...over,
 });
 const row = (element: string, over: Partial<QuantityRow> = {}): QuantityRow => ({
-  element, name: element, cls: 'IfcWall', storey: 'Level 1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1, ...over,
+  element, mesh: element, name: element, cls: 'IfcWall', storey: 'Level 1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1, ...over,
 });
 
 function setup(rows: QuantityRow[], nodes: CatalogNode[] = [node({ site: 'document' })], editable = true) {
@@ -40,14 +42,16 @@ function setup(rows: QuantityRow[], nodes: CatalogNode[] = [node({ site: 'docume
     assignMaterial: vi.fn(async () => true),
     confirm: vi.fn(async () => true),
   } satisfies MaterialsActions;
-  const viewer = { quantities: vi.fn(() => rows), setColorOverride: vi.fn(), selectMany: vi.fn() };
+  const viewer = { quantities: vi.fn(() => rows), setColorOverride: vi.fn(), selectMany: vi.fn(), select: vi.fn() };
   let selected: string | null = null;
   const toast = vi.fn();
-  const mode = createMaterialsMode({ actions, viewer, model: () => model, selected: () => selected, toast, editable });
+  const selectElements = vi.fn();
+  const elementMenu = vi.fn();
+  const mode = createMaterialsMode({ actions, viewer, model: () => model, selected: () => selected, selectElements, elementMenu, toast, editable });
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   host.append(mode.panel(0)!, mode.panel(1)!, mode.panel(2)!);
-  return { mode, actions, viewer, toast, host, select: (p: string | null) => (selected = p) };
+  return { mode, actions, viewer, toast, host, selectElements, elementMenu, select: (p: string | null) => (selected = p) };
 }
 const lastOverride = (v: { setColorOverride: ReturnType<typeof vi.fn> }) => v.setColorOverride.mock.calls.at(-1)![0];
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -55,9 +59,16 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => vi.clearAllMocks());
 
 describe('modo Materials: colores', () => {
-  it('on entering it paints each element with its material and the others with "no material"', () => {
+  it('on entering the view keeps its look: Material Colors starts off', () => {
+    const t = setup([row(p1, { materialCode: 'C30' })]);
+    t.mode.enter();
+    expect(lastOverride(t.viewer)).toBeNull();
+  });
+
+  it('with Material Colors on it paints each element with its material and the others with "no material"', () => {
     const t = setup([row(p1, { materialCode: 'C30' }), row(p2)]);
     t.mode.enter();
+    t.mode.setColors(true);
     const fn = lastOverride(t.viewer);
     expect(fn(p1)).toEqual({ color: '#8a8a8a', opacity: 1 });
     expect(fn(p2)).toEqual(NO_MATERIAL);
@@ -66,6 +77,7 @@ describe('modo Materials: colores', () => {
 
   it('al salir quita el coloreado, y volver lo pone', () => {
     const t = setup([row(p1)]);
+    t.mode.setColors(true);
     t.mode.enter();
     t.mode.leave();
     expect(lastOverride(t.viewer)).toBeNull();
@@ -76,6 +88,7 @@ describe('modo Materials: colores', () => {
   it('apagar Material Colors quita el coloreado sin salir del modo', () => {
     const t = setup([row(p1)]);
     t.mode.enter();
+    t.mode.setColors(true);
     t.mode.setColors(false);
     expect(lastOverride(t.viewer)).toBeNull();
     t.mode.setColors(true);
@@ -90,7 +103,19 @@ describe('modo Materials: paneles', () => {
     expect([...t.host.querySelectorAll('.mat-row')].map((r) => (r as HTMLElement).dataset.code)).toEqual(['C30']);
     const usageRow = [...t.host.querySelectorAll<HTMLElement>('.mat-usage-row')].find((r) => r.textContent?.startsWith('Concrete'))!;
     usageRow.click();
-    expect(t.viewer.selectMany).toHaveBeenCalledWith([p1]);
+    expect(t.selectElements).toHaveBeenCalledWith([p1]);
+    expect(usageRow.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('right-clicking a Usage row selects its elements and opens the Hide/Isolate menu', () => {
+    const t = setup([row(p1, { materialCode: 'C30' }), row(p2)]);
+    t.mode.enter();
+    const usageRow = [...t.host.querySelectorAll<HTMLElement>('.mat-usage-row')].find((r) => r.textContent?.startsWith('Concrete'))!;
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 30, clientY: 40 });
+    usageRow.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(t.selectElements).toHaveBeenCalledWith([p1]);
+    expect(t.elementMenu).toHaveBeenCalledWith({ x: 30, y: 40 });
   });
 
   it('seleccionar en el visor un elemento con material lo elige en el Browser', () => {
@@ -237,5 +262,164 @@ describe('Materials mode: where the material comes from', () => {
 describe('MATERIAL_DRAG_TYPE', () => {
   it('es el tipo que usa el Browser', () => {
     expect(MATERIAL_DRAG_TYPE).toBe('application/x-ifcx-material');
+  });
+});
+
+const key = (p: string) => editPath(model.result.byPath.get(p)!, model.result);
+
+describe('modo Materials: partes', () => {
+  const two = () => [row(p1, { mesh: m1 }), row(p1, { mesh: m2, materialCode: 'C30' })];
+  const partRow = (t: ReturnType<typeof setup>, path: string) => t.host.querySelector<HTMLElement>(`[data-part="${path}"]`)!;
+
+  it('selecting an element lists its parts', () => {
+    const t = setup(two());
+    t.mode.enter();
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    expect(partRow(t, m1)).not.toBeNull();
+    expect(partRow(t, m2)).not.toBeNull();
+  });
+
+  it('picking a mesh of the selected element makes it the active part and highlights it', () => {
+    const t = setup(two());
+    t.mode.enter();
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    t.mode.partPicked(m2);
+    expect(t.viewer.select).toHaveBeenLastCalledWith(m2);
+    expect(partRow(t, m2).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('picking a mesh of another element does nothing', () => {
+    const t = setup([...two(), row(p2, { mesh: p2 })]);
+    t.mode.enter();
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    t.mode.partPicked(p2);
+    expect(t.viewer.select).not.toHaveBeenCalled();
+  });
+
+  it('choosing a material in the Parts panel assigns it to that part', () => {
+    const t = setup(two());
+    t.mode.enter();
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    partRow(t, m1).querySelector<HTMLButtonElement>('.mat-part-pick')!.click();
+    [...t.host.querySelectorAll<HTMLButtonElement>('.mat-part-opt')].find((b) => b.textContent!.includes('Concrete C30'))!.click();
+    expect(t.actions.assignMaterial).toHaveBeenCalledWith([key(m1)], 'C30');
+  });
+
+  it('dropping a material on a mesh assigns it to that part', () => {
+    const t = setup(two());
+    t.mode.enter();
+    t.mode.dropMaterial('C30', m1);
+    expect(t.actions.assignMaterial).toHaveBeenCalledWith([key(m1)], 'C30');
+  });
+
+  it('Assign to Selection goes to the active part, or to every part without one', () => {
+    const t = setup(two());
+    t.mode.enter();
+    t.host.querySelector<HTMLElement>('.mat-row')!.click();
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    t.mode.assignToSelection();
+    expect(t.actions.assignMaterial).toHaveBeenLastCalledWith([key(m1), key(m2)], 'C30');
+    t.mode.partPicked(m2);
+    t.mode.assignToSelection();
+    expect(t.actions.assignMaterial).toHaveBeenLastCalledWith([key(m2)], 'C30');
+  });
+
+  it('Assign by Rule assigns to the parts of each matching element', async () => {
+    const t = setup([...two(), row(p2, { cls: 'IfcSlab', mesh: p2 })]);
+    t.mode.enter();
+    const done = t.mode.assignByRule();
+    const dialog = document.querySelector('.mat-rule')!;
+    const cls = [...dialog.querySelectorAll<HTMLElement>('.mat-field')].find((f) => f.textContent?.startsWith('Class'))!.querySelector('select')!;
+    cls.value = 'IfcWall';
+    cls.dispatchEvent(new Event('change'));
+    dialog.querySelector<HTMLButtonElement>('.modal-btn-primary')!.click();
+    await done;
+    expect(t.actions.assignMaterial).toHaveBeenCalledWith([key(m1), key(m2)], 'C30', 'Assign by Rule');
+  });
+
+  it('the active part survives the recompose that follows an assignment', () => {
+    const t = setup(two());
+    t.mode.enter();
+    t.host.querySelector<HTMLElement>('.mat-row')!.click();
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    t.mode.partPicked(m1);
+    t.mode.selectionChanged(p1); // updateModel re-applies the same selection
+    expect(partRow(t, m1).getAttribute('aria-current')).toBe('true');
+    t.mode.assignToSelection();
+    expect(t.actions.assignMaterial).toHaveBeenLastCalledWith([key(m1)], 'C30');
+  });
+
+  it('selecting another element forgets the active part', () => {
+    const t = setup([...two(), row(p2, { mesh: p2 })]);
+    t.mode.enter();
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    t.mode.partPicked(m1);
+    t.select(p2);
+    t.mode.selectionChanged(p2);
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    expect(partRow(t, m1).getAttribute('aria-current')).toBeNull();
+  });
+
+  it('No material on Whole element also clears the material of the element itself', () => {
+    const t = setup(two());
+    t.mode.enter();
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    partRow(t, '*').querySelector<HTMLButtonElement>('.mat-part-pick')!.click();
+    [...t.host.querySelectorAll<HTMLButtonElement>('.mat-part-opt')].find((b) => b.textContent === 'No material')!.click();
+    expect(t.actions.assignMaterial).toHaveBeenCalledWith([key(m1), key(m2), key(p1)], null);
+  });
+
+  it('No material on a part that only has the material of its element explains why nothing changes', () => {
+    const t = setup([row(p1, { mesh: m1, materialCode: 'C30' }), row(p1, { mesh: m2, materialCode: 'C30' })]);
+    t.mode.enter();
+    t.select(p1);
+    t.mode.selectionChanged(p1);
+    partRow(t, m1).querySelector<HTMLButtonElement>('.mat-part-pick')!.click();
+    [...t.host.querySelectorAll<HTMLButtonElement>('.mat-part-opt')].find((b) => b.textContent === 'No material')!.click();
+    expect(t.actions.assignMaterial).not.toHaveBeenCalled();
+    expect(t.toast).toHaveBeenCalledWith(expect.stringContaining('Whole element'), 'info');
+  });
+
+  it('Assign by Rule with a current material only assigns the parts that have it', async () => {
+    const t = setup([row(p1, { mesh: m1, materialCode: 'C30' }), row(p1, { mesh: m2, materialCode: 'GLASS' })], [node({ site: 'document' }), node({ path: 'n-G', def: { name: 'Glass', code: 'GLASS', color: '#9cf', opacity: 1 }, site: 'document' })]);
+    t.mode.enter();
+    const done = t.mode.assignByRule();
+    const dialog = document.querySelector('.mat-rule')!;
+    const field = (label: string) =>
+      [...dialog.querySelectorAll<HTMLElement>('.mat-field')].find((f) => f.textContent?.startsWith(label))!.querySelector('select')!;
+    field('Current material').value = 'C30';
+    field('Current material').dispatchEvent(new Event('change'));
+    field('Assign material').value = 'GLASS';
+    field('Assign material').dispatchEvent(new Event('change'));
+    dialog.querySelector<HTMLButtonElement>('.modal-btn-primary')!.click();
+    await done;
+    expect(t.actions.assignMaterial).toHaveBeenCalledWith([key(m1)], 'GLASS', 'Assign by Rule');
+  });
+
+  it('Material Colors paints each mesh with its own material', () => {
+    const t = setup(two());
+    t.mode.enter();
+    t.mode.setColors(true);
+    const fn = lastOverride(t.viewer);
+    expect(fn(p1, m2)).toEqual({ color: '#8a8a8a', opacity: 1 });
+    expect(fn(p1, m1)).toEqual(NO_MATERIAL);
+  });
+
+  it('Assign to Selection falls back to the element when it has no parts', () => {
+    const t = setup([]);
+    t.mode.enter();
+    t.host.querySelector<HTMLElement>('.mat-row')!.click();
+    t.select(p1);
+    t.mode.assignToSelection();
+    expect(t.actions.assignMaterial).toHaveBeenCalledWith([key(p1)], 'C30');
   });
 });

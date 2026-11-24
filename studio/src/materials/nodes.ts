@@ -14,7 +14,7 @@ export const K_NAME = 'bsi::ifc::prop::Name';
 export const K_DESCRIPTION = 'bsi::ifc::prop::Description';
 /** Presentation material with textures, the one the viewer already paints. */
 export const K_GLTF = 'gltf::material';
-const K_CLASS = 'bsi::ifc::class';
+export const K_CLASS = 'bsi::ifc::class';
 
 /** Where the material can be written: local library, the document itself or nowhere. */
 export type MaterialSite = 'library' | 'document' | 'readonly';

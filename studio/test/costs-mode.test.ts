@@ -45,7 +45,7 @@ function build(costsSource: ProvenanceSource = src('costos.ifcx')): LoadedModel 
 }
 const path = (m: LoadedModel, origin: string) => m.result.byOrigin.get(origin)![0].path;
 const row = (element: string, volume: number): QuantityRow => ({
-  element, name: element, cls: 'IfcSlab', storey: 'L1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, volume], volume, area: 1,
+  element, mesh: element, name: element, cls: 'IfcSlab', storey: 'L1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, volume], volume, area: 1,
 });
 
 function setup(over: { model?: LoadedModel | null; editable?: boolean; saveOk?: boolean; confirm?: boolean } = {}) {

@@ -26,7 +26,7 @@ beforeAll(async () => {
 });
 
 const row = (element: string, storey: string, z = 0): QuantityRow => ({
-  element, name: element, cls: 'IfcWall', storey, material: '', materialCode: null, box: [0, 0, z, 4, 0.2, z + 3], volume: 1, area: 1,
+  element, mesh: element, name: element, cls: 'IfcWall', storey, material: '', materialCode: null, box: [0, 0, z, 4, 0.2, z + 3], volume: 1, area: 1,
 });
 const T = (id: string, over: Partial<Task> = {}): Task => ({
   id, name: `Task ${id}`, phase: '', start: '2026-11-05', duration: 5, deps: [], rule: null, elements: [], ...over,
@@ -534,7 +534,7 @@ describe('modo Schedule: 5D con el sistema de costos', () => {
   ]);
   const costModel = (): LoadedModel => ({ name: 'm', path: null, result: compose([costs, els], { sources: [src('costos.ifcx'), docSrc] }), warnings: [] });
   const slab = (m: LoadedModel, o: string, volume: number): QuantityRow => ({
-    element: m.result.byOrigin.get(o)![0].path, name: o, cls: 'IfcSlab', storey: 'L1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, volume], volume, area: 1,
+    element: m.result.byOrigin.get(o)![0].path, mesh: m.result.byOrigin.get(o)![0].path, name: o, cls: 'IfcSlab', storey: 'L1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, volume], volume, area: 1,
   });
 
   it('the cost curve adds what the elements of the tasks cost, in the currency of the system', () => {

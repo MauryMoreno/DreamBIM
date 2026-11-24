@@ -21,6 +21,14 @@ describe('ColorOverride', () => {
     expect(o.materialFor(null)).toBeNull();
   });
 
+  it('the mode colour function receives the mesh path', () => {
+    const o = new ColorOverride();
+    o.set((_el, mesh) => (mesh === 'm2' ? { color: '#ff0000', opacity: 1 } : null));
+    expect(o.materialFor('e', 'm2')!.color.getHexString()).toBe('ff0000');
+    expect(o.materialFor('e', 'm1')).toBeNull();
+    expect(o.materialFor('e')).toBeNull();
+  });
+
   it('opacidad menor que 1: transparente y sin depthWrite', () => {
     const o = new ColorOverride();
     o.set(() => ({ color: '#b0b0b0', opacity: 0.35 }));
@@ -50,10 +58,14 @@ describe('ColorOverride', () => {
 
 describe('effectiveMaterialCode', () => {
   const M = 'bsi::ifc::material';
-  it('el material del elemento manda sobre el de la malla', () => {
-    expect(effectiveMaterialCode(node({ [M]: { code: 'C30' } }), node({ [M]: { code: 'X' } }))).toBe('C30');
+  it('the mesh material wins over the element material', () => {
+    expect(effectiveMaterialCode(node({ [M]: { code: 'A' } }), node({ [M]: { code: 'B' } }))).toBe('B');
   });
-  it('sin material en el elemento, usa el de la malla', () => {
+  it('without a material on the mesh, it uses the element one', () => {
+    expect(effectiveMaterialCode(node({ [M]: { code: 'A' } }), node({}))).toBe('A');
+    expect(effectiveMaterialCode(node({ [M]: { code: 'A' } }), undefined)).toBe('A');
+  });
+  it('with only a mesh material, it uses the mesh one', () => {
     expect(effectiveMaterialCode(node({}), node({ [M]: { code: 'X' } }))).toBe('X');
   });
   it('sin ninguno da null', () => {

@@ -5,7 +5,7 @@ import { modelColor, type MaterialNode, type MaterialSite } from './nodes';
 import type { MaterialDef } from './state';
 
 /** A material node of the model with what the document overrides of it (attribute keys). */
-export type CatalogNode = MaterialNode & { overridden: string[] };
+export type CatalogNode = MaterialNode & { overridden: string[]; pending?: boolean };
 
 export interface CatalogEntry {
   def: MaterialDef;
@@ -19,6 +19,8 @@ export interface CatalogEntry {
   overridden: string[];
   /** Elementos distintos con este material efectivo. */
   elements: number;
+  /** It comes from the library file the model does not import yet (the first assignment imports it). */
+  pending?: boolean;
 }
 
 export interface UsageRow {
@@ -63,6 +65,7 @@ export function catalog(nodes: readonly CatalogNode[], rows: QuantityRow[]): Cat
     sourceName: n.site === 'document' ? null : baseName(n.source.location ?? n.source.name),
     overridden: n.overridden,
     elements: used.get(n.def.code)?.size ?? 0,
+    ...(n.pending ? { pending: true } : {}),
   }));
   const defined = new Set(nodes.map((n) => n.def.code));
   for (const [code, elements] of used) {

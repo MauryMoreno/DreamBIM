@@ -12,7 +12,7 @@ import type { LoadedModel } from '../src/model/load';
 import { openPath } from '../src/model/open';
 import { editPath } from '../src/composer/edits';
 import { NOT_EDITABLE } from '../src/ribbon/filemenu';
-import { hexToRgb, K_DIFFUSE, K_GLTF, K_MATERIAL } from '../src/materials/nodes';
+import { hexToRgb, K_DIFFUSE, K_GLTF, K_MATERIAL, rgbToHex } from '../src/materials/nodes';
 import type { MaterialDef } from '../src/materials/state';
 
 class FakeWs implements DocWorkspace {
@@ -52,7 +52,7 @@ const piloteText = JSON.stringify({
 });
 
 /** it rejects a repeated code, an empty name and an invalid color or opacity, changing nothing */
-async function openPilote(extra: Record<string, string> = {}, readOnly = false, pilote = piloteText) {
+async function openPilote(extra: Record<string, string> = {}, readOnly = false, pilote = piloteText, materialsLibrary?: string | null) {
   const disk = new Map<string, string>([[LIB, libText], [PILOTE, pilote], ...Object.entries(extra)]);
   tauri.invoke.mockImplementation(async (cmd: string, a: { path: string; contents: string }) => {
     if (cmd === 'read_text_file') {
@@ -78,6 +78,7 @@ async function openPilote(extra: Record<string, string> = {}, readOnly = false, 
     writeText: vi.fn(async (p: string, t: string) => void disk.set(p, t)),
     exists: vi.fn(async (p: string) => disk.has(p)),
     confirm: vi.fn(async () => true),
+    ...(materialsLibrary !== undefined ? { materialsLibrary: () => materialsLibrary } : {}),
   } satisfies ControllerDeps;
   const ctrl = new DocumentController(deps);
   const { model, session } = await openPath(PILOTE);
@@ -550,5 +551,114 @@ describe('materiales por referencia: texturas', () => {
     await t.ctrl.setMaterial('Hormigon', { ...t.nodeOf('Hormigon').def, color: GREEN_HEX });
     expect(t.nodeOf('Hormigon').overridden).toEqual([K_DIFFUSE]);
     expect((t.attrs('E1')[K_GLTF] as Record<string, unknown>).normalTexture).toBeDefined();
+  });
+});
+
+describe('library materials without linking', () => {
+  // a model that is only geometry: an element with two meshes, and no import of any materials file
+  const geoText = JSON.stringify({
+    header: { id: 'g', ifcxVersion: 'ifcx_alpha', dataVersion: '1', author: 'x', timestamp: 't' },
+    imports: [],
+    schemas: {},
+    data: [
+      { path: 'P', children: { e1: 'E1' }, attributes: { 'bsi::ifc::class': { code: 'IfcProject' } } },
+      { path: 'E1', children: { a: 'A', b: 'B' }, attributes: wall },
+      { path: 'A', attributes: { [K_DIFFUSE]: [1, 0, 0] } }, // a part with the colour of its own (Revit's style)
+      { path: 'B', attributes: {} },
+    ],
+  });
+  const open = (library: string | null = LIB, extra: Record<string, string> = {}) => openPilote(extra, false, geoText, library);
+  const mesh = (t: Awaited<ReturnType<typeof openPilote>>, origin: string) => {
+    const n = t.shown().result.byOrigin.get(origin)![0];
+    return editPath(n, t.shown().result);
+  };
+  const pilotText = (t: Awaited<ReturnType<typeof openPilote>>) => t.disk.get(PILOTE)!;
+
+  it('shows the library materials as pending before the model imports them', async () => {
+    const t = await open();
+    expect(t.ctrl.materialNodes).toEqual([]);
+    await t.ctrl.loadLibraryMaterials();
+    expect(t.ctrl.materialNodes.map((n) => [n.def.code, n.site, n.pending])).toEqual([
+      ['Glass', 'library', true],
+      ['Hormigon', 'library', true],
+    ]);
+    expect(t.ctrl.libraryStatus()).toEqual({ ownMaterials: 0, libraryMissing: false });
+  });
+
+  it('the first assignment of a pending material adds the import and assigns it to the part', async () => {
+    const t = await open();
+    await t.ctrl.loadLibraryMaterials();
+    expect(await t.ctrl.assignMaterial([mesh(t, 'A')], 'Hormigon')).toBe(true);
+    expect(t.attrs('A')[K_DIFFUSE]).toEqual(GRAY);
+    expect(t.attrs('B')[K_MATERIAL]).toBeUndefined(); // only the part, not its sibling
+    expect(t.ctrl.materialNodes.find((n) => n.def.code === 'Hormigon')!.pending).toBeFalsy();
+    expect(await t.ctrl.save()).toBe(true);
+    expect(pilotText(t)).toContain('../materiales/lib.ifcx');
+  });
+
+  it('the colour of a part follows the material it is given, and removing the material gives its own colour back', async () => {
+    const t = await open();
+    await t.ctrl.loadLibraryMaterials();
+    expect(t.attrs('A')[K_DIFFUSE]).toEqual([1, 0, 0]);
+    await t.ctrl.assignMaterial([mesh(t, 'A')], 'Hormigon');
+    expect(t.attrs('A')[K_DIFFUSE]).toEqual(GRAY); // the own colour is applied after the inherited one: it is overridden
+    await t.ctrl.assignMaterial([mesh(t, 'A')], 'Glass');
+    expect(t.attrs('A')[K_DIFFUSE]).toEqual(hexToRgb(rgbToHex([0.6, 0.8, 0.9]))); // the colour goes through the 8-bit hex of the material definition
+    expect(t.attrs('A')['bsi::ifc::presentation::opacity']).toBe(0.4); // no own opacity: the material's applies
+    await t.ctrl.assignMaterial([mesh(t, 'A')], null);
+    expect(t.attrs('A')[K_DIFFUSE]).toEqual([1, 0, 0]);
+  });
+
+  it('a second assignment does not add the import again', async () => {
+    const t = await open();
+    await t.ctrl.loadLibraryMaterials();
+    await t.ctrl.assignMaterial([mesh(t, 'A')], 'Hormigon');
+    await t.ctrl.assignMaterial([mesh(t, 'B')], 'Glass');
+    expect(await t.ctrl.save()).toBe(true);
+    expect(pilotText(t).match(/materiales\/lib\.ifcx/g)).toHaveLength(1);
+  });
+
+  it('undo removes the assignment and the import', async () => {
+    const t = await open();
+    await t.ctrl.loadLibraryMaterials();
+    await t.ctrl.assignMaterial([mesh(t, 'A')], 'Hormigon');
+    expect(await t.ctrl.undo()).toBe(true);
+    expect(t.attrs('A')[K_MATERIAL]).toBeUndefined();
+    expect(await t.ctrl.save()).toBe(true);
+    expect(pilotText(t)).not.toContain('lib.ifcx');
+  });
+
+  it('a missing library file leaves only composed materials and reports it', async () => {
+    const t = await open('C:/nope/materiales.test1.ifcx');
+    await t.ctrl.loadLibraryMaterials();
+    expect(t.ctrl.materialNodes).toEqual([]);
+    expect(t.ctrl.libraryStatus().libraryMissing).toBe(true);
+  });
+
+  it('without a configured library nothing is reported as missing when the host does not provide one', async () => {
+    const t = await openPilote({}, false, geoText);
+    await t.ctrl.loadLibraryMaterials();
+    expect(t.ctrl.materialNodes).toEqual([]);
+    expect(t.ctrl.libraryStatus()).toEqual({ ownMaterials: 0, libraryMissing: false });
+  });
+
+  it('ownMaterials counts the composed materials that do not come from the library file', async () => {
+    const other = JSON.stringify({
+      header: { id: 'o', ifcxVersion: 'ifcx_alpha', dataVersion: '1', author: 'x', timestamp: 't' },
+      imports: [], schemas: {},
+      data: [{ path: 'W', attributes: { [K_MATERIAL]: { code: 'Wood' }, [K_DIFFUSE]: [0.5, 0.3, 0.1] } }],
+    });
+    const t = await openPilote({ 'C:/b/materiales/otra.ifcx': other }, false, piloteText, 'C:/b/materiales/otra.ifcx');
+    await t.ctrl.loadLibraryMaterials();
+    expect(t.ctrl.libraryStatus()).toEqual({ ownMaterials: 2, libraryMissing: false }); // Glass and Hormigon, from lib.ifcx
+    expect(t.ctrl.materialNodes.map((n) => n.def.code).sort()).toEqual(['Glass', 'Hormigon', 'Wood']);
+  });
+
+  it('assigning never creates a materiales.ifcx next to the model', async () => {
+    const t = await open();
+    await t.ctrl.loadLibraryMaterials();
+    await t.ctrl.assignMaterial([mesh(t, 'A')], 'Glass');
+    await t.ctrl.save();
+    expect([...t.disk.keys()].filter((k) => /\/materiales(-\d+)?\.ifcx$/.test(k))).toEqual([]);
   });
 });

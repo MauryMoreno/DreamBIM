@@ -16,6 +16,8 @@ export interface SelectionDeps {
   selectReference(node: ComposedNode | null): void;
   /** Tells the active modes which path is selected. */
   selectionChanged(path: string | null): void;
+  /** The raw path the viewer reported for a click (a mesh, a part of the selected element), after `select` ran. */
+  picked?(raw: string | null): void;
   /** A drawing tool is active (wall or floor sketch). */
   drawing(): boolean;
   /** The move arrows are dragging. */
@@ -27,6 +29,8 @@ export interface SelectionDeps {
 
 export interface SelectionController {
   select(path: string | null, from?: SelectionFrom, toggle?: boolean): void;
+  /** Replaces the selection with several elements at once (a row of a mode panel, for instance). */
+  selectMany(paths: readonly string[], from?: SelectionFrom): void;
   applySelection(from?: SelectionFrom): void;
   selectedNode(): ComposedNode | null;
   elementPath(path: string): string;
@@ -68,6 +72,11 @@ export function mountSelection<V extends WorkspaceViewer>(
     if (path) path = elementPath(path);
     if (!toggle) state.selection = path ? [path] : [];
     else if (path) state.selection = state.selection.includes(path) ? state.selection.filter((p) => p !== path) : [...state.selection, path];
+    applySelection(from);
+  }
+
+  function selectMany(paths: readonly string[], from: SelectionFrom = 'browser'): void {
+    state.selection = [...new Set(paths.filter((p) => state.model?.result.byPath.has(p)).map(elementPath))];
     applySelection(from);
   }
 
@@ -115,7 +124,9 @@ export function mountSelection<V extends WorkspaceViewer>(
     const { edge, plane } = levelHit;
     levelHit = { edge: null, plane: null };
     if (deps.gizmoDragging()) return; // the click that ends an arrow drag does not select
-    if (!deps.drawing()) select(edge ?? p ?? plane, 'viewer', !!toggle && (edge ?? p ?? plane) !== null);
+    if (deps.drawing()) return;
+    select(edge ?? p ?? plane, 'viewer', !!toggle && (edge ?? p ?? plane) !== null);
+    deps.picked?.(edge || plane ? null : p);
   };
   viewer.onHover = (p) => {
     if (deps.drawing()) return; // the status bar shows the tool instruction
@@ -123,5 +134,5 @@ export function mountSelection<V extends WorkspaceViewer>(
     status.setMessage(n ? hoverText(n) : null);
   };
 
-  return { select, applySelection, selectedNode, elementPath, idOfPath, pathOfId, ifcClass };
+  return { select, selectMany, applySelection, selectedNode, elementPath, idOfPath, pathOfId, ifcClass };
 }

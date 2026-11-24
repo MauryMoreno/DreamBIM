@@ -7,6 +7,8 @@ import type { PreviewModalOptions } from '../src/materials/previewmodal';
 import { MATERIAL_DRAG_TYPE, mountMaterialBrowser } from '../src/materials/browserpanel';
 import { mountMaterialEditor } from '../src/materials/editorpanel';
 import { mountUsagePanel } from '../src/materials/usagepanel';
+import { mountPartsPanel } from '../src/materials/partspanel';
+import type { Part } from '../src/materials/parts';
 
 const entry = (name: string, code: string, over: Partial<CatalogEntry> = {}): CatalogEntry => ({
   def: { name, code, color: '#8a8a8a', opacity: 1 }, path: `n-${code}`, site: 'library', sourceName: 'lib.ifcx', overridden: [], elements: 3, ...over,
@@ -588,5 +590,148 @@ describe('Usage', () => {
     u.setRows(USAGE);
     [...host.querySelectorAll<HTMLElement>('.mat-usage-row')].find((r) => r.textContent?.startsWith('Concrete'))!.click();
     expect(onRow).toHaveBeenCalledWith(['/a', '/b']);
+  });
+});
+
+describe('Parts panel', () => {
+  const part = (path: string, label: string, over: Partial<Part> = {}): Part => ({ path, label, name: `name-${path}`, color: '#ff0000', materialCode: null, ...over });
+  const PARTS = [part('m1', 'Part 1', { materialCode: 'C30' }), part('m2', 'Part 2'), part('m3', 'Part 3')];
+  const handlers = () => ({ onAssign: vi.fn(), onHover: vi.fn(), onChooseLibrary: vi.fn() });
+  const prow = (path: string) => host.querySelector<HTMLElement>(`[data-part="${path}"]`)!;
+  const pick = (path: string) => prow(path).querySelector<HTMLButtonElement>('.mat-part-pick')!;
+  const option = (text: string) => [...host.querySelectorAll<HTMLButtonElement>('.mat-part-opt')].find((b) => b.textContent!.includes(text))!;
+  function mounted(h = handlers()) {
+    const panel = mountPartsPanel(host, h);
+    panel.setMaterials(ENTRIES);
+    panel.show({ name: 'Bollard' }, PARTS);
+    return { panel, h };
+  }
+
+  it('without an element it shows the hint', () => {
+    mountPartsPanel(host, handlers()).show(null, []);
+    expect(host.textContent).toContain('Click a part of an element to give it a material.');
+    expect(host.querySelector('.mat-part-row')).toBeNull();
+  });
+
+  it('lists Whole element and one row per part with the material name or Choose…', () => {
+    mounted();
+    expect(host.querySelector('[aria-label="Parts"]')).not.toBeNull();
+    expect(host.textContent).toContain('Parts — Bollard');
+    expect(prow('*')).not.toBeNull();
+    expect(pick('m1').textContent).toBe('Concrete C30');
+    expect(pick('m2').textContent).toBe('Choose…');
+    expect(prow('m2').title || prow('m2').querySelector('[title]')?.getAttribute('title')).toContain('name-m2');
+  });
+
+  it('choosing a material in a row assigns it to that part', () => {
+    const { h } = mounted();
+    pick('m2').click();
+    option('Glass').click();
+    expect(h.onAssign).toHaveBeenCalledWith(['m2'], 'GLASS');
+  });
+
+  it('Whole element assigns to every part', () => {
+    const { h } = mounted();
+    pick('*').click();
+    option('Glass').click();
+    expect(h.onAssign).toHaveBeenCalledWith(['m1', 'm2', 'm3'], 'GLASS');
+  });
+
+  it('No material clears it', () => {
+    const { h } = mounted();
+    pick('m1').click();
+    option('No material').click();
+    expect(h.onAssign).toHaveBeenCalledWith(['m1'], null);
+  });
+
+  it('the search filters the list by name or code', () => {
+    mounted();
+    pick('m2').click();
+    const input = host.querySelector<HTMLInputElement>('.mat-part-search')!;
+    input.value = 'gla';
+    input.dispatchEvent(new Event('input'));
+    const names = [...host.querySelectorAll('.mat-part-opt')].map((b) => b.textContent);
+    expect(names.some((t) => t!.includes('Glass'))).toBe(true);
+    expect(names.some((t) => t!.includes('Concrete'))).toBe(false);
+  });
+
+  it('a pending library material says it is not imported yet', () => {
+    const panel = mountPartsPanel(host, handlers());
+    panel.setMaterials([entry('Steel', 'ST', { pending: true })]);
+    panel.show({ name: 'x' }, PARTS);
+    pick('m2').click();
+    expect(option('Steel').textContent).toContain('not imported yet');
+  });
+
+  it('setActive marks the row', () => {
+    const { panel } = mounted();
+    panel.setActive('m2');
+    expect(prow('m2').getAttribute('aria-current')).toBe('true');
+    expect(prow('m1').getAttribute('aria-current')).toBeNull();
+    panel.setActive(null);
+    expect(prow('m2').getAttribute('aria-current')).toBeNull();
+  });
+
+  it('hovering a row reports the part and leaving reports null', () => {
+    const { h } = mounted();
+    prow('m3').dispatchEvent(new Event('mouseenter'));
+    expect(h.onHover).toHaveBeenLastCalledWith('m3');
+    prow('m3').dispatchEvent(new Event('mouseleave'));
+    expect(h.onHover).toHaveBeenLastCalledWith(null);
+  });
+
+  it('read-only disables the pickers and never assigns', () => {
+    const { panel, h } = mounted();
+    panel.setEditable(false);
+    expect(pick('m1').disabled).toBe(true);
+    expect(pick('*').disabled).toBe(true);
+    pick('m1').click();
+    expect(host.querySelector('.mat-part-opt')).toBeNull();
+    expect(h.onAssign).not.toHaveBeenCalled();
+  });
+
+  it('opening the picker focuses its search box', () => {
+    mounted();
+    pick('m2').click();
+    expect(document.activeElement).toBe(host.querySelector('.mat-part-search'));
+  });
+
+  it('Escape closes the picker', () => {
+    mounted();
+    pick('m2').click();
+    host.querySelector('.mat-part-search')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(host.querySelector('.mat-part-opt')).toBeNull();
+  });
+
+  it('a click outside closes the picker, a click inside does not', () => {
+    mounted();
+    pick('m2').click();
+    host.querySelector('.mat-part-search')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(host.querySelector('.mat-part-opt')).not.toBeNull();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(host.querySelector('.mat-part-opt')).toBeNull();
+  });
+
+  it('the search keeps its text and focus when the panel redraws', () => {
+    const { panel } = mounted();
+    pick('m2').click();
+    const input = host.querySelector<HTMLInputElement>('.mat-part-search')!;
+    input.value = 'gla';
+    input.dispatchEvent(new Event('input'));
+    panel.setActive('m3');
+    const again = host.querySelector<HTMLInputElement>('.mat-part-search')!;
+    expect(again.value).toBe('gla');
+    expect(document.activeElement).toBe(again);
+  });
+
+  it('the notice shows own materials and the choose-file button', () => {
+    const { panel, h } = mounted();
+    panel.setNotice({ ownMaterials: 3, libraryMissing: true });
+    expect(host.textContent).toContain('This model defines its own materials (3)');
+    [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Choose materials file…')!.click();
+    expect(h.onChooseLibrary).toHaveBeenCalled();
+    panel.setNotice({ ownMaterials: 0, libraryMissing: false });
+    expect(host.textContent).not.toContain('own materials');
+    expect(host.textContent).not.toContain('Choose materials file…');
   });
 });

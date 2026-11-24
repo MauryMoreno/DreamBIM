@@ -53,6 +53,11 @@ export interface ControllerDeps {
   /** Does the file exist? Without this, the materials file is not looked for on open. */
   exists?(absPath: string): Promise<boolean>;
   /**
+   * The library's materials file (absolute path), whose materials can be assigned before the model imports it.
+   * null: none is configured; without this, the host provides no library file.
+   */
+  materialsLibrary?(): string | null;
+  /**
    * Parses a linked file (in a worker, with the packed meshes). Rejects with
    * 'Not a valid IFCX file: …'. If missing, it is parsed on the main thread with parseLayer.
    */

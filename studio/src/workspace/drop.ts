@@ -126,7 +126,7 @@ export function mountDrop(ctx: WorkspaceContext, deps: DropDeps): DropController
     if (materialDrag(e) && deps.currentMode() === 'materials') {
       e.preventDefault();
       const hit = viewer.pick(e);
-      deps.dropMaterial(e.dataTransfer!.getData(MATERIAL_DRAG_TYPE), hit ? deps.elementPath(hit) : null);
+      deps.dropMaterial(e.dataTransfer!.getData(MATERIAL_DRAG_TYPE), hit); // the mesh under the cursor: a part of the element
       return;
     }
     const path = draggedAsset();

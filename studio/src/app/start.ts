@@ -2,10 +2,13 @@
 
 import { BUILTBOT_WEB_SRC, mountBuiltBotColumn } from '../assistant/builtbot/column';
 import { installRelay } from '../assistant/builtbot/relay';
-import { indexedDbStore, memoryStore } from '../collection/store';
+import { indexedDbStore, memoryStore, seededStore, type CardRecord } from '../collection/store';
+import { files } from '../platform/files';
 import { pickSavePath, readTextFile, writeTextFile, pathExists } from '../model/open';
 import { isWeb } from '../platform/env';
-import { createLinkedParser } from '../model/parse-client';
+import { materialsLibraryFile } from '../library/disk';
+import { createParserClient, documentParser } from '../model/parse-client';
+import { setDocumentParser } from '../model/read-ifcx';
 import { DocumentController } from '../document/controller';
 import { observeLongTasks, perfReport, perfReset } from '../render/perf';
 import { askConfirm, askSaveChanges } from '../shell/dialog';
@@ -96,6 +99,9 @@ export async function start(rootEl: HTMLElement): Promise<void> {
   );
   exposePerf(ws);
 
+  // one worker parses everything: the linked layers and, losslessly, the document and its imports
+  const parser = createParserClient();
+  setDocumentParser(documentParser(parser));
   const controller: DocumentController = new DocumentController({
     ws,
     pickSavePath,
@@ -105,13 +111,15 @@ export async function start(rootEl: HTMLElement): Promise<void> {
     readText: readTextFile,
     writeText: writeTextFile,
     exists: pathExists,
-    parseLinked: createLinkedParser(),
+    materialsLibrary: materialsLibraryFile,
+    parseLinked: (text) => parser({ text }).then((r) => r.file),
     confirm: askConfirm,
     onHistory: (h) => titlebar.setHistory(h),
     onLocked: () => toast('The assistant is working. Press Stop to edit.', 'info'),
   });
 
-  const cards = isWeb() ? memoryStore() : indexedDbStore();
+  // web: the cards of the example library come computed from the deploy (cards.json), not from reading every file
+  const cards = isWeb() ? seededStore(memoryStore(), async () => ((await files().libraryCards?.()) ?? {}) as Record<string, CardRecord>) : indexedDbStore();
   const collection = mountCollectionScreen({ host: shell.collection, store: cards, ws, hasDocument: () => doc().hasDocument, openModel: (p) => flow.openFile(p) });
 
   const docsScreen = mountDocsScreen({ host: shell.docs, onBack: () => collection.goScreen('home'), onOpenModel: (p) => flow.openFile(p) });

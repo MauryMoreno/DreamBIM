@@ -105,8 +105,17 @@ export class DocumentController {
     return this.ctx.lifecycle.closed();
   }
 
-  get materialNodes(): (MaterialNode & { overridden: string[] })[] {
+  get materialNodes(): (MaterialNode & { overridden: string[]; pending?: boolean })[] {
     return this.ctx.materials.materialNodes;
+  }
+
+  /** Reads the library's materials file, so that its materials show up (pending) before the model imports it. */
+  loadLibraryMaterials(): Promise<void> {
+    return this.ctx.materials.loadLibrary();
+  }
+
+  libraryStatus(): { ownMaterials: number; libraryMissing: boolean } {
+    return this.ctx.materials.libraryStatus();
   }
 
   changeImportedFile(location: string, label: string, change: (file: IfcxFile) => IfcxFile | string): Promise<boolean> {

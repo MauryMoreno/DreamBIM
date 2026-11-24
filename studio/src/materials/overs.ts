@@ -97,4 +97,17 @@ export function assignTo(list: IfcxNode[], path: string, target: AssignTarget | 
   return setAttr(out, path, K_MATERIAL, materialValue(target));
 }
 
+/**
+ * A node's own colour and opacity are applied after what it inherits, so a part with the colour of its own (a Revit style)
+ * would keep it under a material. With a material, the ones the node has of its own are overridden with the material's;
+ * without one, those overs are removed and the node gets its own colour back.
+ */
+export function syncPresentation(list: IfcxNode[], path: string, def: MaterialDef | null, own: { diffuse: boolean; opacity: boolean }): IfcxNode[] {
+  if (!def) return clearKeys(list, path, [K_DIFFUSE, K_OPACITY]);
+  let out = list;
+  if (own.diffuse) out = setAttr(out, path, K_DIFFUSE, hexToRgb(def.color));
+  if (own.opacity) out = setAttr(out, path, K_OPACITY, def.opacity);
+  return out;
+}
+
 const materialValue = (t: AssignTarget) => (t.uri ? { code: t.code, uri: t.uri } : { code: t.code });

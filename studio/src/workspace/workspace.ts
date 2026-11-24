@@ -28,6 +28,7 @@ import { mountTemporary } from './temporary';
 import { mountAssistantPane } from './assistant-pane';
 import { mountModesHost } from './modes-host';
 import { mountModelBinding } from './model-binding';
+import { loadRenderPrefs } from '../photoreal/prefs';
 
 export * from './types';
 export * from './constants';
@@ -62,7 +63,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
   // --- Ribbon and File menu ------------------------------------------------------
   const ribbon = mountRibbon(ribbonHost, (a, pressed, value) => viewActions.action(a, pressed, value), MODES.flatMap((m) => m.ribbon));
   ribbon.showTabs(RIBBON.map((t) => t.id), 'arquitectura'); // starts on Model
-  ribbon.setPressed('matColors', true); // material coloring starts on
+  ribbon.setPressed('matColors', false); // material coloring starts off: the view looks as in Model
   const fileBtn = el('button', undefined, 'File');
   fileBtn.type = 'button';
   ribbonHost.querySelector('.ribbon-tabbar')?.prepend(fileBtn);
@@ -72,6 +73,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
   ribbon.setPressed('grid', state.toggles.grid);
   ribbon.setMenuValue('levels', state.levelsStyle);
   ribbon.setMenuValue('lod', '0');
+  ribbon.setMenuValue('render', loadRenderPrefs().preset);
   ribbon.setEnabled('wall', false, NOT_EDITABLE);
   ribbon.setEnabled('floor', false, NOT_EDITABLE);
   ribbon.setEnabled('level', false, NOT_EDITABLE);
@@ -129,6 +131,9 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
       modes.materials?.selectionChanged(path);
       modes.costs?.selectionChanged(path);
       modes.schedule?.selectionChanged(path);
+    },
+    picked: (raw) => {
+      if (modes.switcher.current === 'materials') modes.materials?.partPicked(raw);
     },
     drawing: () => wall.drawing(),
     gizmoDragging: () => drop.gizmoDragging,
@@ -217,6 +222,8 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
     setModeHidden: (paths) => panels.setModeHidden(paths),
     syncCostsRibbon: viewActions.syncCostsRibbon,
     scheduleFuture: viewActions.scheduleFuture,
+    selectElements: (paths) => selection.selectMany(paths, 'browser'),
+    elementMenu: (at) => temporary.openMenu(at),
   });
 
   const binding = mountModelBinding(ctx, {

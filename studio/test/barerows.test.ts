@@ -25,7 +25,7 @@ function tree() {
   node('/plan/task', 'IfcTask', plan);
   node('/boq', 'IfcCostItem', null);
   const row = (element: string): QuantityRow => ({
-    element, name: element, cls: 'x', storey: 'L1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1,
+    element, mesh: element, name: element, cls: 'x', storey: 'L1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, 1], volume: 1, area: 1,
   });
   return { nodes, rows: [row('/L1/wall'), row('/L1/cw/panel')] };
 }
@@ -37,6 +37,12 @@ describe('elementos sin malla', () => {
     expect(bare.map((r) => r.element).sort()).toEqual(['/L1/lamp', '/L1/wall/door']); // ni el muro cortina, ni el puerto, ni la rejilla
     const door = bare.find((r) => r.element === '/L1/wall/door')!;
     expect(door).toMatchObject({ cls: 'IfcDoor', storey: 'L1', volume: 0, area: 0, box: [5, 6, 7, 5, 6, 7] });
+  });
+
+  it('a bare element is its own mesh', () => {
+    const { nodes, rows } = tree();
+    const bare = bareElementRows(nodes, rows, () => [0, 0, 0]);
+    for (const r of bare) expect(r.mesh).toBe(r.element);
   });
 
   it('lo que no se muestra no cuenta', () => {

@@ -47,6 +47,7 @@ export function bareElementRows(
     const mat = n.attributes['bsi::ifc::material'] as { code?: string } | undefined;
     out.push({
       element: n.path,
+      mesh: n.path,
       name: n.name,
       cls,
       storey: storey?.name ?? 'No storey',
