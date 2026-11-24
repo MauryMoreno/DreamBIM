@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Notes from building Dream BIM, an open-source IFCx app: recent changes, what is next and known issues.">
+<title>Dream BIM · Dev log</title>
+<style>
+  /* Sin scripts externos ni CDN: la página vive sola. El guion lo renderiza devlog.js desde novedades.md. */
+  :root {
+    --bg: #ffffff;
+    --fg: #1f2328;
+    --muted: #57606a;
+    --line: #d0d7de;
+    --accent: #1a5fb4;
+    --tag-open-bg: #fff3d6;
+    --tag-open-fg: #8a5b00;
+    --tag-inv-bg: #e7f0fb;
+    --tag-inv-fg: #1a5fb4;
+    --tag-fixed-bg: #e2f3e6;
+    --tag-fixed-fg: #157f36;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c;
+      --fg: #e6edf3;
+      --muted: #8b949e;
+      --line: #30363d;
+      --accent: #6ea8fe;
+      --tag-open-bg: #3d2f00;
+      --tag-open-fg: #f0b429;
+      --tag-inv-bg: #16263d;
+      --tag-inv-fg: #6ea8fe;
+      --tag-fixed-bg: #12311f;
+      --tag-fixed-fg: #57d977;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.65 "Segoe UI", system-ui, sans-serif;
+    overflow-wrap: break-word;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  header img { height: 28px; width: 28px; }
+  header .tagline { margin: 0; color: var(--muted); font-size: 14px; flex: 1 1 220px; }
+  h1.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  main h2 { font-size: 21px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  main h3 { font-size: 16px; margin: 24px 0 6px; color: var(--muted); font-weight: 600; }
+  main p { margin: 10px 0; }
+  main ul { margin: 10px 0; padding-left: 22px; }
+  main li { margin: 6px 0; }
+  a { color: var(--accent); }
+  code { font: 0.9em ui-monospace, Consolas, monospace; background: color-mix(in srgb, var(--fg) 7%, var(--bg)); padding: 1px 5px; border-radius: 5px; }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    line-height: 1.7;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    vertical-align: baseline;
+  }
+  .tag-open { background: var(--tag-open-bg); color: var(--tag-open-fg); }
+  .tag-investigating { background: var(--tag-inv-bg); color: var(--tag-inv-fg); }
+  .tag-fixed { background: var(--tag-fixed-bg); color: var(--tag-fixed-fg); }
+  footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  footer a { margin-right: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="visually-hidden">Dream BIM dev log</h1>
+  <header>
+    <a href="/"><img src="/logo.svg" alt="Dream BIM"></a>
+    <p class="tagline">Notes from building Dream BIM, an open-source IFCx app. Updated by hand.</p>
+  </header>
+  <main id="log"></main>
+  <footer>
+    <a href="/">Open the demo</a>
+    <a href="https://github.com/MauryMoreno/DreamBIM">Source on GitHub</a>
+  </footer>
+</div>
+<script type="module" src="/novedades/devlog.js"></script>
+</body>
+</html>
