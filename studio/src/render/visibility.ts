@@ -29,3 +29,48 @@ export function applyNodeVisibility(o: THREE.Object3D, visible: boolean, hiddenC
   if (layerOn && !classHidden) o.layers.enable(0);
   else o.layers.disable(0);
 }
+
+/**
+ * Temporary Hide/Isolate of a view (like Revit's sunglasses): it lives on top of what the tree hides and
+ * is undone with Reset, without touching the model.
+ *
+ * - `isolate`: only these elements (and what hangs from them) are shown; null when there is no isolation.
+ * - `isolateClasses`: only the geometry of these classes is drawn; null when there is none.
+ * - `hide`: elements hidden with what hangs from them.
+ * - `hideClasses`: classes whose geometry is not drawn (not inherited, like the hidden classes).
+ */
+export interface TemporaryView {
+  isolate: ReadonlySet<string> | null;
+  isolateClasses: ReadonlySet<string> | null;
+  hide: ReadonlySet<string>;
+  hideClasses: ReadonlySet<string>;
+}
+
+export const EMPTY_TEMPORARY: TemporaryView = { isolate: null, isolateClasses: null, hide: new Set(), hideClasses: new Set() };
+
+/** The view has something hidden or isolated temporarily. */
+export function hasTemporary(t: TemporaryView | null | undefined): boolean {
+  return !!t && (t.isolate !== null || t.isolateClasses !== null || t.hide.size > 0 || t.hideClasses.size > 0);
+}
+
+/** The path or one of its ancestors is in `set` (paths are separated by `/`). */
+export function underAny(path: string, set: ReadonlySet<string>): boolean {
+  if (set.has(path)) return true;
+  for (let i = path.lastIndexOf('/'); i > 0; i = path.lastIndexOf('/', i - 1)) {
+    if (set.has(path.slice(0, i))) return true;
+  }
+  return false;
+}
+
+/** All the proper ancestors of the paths in `set`. */
+export function ancestorsOf(set: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  for (const p of set) {
+    for (let i = p.lastIndexOf('/'); i > 0; i = p.lastIndexOf('/', i - 1)) {
+      const a = p.slice(0, i);
+      if (out.has(a)) break; // its own ancestors are already in
+      out.add(a);
+    }
+  }
+  return out;
+}

@@ -32,6 +32,8 @@ export interface ViewsDeps {
   /** Stops the Wall tool. */
   wallStop(): void;
   pathOfId(id: string): string | null;
+  /** The active view changed: its temporary hide/isolate goes to the viewer. */
+  temporaryChanged(): void;
 }
 
 export interface ViewsController {
@@ -143,6 +145,7 @@ export function mountViews(ctx: WorkspaceContext, deps: ViewsDeps): ViewsControl
     renderTabs();
     const a = tabs.active;
     view.classList.toggle('no-view', !a);
+    deps.temporaryChanged();
     if (!a) {
       applyViewRange(undefined);
       status.setLevel('');

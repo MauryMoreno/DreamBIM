@@ -187,6 +187,12 @@ textarea {
   background: radial-gradient(circle, var(--accent) 0 40%, transparent 45%);
 }
 
+.theme-radio .menu-hint {
+  margin-left: auto;
+  padding-left: 24px;
+  color: var(--text-muted);
+}
+
 /* Avisos */
 #toasts {
   position: fixed;

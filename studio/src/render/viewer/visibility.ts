@@ -1,5 +1,5 @@
 import { focusRole, type LevelFocus } from '../levels';
-import { applyNodeVisibility } from '../visibility';
+import { ancestorsOf, applyNodeVisibility, EMPTY_TEMPORARY, underAny, type TemporaryView } from '../visibility';
 import type { ViewerCore } from './core';
 
 /**
@@ -20,11 +20,11 @@ interface VisibilityPeers {
   requestRender(): void;
 }
 
-/** Hidden paths, hidden classes and isolation; applies them to the logical model objects. */
+/** Hidden paths, hidden classes and the view's temporary hide/isolate; applies them to the model objects. */
 export class ViewerVisibility {
   private hiddenPaths = new Set<string>();
   private hiddenClasses = new Set(DEFAULT_HIDDEN_CLASSES);
-  private isolated: string | null = null;
+  private temporary: TemporaryView = EMPTY_TEMPORARY;
 
   constructor(private core: ViewerCore, private peers: VisibilityPeers) {}
 
@@ -38,29 +38,29 @@ export class ViewerVisibility {
     this.apply();
   }
 
-  isolate(path: string | null) {
-    this.isolated = path;
+  /** Temporary Hide/Isolate of the active view (null clears it). */
+  setTemporary(t: TemporaryView | null) {
+    this.temporary = t ?? EMPTY_TEMPORARY;
     this.apply();
   }
 
-  /** A new model: an isolation that no longer exists is cleared. */
-  prune() {
-    if (this.isolated && !this.core.objects.has(this.isolated)) this.isolated = null;
-  }
-
   apply() {
-    const iso = this.isolated;
+    const t = this.temporary;
+    const iso = t.isolate;
+    const isoAncestors = iso ? ancestorsOf(iso) : null;
+    const hiddenClasses = t.hideClasses.size ? new Set([...this.hiddenClasses, ...t.hideClasses]) : this.hiddenClasses;
     for (const [path, obj] of this.core.objects) {
       // Hidden classes do not enter here: applyNodeVisibility removes them without inheriting to children.
-      let visible = !this.hiddenPaths.has(path);
+      let visible = !this.hiddenPaths.has(path) && !t.hide.has(path);
       let layerOn = true;
       if (iso && visible) {
-        const inside = path === iso || path.startsWith(iso + '/');
-        const ancestor = iso.startsWith(path + '/');
-        visible = inside || ancestor;
+        const ancestor = isoAncestors!.has(path);
+        visible = ancestor || underAny(path, iso);
         // an ancestor with geometry of its own must not be drawn when isolating a descendant
-        if (ancestor && obj.userData.baseMaterial) layerOn = false;
+        if (ancestor && !iso.has(path) && obj.userData.baseMaterial) layerOn = false;
       }
+      // isolating a category only draws the geometry of its elements; the tree stays as it is
+      if (t.isolateClasses && !t.isolateClasses.has(obj.userData.cls as string)) layerOn = false;
       const focus = this.peers.levelFocus();
       if (focus && visible) {
         const role = focusRole(path, focus);
@@ -68,7 +68,7 @@ export class ViewerVisibility {
         // an ancestor of the shown levels with geometry of its own (e.g. the terrain) is not drawn
         else if (role === 'ancestor' && obj.userData.baseMaterial) layerOn = false;
       }
-      applyNodeVisibility(obj, visible, this.hiddenClasses, layerOn);
+      applyNodeVisibility(obj, visible, hiddenClasses, layerOn);
     }
     this.peers.syncBatches();
     this.peers.syncMirrors();

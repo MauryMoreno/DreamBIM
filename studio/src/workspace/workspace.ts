@@ -24,6 +24,7 @@ import { mountWallTool } from './tools/wall';
 import { mountFloorSketch } from './tools/floor-sketch';
 import { createViewActions } from './view-actions';
 import { mountKeyboard } from './keyboard';
+import { mountTemporary } from './temporary';
 import { mountAssistantPane } from './assistant-pane';
 import { mountModesHost } from './modes-host';
 import { mountModelBinding } from './model-binding';
@@ -152,9 +153,15 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
     tabs, select: (path, from) => selection.select(path, from), showStyleIcon: (style) => showStyleIcon(style),
     refreshGizmo: () => refreshGizmo(), floorActive: () => floor.active(), stopFloor: () => floor.stop(),
     wallActive: () => wall.active(), wallRestart: () => wall.restart(), wallStop: () => wall.stop(),
-    pathOfId: (id) => pathOfId(id),
+    pathOfId: (id) => pathOfId(id), temporaryChanged: () => temporary.viewChanged(),
   });
   const { openPlan, renderTabs, show3D } = views;
+
+  // --- Temporary Hide/Isolate (the sunglasses of the view bar) ----------------------------
+  const temporary = mountTemporary(ctx, {
+    tabs, select: (path, from) => selection.select(path, from), ifcClass: (node) => selection.ifcClass(node),
+    elementPath: (path) => selection.elementPath(path), drawing: () => wall.drawing(),
+  });
 
   // --- Wall tool ------------------------------------------------------------------------
   const wall = mountWallTool(ctx, {
@@ -199,7 +206,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
   const assistant = mountAssistantPane(ctx, { layoutChanged });
   mountKeyboard(ctx, {
     host, toggleAssistant: assistant.toggleAssistant, toggleFocus,
-    toggleWalk: viewActions.toggleWalk, setToggle, floor, wall, selection,
+    toggleWalk: viewActions.toggleWalk, setToggle, floor, wall, selection, temporary,
   });
 
   // --- Modes ---------------------------------------------------------------------------

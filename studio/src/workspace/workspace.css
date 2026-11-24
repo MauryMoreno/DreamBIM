@@ -878,3 +878,45 @@
 .ws-assistant-colors:hover {
   background: var(--accent-hover-bg);
 }
+
+/* Temporary Hide/Isolate: frame of the view with its name (cyan in Revit) */
+.ws-temp-frame {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--temp-view);
+  pointer-events: none;
+}
+
+.ws-temp-label {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 8px;
+  border-radius: var(--radius);
+  background: var(--temp-view);
+  color: var(--accent-fg);
+  font-size: 11px;
+  pointer-events: auto;
+}
+
+.ws-temp-reset {
+  padding: 1px 6px;
+  border: 1px solid var(--temp-view-line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.ws-temp-reset:hover {
+  background: var(--accent-fg);
+  color: var(--temp-view);
+}
+
+.ws-temp-reset:focus-visible {
+  outline: 1px solid var(--accent-fg);
+  outline-offset: 1px;
+}

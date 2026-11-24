@@ -35,6 +35,8 @@
   --link: #1a5fb4; /* acento cuando se usa como color de texto */
   --accent-fg: #ffffff;
   --accent-solid: #1a5fb4; /* fondo de superficies rellenas con texto --accent-fg (pestaña File) */
+  --temp-view: #007a93; /* marco de Ocultar/Aislar temporal (cian, como Revit) con texto --accent-fg */
+  --temp-view-line: rgb(255 255 255 / 0.6); /* borde y hover del botón Reset sobre --temp-view */
   --accent-solid-hover: #164f96;
   --selection: #cfe0f7;
   --accent-hover-bg: #e3edfa;
@@ -142,6 +144,8 @@
   --accent: #3d8bfd;
   --link: #6ea8fe;
   --accent-fg: #ffffff;
+  --temp-view: #0a8099;
+  --temp-view-line: rgb(255 255 255 / 0.6);
   --accent-solid: #1f6feb;
   --accent-solid-hover: #1a5fd0;
   --selection: #24476f;

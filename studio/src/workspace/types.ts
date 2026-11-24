@@ -67,6 +67,7 @@ export type WorkspaceViewer = Pick<
   | 'setEdgeColor'
   | 'setHiddenFaceColor'
   | 'setHidden'
+  | 'setTemporary'
   | 'setVisualStyle'
   | 'modelFootprint'
   | 'objectOf'

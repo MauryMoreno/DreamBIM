@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import type { CameraState, LevelInfo } from '../src/render/levels';
 import type { QuantityRow } from '../src/render/viewer';
+import type { TemporaryView } from '../src/render/visibility';
 import type { ComposedNode } from '../src/ifcx/types';
 import { loadModel, type LoadedModel } from '../src/model/load';
 import { offlineFetcher } from '../src/model/schemas';
@@ -81,6 +82,7 @@ class FakeViewer implements WorkspaceViewer {
   setEdgeColor(c: number) { this.log('setEdgeColor', c); }
   setHiddenFaceColor(c: number) { this.log('setHiddenFaceColor', c); }
   setHidden(p: Set<string>) { this.log('setHidden', [...p]); }
+  setTemporary(t: TemporaryView | null) { this.log('setTemporary', t); }
   setColorOverride(fn: ((p: string) => { color: string; opacity: number } | null) | null) { this.log('setColorOverride', fn); }
   quantitiesOut: QuantityRow[] = [];
   quantities() { this.log('quantities'); return this.quantitiesOut; }
@@ -178,7 +180,7 @@ describe('mountWorkspace: layout', () => {
     expect($('.ws-status-msg').textContent).toBe(STATUS_HINT);
     // solo Sombras funciona en la barra de control de vista
     const vb = [...document.querySelectorAll<HTMLButtonElement>('.ws-viewbar button')];
-    expect(vb.filter((b) => !b.disabled).map((b) => b.getAttribute('aria-label'))).toEqual(['Visual Style', 'Shadows']);
+    expect(vb.filter((b) => !b.disabled).map((b) => b.getAttribute('aria-label'))).toEqual(['Visual Style', 'Shadows', 'Temporary Hide/Isolate']);
   });
 
   it('it activates the empty-document grid and marks it pressed in the ribbon', () => {
@@ -3165,6 +3167,96 @@ describe('mountWorkspace: Supr sobre una escalera', () => {
     expect(editor.deleteStair).toHaveBeenCalledWith('s');
     expect(editor.deleteFloor).not.toHaveBeenCalled();
     expect(editor.deleteWall).not.toHaveBeenCalled();
+  });
+});
+
+describe('mountWorkspace: Temporary Hide/Isolate', () => {
+  const lastTemp = (fake: FakeViewer) => fake.last('setTemporary')![1] as TemporaryView | null;
+  const frame = () => $('.ws-temp-frame');
+
+  it('HI isolates the selection, HR resets it; the frame shows meanwhile', () => {
+    const { ws, fake } = mount();
+    ws.setModel(wall);
+    const w = firstElementWithClass(wall.result.root)!;
+    fake.onPick(w.path);
+    key('h');
+    key('i');
+    expect([...lastTemp(fake)!.isolate!]).toEqual([w.path]);
+    expect(frame().hidden).toBe(false);
+    expect($('.ws-viewbar button[aria-label="Temporary Hide/Isolate"]').getAttribute('aria-pressed')).toBe('true');
+    key('h');
+    key('r');
+    expect(lastTemp(fake)).toBeNull();
+    expect(frame().hidden).toBe(true);
+  });
+
+  it('HH hides the selection and deselects it; IC is not the section toggle', () => {
+    const { ws, fake } = mount();
+    ws.setModel(wall);
+    const w = firstElementWithClass(wall.result.root)!;
+    fake.onPick(w.path);
+    key('h');
+    key('h');
+    expect([...lastTemp(fake)!.hide]).toEqual([w.path]);
+    expect(fake.last('select')).toEqual(['select', null]);
+    fake.onPick(w.path);
+    const section = action('section').getAttribute('aria-pressed');
+    key('i');
+    key('c');
+    expect([...lastTemp(fake)!.isolateClasses!]).toEqual(['IfcWall']);
+    expect(action('section').getAttribute('aria-pressed')).toBe(section);
+  });
+
+  it('each view keeps its own; the menu of the view bar runs the commands', () => {
+    const { ws, fake } = mount();
+    ws.setModel(wall);
+    const w = firstElementWithClass(wall.result.root)!;
+    fake.onPick(w.path);
+    $<HTMLButtonElement>('.ws-viewbar button[aria-label="Temporary Hide/Isolate"]').click();
+    const item = [...document.querySelectorAll<HTMLButtonElement>('.ribbon-menu [role="menuitem"]')].find((b) => b.textContent?.startsWith('Isolate Element'))!;
+    item.click();
+    expect([...lastTemp(fake)!.isolate!]).toEqual([w.path]);
+    const row = [...document.querySelectorAll<HTMLElement>('.pb-node')].find((r) => r.dataset.label === 'Level 1')!;
+    row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(lastTemp(fake)).toBeNull(); // the plan has nothing temporary
+    expect(frame().hidden).toBe(true);
+    const tab3d = [...document.querySelectorAll<HTMLElement>('.ws-tab')].find((t) => t.textContent?.includes('{3D}'))!;
+    tab3d.click();
+    expect([...lastTemp(fake)!.isolate!]).toEqual([w.path]);
+  });
+
+  it('right click on an element selects it and offers the commands; a right drag does not', () => {
+    const { ws, fake } = mount();
+    ws.setModel(wall);
+    const w = firstElementWithClass(wall.result.root)!;
+    const canvas = $('.ws-canvas');
+    const rightClick = (dx = 0) => {
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 2, clientX: 100, clientY: 100, bubbles: true }));
+      canvas.dispatchEvent(new MouseEvent('contextmenu', { button: 2, clientX: 100 + dx, clientY: 100, bubbles: true, cancelable: true }));
+    };
+    const items = () => [...document.querySelectorAll<HTMLButtonElement>('.ribbon-menu [role="menuitem"]')];
+    fake.pickOut = w.path;
+    rightClick(30); // panning with the right button
+    expect(items()).toHaveLength(0);
+    rightClick();
+    expect(fake.last('select')).toEqual(['select', w.path]);
+    expect(items().map((b) => b.firstChild!.textContent)).toEqual(['Isolate Category', 'Hide Category', 'Isolate Element', 'Hide Element']);
+    items().find((b) => b.textContent!.startsWith('Hide Element'))!.click();
+    expect([...lastTemp(fake)!.hide]).toEqual([w.path]);
+    fake.pickOut = null;
+    rightClick(); // on empty space, with something hidden: only Reset
+    expect(items().map((b) => b.firstChild!.textContent)).toEqual(['Reset Temporary Hide/Isolate']);
+    items()[0].click();
+    expect(lastTemp(fake)).toBeNull();
+  });
+
+  it('without selection it only warns', () => {
+    const { ws, fake } = mount();
+    ws.setModel(wall);
+    fake.reset();
+    key('h');
+    key('h');
+    expect(fake.named('setTemporary')).toHaveLength(0);
   });
 });
 

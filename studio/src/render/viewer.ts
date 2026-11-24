@@ -4,6 +4,7 @@ import type { ComposedNode } from '../ifcx/types';
 import type { CameraState, LevelFocus, LevelInfo } from './levels';
 import { SHADED_LIGHT, shadedSunDir, type VisualStyle } from './styles';
 import type { ColorFn, ElementColor } from './coloroverride';
+import type { TemporaryView } from './visibility';
 import { ViewerCore } from './viewer/core';
 import { ViewerExplode, type ExplodeMode } from './viewer/explode';
 import { ViewerGrid } from './viewer/grid';
@@ -185,7 +186,8 @@ export class Viewer {
 
   setHidden(paths: Set<string>) { this.visibilitySub.setHidden(paths); }
   setHiddenClasses(codes: Set<string>) { this.visibilitySub.setHiddenClasses(codes); }
-  isolate(path: string | null) { this.visibilitySub.isolate(path); }
+  /** Temporary Hide/Isolate of the active view (Revit's sunglasses); null clears it. */
+  setTemporary(t: TemporaryView | null) { this.visibilitySub.setTemporary(t); }
 
   // Camera
 

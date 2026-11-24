@@ -103,7 +103,6 @@ export class ViewerModel {
     this.peers.sun.updateSun();
     this.peers.section.refreshBounds(); // new model: the box surrounds it again
     this.peers.appearance.pruneSelection();
-    this.peers.visibility.prune();
     perfSpan('viewer.apply', () => {
       this.peers.visibility.apply();
       this.applyEdges();
