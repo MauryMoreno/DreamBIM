@@ -57,6 +57,17 @@ describe('cardInfo', () => {
     expect(i.materials).toBe(2);
   });
 
+  it('counts the materials the meshes inherit, not only their own colors', () => {
+    const own = mesh(2, [1, 0, 0]);
+    const oak = { path: 'm-oak', inherits: { material: 'oak' }, attributes: { 'usd::usdgeom::mesh': tris(3) } };
+    const oak2 = { path: 'm-oak2', inherits: { material: 'oak' }, attributes: { 'usd::usdgeom::mesh': tris(4) } };
+    const red = { path: 'm-red', inherits: { material: 'red' }, attributes: { 'usd::usdgeom::mesh': tris(5) } };
+    const nodes = [own, oak, oak2, red, { path: 'oak', attributes: { 'bsi::ifc::material': { code: 'Oak' } } }];
+    const i = cardInfo(file(nodes), PATH, 'C:\lib');
+    expect(i.meshes).toBe(4);
+    expect(i.materials).toBe(3);
+  });
+
   it('disciplina y tipo desde la ruta, con \ o con /', () => {
     const a = cardInfo(file([]), PATH, 'C:\\lib');
     expect(a.discipline).toBe('fontaneria');

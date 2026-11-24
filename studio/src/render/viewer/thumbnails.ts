@@ -1,6 +1,30 @@
 import * as THREE from 'three';
 import type { ViewerCore } from './core';
 
+type Textured = THREE.Material & { map?: THREE.Texture | null; color?: THREE.Color };
+
+const standIns = new WeakMap<THREE.Material, THREE.Material>();
+
+/**
+ * Material for a thumbnail. A thumbnail is drawn in a single frame: a texture that has not arrived yet
+ * would come out black, so until then it is drawn with its node's IFC color (`shadeColor`, sRGB), like Shaded.
+ */
+export function thumbMaterial(base: THREE.Material): THREE.Material {
+  const map = (base as Textured).map;
+  const image = map?.image as { width?: number } | undefined;
+  if (!map || (image && (image.width ?? 0) > 0)) return base;
+  let m = standIns.get(base);
+  if (!m) {
+    const c = base.clone() as Textured;
+    // every map off (normal, roughness…): an image that has not arrived darkens the surface too
+    for (const [k, v] of Object.entries(c)) if (v instanceof THREE.Texture) (c as unknown as Record<string, unknown>)[k] = null;
+    const shade = base.userData.shadeColor as number[] | undefined;
+    if (shade && c.color) c.color.setRGB(shade[0], shade[1], shade[2]).convertSRGBToLinear();
+    standIns.set(base, (m = c));
+  }
+  return m;
+}
+
 /** PNG thumbnails of individual elements, rendered with a separate renderer. */
 export class ViewerThumbnails {
   private renderer: THREE.WebGLRenderer | null = null;
@@ -32,7 +56,7 @@ export class ViewerThumbnails {
     const copyTree = (o: THREE.Object3D, root: boolean): THREE.Object3D => {
       const base = o.userData.baseMaterial as THREE.Material | undefined;
       let c: THREE.Object3D;
-      if (o instanceof THREE.Mesh) c = new THREE.Mesh(o.geometry, base ?? o.material);
+      if (o instanceof THREE.Mesh) c = new THREE.Mesh(o.geometry, base ? thumbMaterial(base) : o.material);
       else if (o instanceof THREE.Line) c = new THREE.Line(o.geometry, base ?? o.material);
       else if (o instanceof THREE.Points) c = new THREE.Points(o.geometry, o.material);
       else c = new THREE.Group();

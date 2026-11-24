@@ -289,6 +289,19 @@
 .col-place:hover:not(:disabled) { border-color: var(--accent-solid-hover); background: var(--accent-solid-hover); }
 .col-place:disabled { border-color: var(--border); background: var(--chip-bg); color: var(--text-disabled); cursor: default; }
 .col-place:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.col-open {
+  height: 30px;
+  padding: 0 22px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.col-open:hover { background: var(--chip-bg); }
+.col-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .col-close {
   position: absolute;
   top: 16px;

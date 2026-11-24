@@ -25,6 +25,11 @@ export async function pickFolder(): Promise<string | null> {
   return files().pickFolder();
 }
 
+/** Library folder dialog. Web: there is nothing to choose, it is always the example project's library. */
+export async function pickLibraryFolder(): Promise<string | null> {
+  return isWeb() ? files().defaultLibraryFolder() : files().pickFolder();
+}
+
 /** Folder chosen in this tab (web: nothing persists); undefined if none was chosen. */
 let tabFolder: string | null | undefined;
 

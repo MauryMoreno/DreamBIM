@@ -3,9 +3,9 @@
 import { downloadQueue, type Saver } from './downloads';
 import type { FileEntry, Files, PickFilter } from './files';
 
-import { SAMPLE_ROOT } from './sample-root';
+import { SAMPLE_LIBRARY, SAMPLE_ROOT } from './sample-root';
 
-export { SAMPLE_ROOT };
+export { SAMPLE_LIBRARY, SAMPLE_ROOT };
 
 /** Índice del proyecto publicado (lo escribe scripts/web/sample.ts). */
 interface SampleIndex {
@@ -286,7 +286,8 @@ export function webFiles(deps: Partial<WebDeps> = {}): WebFiles {
     pickSave: async (suggested: string) =>
       suggested.startsWith('/') ? normalizePath(suggested) : `${LOCAL_ROOT}/${baseName(normalizePath(suggested))}`,
     pickFolder: async () => SAMPLE_ROOT,
-    defaultLibraryFolder: () => SAMPLE_ROOT,
+    defaultLibraryFolder: () => SAMPLE_LIBRARY,
+    defaultProjectFolder: () => SAMPLE_ROOT,
     async examples() {
       const idx = await loadIndex();
       const byPath = new Map(idx.entries.map((e) => [e.path, e]));

@@ -13,7 +13,7 @@ import { toast } from '../shell/toast';
 import { openModelWindow } from '../shell/windows';
 import type { AssistantPanel, WorkspaceOptions } from '../workspace/workspace';
 import type { DocumentFlow } from './documents';
-import { pickFolderOrWarn } from './pickers';
+import { pickLibraryFolderOrWarn } from './pickers';
 import { exitApp } from './window';
 
 export interface WorkspaceWiring {
@@ -98,7 +98,7 @@ export function workspaceOptions(w: WorkspaceWiring): WorkspaceOptions<Viewer> {
     },
     library: {
       folder: savedLibraryFolder(),
-      chooseFolder: pickFolderOrWarn,
+      chooseFolder: pickLibraryFolderOrWarn,
       list: listLibrary,
       onFolderChange: (dir) => {
         saveLibraryFolder(dir);

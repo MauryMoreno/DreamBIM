@@ -30,5 +30,6 @@ export function desktopFiles(): Files {
     pickSave: (suggested: string, filters: PickFilter[]) => call<string | null>('pick_save_path', { suggested, filters }),
     pickFolder: () => call<string | null>('pick_folder', {}),
     defaultLibraryFolder: () => null,
+    defaultProjectFolder: () => null,
   };
 }

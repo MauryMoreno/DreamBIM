@@ -49,8 +49,8 @@ describe('modo web', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it('the library starts in the example project, remembers the choice in memory and does not touch localStorage', () => {
-    expect(savedLibraryFolder()).toBe('/Snowdon Towers Example');
+  it('the library starts in the example project library, remembers the choice in memory and does not touch localStorage', () => {
+    expect(savedLibraryFolder()).toBe('/Snowdon Towers Example/library');
     saveLibraryFolder('/Snowdon Towers Example/biblioteca');
     expect(savedLibraryFolder()).toBe('/Snowdon Towers Example/biblioteca');
     expect(localStorage.getItem('ifcx-studio.library')).toBeNull();
@@ -58,7 +58,7 @@ describe('modo web', () => {
 
   it('Documentos arranca en el proyecto de ejemplo aunque localStorage guarde otra carpeta, y no la recuerda', async () => {
     localStorage.setItem('studio.docs.folder', '/proyecto');
-    setFiles({ defaultLibraryFolder: () => '/Snowdon Towers Example', listAll: async () => [] } as unknown as Files);
+    setFiles({ defaultProjectFolder: () => '/Snowdon Towers Example', listAll: async () => [] } as unknown as Files);
     document.body.innerHTML = '<div id="root"></div>';
     const shell = mountShell(document.getElementById('root')!);
     const screen = mountDocsScreen({ host: shell.docs, onBack: vi.fn(), onOpenModel: vi.fn(), pickFolder: async () => '/Snowdon Towers Example/01_WIP' });

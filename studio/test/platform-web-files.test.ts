@@ -91,8 +91,9 @@ describe('platform/web-files: proyecto de ejemplo y memoria', () => {
     expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('index.json'))).toHaveLength(1);
   });
 
-  it('the default library is the root of the example project', () => {
-    expect(net().files.defaultLibraryFolder()).toBe(SAMPLE_ROOT);
+  it('the default library is only the library folder of the example project; Documents starts at its root', () => {
+    expect(net().files.defaultLibraryFolder()).toBe(`${SAMPLE_ROOT}/library`);
+    expect(net().files.defaultProjectFolder()).toBe(SAMPLE_ROOT);
     expect(SAMPLE_ROOT).toBe('/Snowdon Towers Example');
   });
 

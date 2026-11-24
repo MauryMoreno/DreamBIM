@@ -112,7 +112,7 @@ export async function start(rootEl: HTMLElement): Promise<void> {
   });
 
   const cards = isWeb() ? memoryStore() : indexedDbStore();
-  const collection = mountCollectionScreen({ host: shell.collection, store: cards, ws, hasDocument: () => doc().hasDocument });
+  const collection = mountCollectionScreen({ host: shell.collection, store: cards, ws, hasDocument: () => doc().hasDocument, openModel: (p) => flow.openFile(p) });
 
   const docsScreen = mountDocsScreen({ host: shell.docs, onBack: () => collection.goScreen('home'), onOpenModel: (p) => flow.openFile(p) });
 

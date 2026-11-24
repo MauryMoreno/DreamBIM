@@ -44,6 +44,8 @@ export interface Files {
   pickFolder(): Promise<string | null>;
   /** Default library folder if the user chose none (desktop: null). */
   defaultLibraryFolder(): string | null;
+  /** Default project folder for Documents if the user chose none (desktop: null). */
+  defaultProjectFolder(): string | null;
   /** Example models that Home offers (only the web demo has them). */
   examples?(): Promise<FileEntry[]>;
 }

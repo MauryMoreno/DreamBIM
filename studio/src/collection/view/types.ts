@@ -12,6 +12,8 @@ export interface CollectionCallbacks {
   onBack(): void;
   /** Place the card in the document (the Collection is no longer shown afterwards). */
   onPlace(path: string): void;
+  /** Open the card as the document, to edit it (the Collection is no longer shown afterwards). */
+  onOpen(path: string): void;
 }
 
 /** El visor vivo de la carta grande. */

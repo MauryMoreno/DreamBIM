@@ -10,13 +10,15 @@ import { readTextFile } from '../model/open';
 import { Viewer } from '../render/viewer';
 import { showScreen, type Screen } from '../shell/screens';
 import type { Workspace } from '../workspace/workspace';
-import { pickFolderOrWarn } from './pickers';
+import { pickLibraryFolderOrWarn } from './pickers';
 
 export interface CollectionScreenDeps {
   host: HTMLElement;
   store: CardStore;
   ws: Pick<Workspace, 'setLibraryFolder' | 'placeAsset'>;
   hasDocument(): boolean;
+  /** Opens a library file as the document, to edit it (asks to save the current one first). */
+  openModel(path: string): void | Promise<void>;
 }
 
 export interface CollectionScreen {
@@ -39,7 +41,7 @@ export function mountCollectionScreen(d: CollectionScreenDeps): CollectionScreen
     d.host,
     {
       list: listLibrary,
-      chooseFolder: pickFolderOrWarn,
+      chooseFolder: pickLibraryFolderOrWarn,
       onFolderChange: (dir) => {
         saveLibraryFolder(dir);
         folder = dir;
@@ -50,6 +52,7 @@ export function mountCollectionScreen(d: CollectionScreenDeps): CollectionScreen
         goScreen('workspace');
         d.ws.placeAsset(path);
       },
+      onOpen: (path) => void d.openModel(path),
     },
     {
       createIndexer: (handlers) => createIndexer({ store: d.store, readText: readTextFile, parse: parser, ...handlers }),

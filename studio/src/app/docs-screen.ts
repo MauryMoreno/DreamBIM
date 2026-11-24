@@ -42,7 +42,7 @@ function button(label: string, title: string, onClick: () => void): HTMLButtonEl
 
 /** Carpeta recordada en el equipo. En web nada persiste: siempre se empieza por el proyecto de ejemplo. */
 function remembered(): string | null {
-  if (isWeb()) return files().defaultLibraryFolder();
+  if (isWeb()) return files().defaultProjectFolder();
   try {
     return localStorage.getItem(FOLDER_KEY);
   } catch {

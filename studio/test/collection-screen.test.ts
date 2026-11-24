@@ -55,6 +55,7 @@ function setup(pageSize?: number) {
     onFolderChange: vi.fn(),
     onBack: vi.fn(),
     onPlace: vi.fn(),
+    onOpen: vi.fn(),
   };
   const deps = {
     createIndexer: vi.fn((h: Pick<IndexerDeps, 'onCard' | 'onProgress'>) => {
@@ -370,6 +371,16 @@ describe('choosing a LOD sets it in the viewer and marks the button', () => {
     expect(place().disabled).toBe(false);
     place().click();
     expect(s.cb.onPlace).toHaveBeenCalledWith(ALL[0]);
+  });
+
+  it('Open opens the card as a model to edit, even with no model open', async () => {
+    const s = await opened();
+    s.col.setCanPlace(false);
+    const open = s.host.querySelector<HTMLButtonElement>('.col-open')!;
+    expect(open.disabled).toBe(false);
+    open.click();
+    expect(s.cb.onOpen).toHaveBeenCalledWith(ALL[0]);
+    expect(s.cb.onPlace).not.toHaveBeenCalled();
   });
 
   it('onHide cierra la carta grande', async () => {

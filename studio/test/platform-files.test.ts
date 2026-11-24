@@ -26,6 +26,7 @@ function fake(over: Partial<Files> = {}): Files {
     pickSave: nope,
     pickFolder: nope,
     defaultLibraryFolder: () => null,
+    defaultProjectFolder: () => null,
     ...over,
   };
 }

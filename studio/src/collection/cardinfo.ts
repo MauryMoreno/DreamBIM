@@ -83,7 +83,10 @@ export function cardInfo(file: IfcxFile, path: string, root: string): CardInfo {
       }
     }
     perMesh.push(levels);
-    if (a['bsi::ifc::presentation::diffuseColor']) colors.add(JSON.stringify(a['bsi::ifc::presentation::diffuseColor']));
+    // the material it inherits (a node of the catalog) or, without one, its own color
+    const inherited = n.inherits?.material;
+    if (typeof inherited === 'string') colors.add(`material:${inherited}`);
+    else if (a['bsi::ifc::presentation::diffuseColor']) colors.add(JSON.stringify(a['bsi::ifc::presentation::diffuseColor']));
   }
 
   const all = [...new Set(perMesh.flatMap((m) => [...m.keys()]))].sort((x, y) => x - y);

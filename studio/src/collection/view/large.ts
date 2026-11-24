@@ -56,8 +56,12 @@ export function installLarge(ctx: CollectionContext): void {
     syncPlace();
     ctx.placeSync = syncPlace;
     place.addEventListener('click', () => ctx.cb.onPlace(path));
+    const open = el('button', 'col-open', 'Open');
+    open.type = 'button';
+    open.title = 'Open this file to edit it';
+    open.addEventListener('click', () => ctx.cb.onOpen(path));
     panel.append(card, el('div', 'col-actions'), close);
-    panel.querySelector('.col-actions')!.append(place);
+    panel.querySelector('.col-actions')!.append(open, place);
     overlay.append(panel);
     ctx.host.append(overlay);
 
