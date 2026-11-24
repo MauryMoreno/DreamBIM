@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogEntry, UsageRow } from '../src/materials/catalog';
+import type { PreviewModalOptions } from '../src/materials/previewmodal';
 import { MATERIAL_DRAG_TYPE, mountMaterialBrowser } from '../src/materials/browserpanel';
 import { mountMaterialEditor } from '../src/materials/editorpanel';
 import { mountUsagePanel } from '../src/materials/usagepanel';
@@ -98,14 +102,16 @@ describe('Material Editor', () => {
   it('without a selection it shows the help text', () => {
     mountMaterialEditor(host, EDITOR_CB());
     expect(host.querySelector('.mat-empty')!.textContent).toBe('Select a material to edit it.');
-    expect(host.querySelector<HTMLElement>('.mat-form')!.hidden).toBe(true);
+    expect(host.querySelector<HTMLElement>('.mat-head')!.hidden).toBe(true);
+    expect(host.querySelector<HTMLElement>('.mat-preview')!.hidden).toBe(true);
+    expect(host.querySelector<HTMLElement>('.mat-section')!.hidden).toBe(true);
   });
 
   it('cambiar la opacidad avisa con el code anterior y el material completo', () => {
     const onChange = vi.fn();
     const e = mountMaterialEditor(host, { ...EDITOR_CB(), onChange });
     e.show(ENTRIES[0]);
-    const op = input('Opacity');
+    const op = host.querySelector<HTMLInputElement>('.mat-opacity-number')!;
     expect(op.value).toBe('100');
     op.value = '50';
     op.dispatchEvent(new Event('change'));
@@ -132,18 +138,18 @@ describe('Material Editor', () => {
     expect(host.querySelectorAll('input:not(:disabled)')).toHaveLength(0);
   });
 
-  const source = () => host.querySelector('.mat-source')!.textContent;
+  const subtitle = () => host.querySelector('.mat-subtitle')!.textContent;
   const action = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('.mat-action')].find((b) => b.textContent === label);
   const OVER = ['bsi::ifc::presentation::diffuseColor'];
 
   it('it says in which file the material is defined', () => {
     const e = mountMaterialEditor(host, EDITOR_CB());
     e.show(ENTRIES[0]);
-    expect(source()).toBe('Defined in lib.ifcx');
+    expect(subtitle()).toBe('C30 · lib.ifcx');
     e.show(entry('Mine', 'MINE', { site: 'document', sourceName: null }));
-    expect(source()).toBe('Defined in this model');
+    expect(subtitle()).toBe('MINE · this model');
     e.show(ENTRIES[2]);
-    expect(source()).toBe('Not defined in any file');
+    expect(subtitle()).toBe('Brick · no file');
   });
 
   it('sin sobrescrituras no hay Reset ni Change in library', () => {
@@ -181,7 +187,7 @@ describe('Material Editor', () => {
 describe('Material Editor: vista previa', () => {
   const OVER = ['bsi::ifc::presentation::diffuseColor'];
   const fakePreview = () => {
-    const p = { setShape: vi.fn(), setMaterial: vi.fn(), dispose: vi.fn() };
+    const p = { setShape: vi.fn(), setMaterial: vi.fn(), dispose: vi.fn(), resize: vi.fn(), rotateBy: vi.fn(), zoomBy: vi.fn(), resetView: vi.fn() };
     const make = vi.fn(() => p);
     return { p, make };
   };
@@ -237,7 +243,7 @@ describe('Material Editor: vista previa', () => {
     color.value = '#ff0000';
     color.dispatchEvent(new Event('input'));
     expect(f.p.setMaterial).toHaveBeenLastCalledWith({ color: '#ff0000', opacity: 1 });
-    const op = field('Opacity');
+    const op = host.querySelector<HTMLInputElement>('.mat-opacity-number')!;
     op.value = '25';
     op.dispatchEvent(new Event('input'));
     expect(f.p.setMaterial).toHaveBeenLastCalledWith({ color: '#ff0000', opacity: 0.25 });
@@ -275,7 +281,7 @@ describe('Material Editor: textura', () => {
   const IMG = 'data:image/jpeg;base64,AAAA';
   const withTex = (over: Partial<CatalogEntry> = {}) =>
     entry('Brick', 'Brick', { def: { name: 'Brick', code: 'Brick', color: '#aa5533', opacity: 1, texture: { image: IMG, width: 2, height: 0.5 } }, ...over });
-  const preview = () => ({ setShape: vi.fn(), setMaterial: vi.fn(), dispose: vi.fn() });
+  const preview = () => ({ setShape: vi.fn(), setMaterial: vi.fn(), dispose: vi.fn(), resize: vi.fn(), rotateBy: vi.fn(), zoomBy: vi.fn(), resetView: vi.fn() });
   const mount = (over: { onChange?: ReturnType<typeof vi.fn>; readImage?: (f: File) => Promise<string> } = {}) => {
     const p = preview();
     const onChange = over.onChange ?? vi.fn();
@@ -324,6 +330,28 @@ describe('Material Editor: textura', () => {
     expect(t.readImage).toHaveBeenCalledWith(file);
     expect(t.onChange).toHaveBeenCalledWith('C30', { ...ENTRIES[0].def, texture: { image: IMG, width: 1, height: 1 } });
     expect(t.p.setMaterial).toHaveBeenLastCalledWith({ color: '#8a8a8a', opacity: 1, texture: { image: IMG, width: 1, height: 1 } });
+  });
+
+  it('a new image keeps the repeat size and drops the old relief', async () => {
+    const t = mount();
+    t.e.show(withTex({ def: { name: 'Brick', code: 'Brick', color: '#aa5533', opacity: 1, texture: { image: 'data:old', width: 2, height: 0.5, normal: 'data:n' } } }));
+    pick();
+    await tick();
+    expect(t.onChange).toHaveBeenLastCalledWith('Brick', expect.objectContaining({ texture: { image: IMG, width: 2, height: 0.5 } }));
+  });
+
+  it('only the modal preview is interactive: the panel canvas neither turns nor takes the wheel', () => {
+    const make = vi.fn((_c: HTMLCanvasElement, _s: number, _interactive?: boolean) => preview());
+    const openModal = vi.fn((o: { make(c: HTMLCanvasElement, s: number): unknown }) => {
+      o.make(document.createElement('canvas'), 400);
+      return { close: () => undefined };
+    });
+    mountMaterialEditor(host, EDITOR_CB(), make, vi.fn(async () => IMG), openModal as never).show(withTex());
+    expect(make).toHaveBeenCalledTimes(1);
+    expect(make.mock.calls[0][2]).toBe(false);
+    q<HTMLButtonElement>('.mat-expand').click();
+    expect(make).toHaveBeenCalledTimes(2);
+    expect(make.mock.calls[1][2]).toBe(true);
   });
 
   it('si no se puede leer la imagen lo dice y no cambia nada', async () => {
@@ -393,6 +421,138 @@ describe('Material Editor: textura', () => {
     expect(q<HTMLElement>('.mat-texture-thumb').hidden).toBe(true);
     expect(q('.mat-texture-note').textContent).toBe('No texture');
     expect(sizeInput('Width').value).toBe('');
+  });
+});
+
+describe('Material Editor: interfaz', () => {
+  const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel)!;
+  const qall = (sel: string) => [...host.querySelectorAll<HTMLElement>(sel)];
+  const pressed = () => qall('.mat-shape').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+  const fakePreview = () => {
+    const p = { setShape: vi.fn(), setMaterial: vi.fn(), dispose: vi.fn(), resize: vi.fn(), rotateBy: vi.fn(), zoomBy: vi.fn(), resetView: vi.fn() };
+    return { p, make: vi.fn((canvas: HTMLCanvasElement, size: number) => p) };
+  };
+  const IMG = 'data:image/jpeg;base64,AAAA';
+
+  beforeEach(() => {
+    localStorage.clear();
+    document.head.innerHTML = `<style>${readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/materials/materials.css'), 'utf8')}</style>`;
+  });
+
+  it('sin material solo se ve el mensaje', () => {
+    mountMaterialEditor(host, EDITOR_CB());
+    const empty = q('.mat-empty');
+    expect(empty.hidden).toBe(false);
+    expect(getComputedStyle(empty).display).not.toBe('none');
+    for (const sel of ['.mat-head', '.mat-preview', '.mat-section']) {
+      const x = q(sel);
+      expect(x.hidden, sel).toBe(true);
+      expect(getComputedStyle(x).display, sel).toBe('none');
+    }
+  });
+
+  it('the header shows name, code and source', () => {
+    mountMaterialEditor(host, EDITOR_CB(), fakePreview().make).show(entry('Madera de roble', 'MR', { sourceName: 'materiales.test1.ifcx', site: 'library' }));
+    expect(q('.mat-title').textContent).toBe('Madera de roble');
+    expect(q('.mat-subtitle').textContent).toBe('MR · materiales.test1.ifcx');
+    expect(q<HTMLElement>('.mat-head').hidden).toBe(false);
+  });
+
+  it('el color muestra su valor hex', () => {
+    mountMaterialEditor(host, EDITOR_CB(), fakePreview().make).show(
+      entry('Madera de roble', 'MR', { def: { name: 'Madera de roble', code: 'MR', color: '#ad8461', opacity: 1 } }),
+    );
+    expect(q('.mat-hex')!.textContent).toBe('#AD8461');
+  });
+
+  it('the opacity slider and its number move together', () => {
+    const onChange = vi.fn();
+    const f = fakePreview();
+    const e = mountMaterialEditor(host, { ...EDITOR_CB(), onChange }, f.make);
+    e.show(ENTRIES[0]);
+    const range = q<HTMLInputElement>('.mat-opacity-range');
+    const num = q<HTMLInputElement>('.mat-opacity-number');
+    range.value = '40';
+    range.dispatchEvent(new Event('input'));
+    expect(num.value).toBe('40');
+    expect(f.p.setMaterial).toHaveBeenLastCalledWith({ color: '#8a8a8a', opacity: 0.4 });
+    range.dispatchEvent(new Event('change'));
+    expect(onChange).toHaveBeenCalledWith('C30', expect.objectContaining({ opacity: 0.4 }));
+    num.value = '150';
+    num.dispatchEvent(new Event('change'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(num.value).toBe('40');
+    expect(range.value).toBe('40');
+  });
+
+  it('the texture says how much one repeat covers', () => {
+    mountMaterialEditor(host, EDITOR_CB(), fakePreview().make).show(
+      entry('Brick', 'Brick', { def: { name: 'Brick', code: 'Brick', color: '#aa5533', opacity: 1, texture: { image: IMG, width: 0.6, height: 1.2 } } }),
+    );
+    expect(q('.mat-texture-size-text').textContent).toBe('0.6 × 1.2 m per repeat');
+  });
+
+  it('the classification is shown and cannot be edited', () => {
+    const e = mountMaterialEditor(host, EDITOR_CB(), fakePreview().make);
+    e.show(entry('M', 'M', { def: { name: 'M', code: 'M', color: '#8a8a8a', opacity: 1, classification: 'omniclass-41 41-30 10 00' } }));
+    expect(q('.mat-classification').textContent).toBe('omniclass-41 41-30 10 00');
+    expect(q('.mat-classification').querySelector('input')).toBeNull();
+    e.show(ENTRIES[0]);
+    expect(q('.mat-classification').textContent).toBe('—');
+  });
+
+  it('sections remember whether they are open', () => {
+    mountMaterialEditor(host, EDITOR_CB(), fakePreview().make);
+    const first = host.querySelector<HTMLDetailsElement>('.mat-section[data-section="appearance"]')!;
+    expect(first.open).toBe(true);
+    first.open = false;
+    document.body.innerHTML = '<div id="h"></div>';
+    host = document.getElementById('h')!;
+    mountMaterialEditor(host, EDITOR_CB(), fakePreview().make);
+    expect(host.querySelector<HTMLDetailsElement>('.mat-section[data-section="appearance"]')!.open).toBe(false);
+    expect(host.querySelector<HTMLDetailsElement>('.mat-section[data-section="physical"]')!.open).toBe(false);
+  });
+
+  it('⤢ y el clic en la vista previa abren el modal con el material actual', () => {
+    const openModal = vi.fn((_: PreviewModalOptions) => ({ close: vi.fn() }));
+    const f = fakePreview();
+    const e = mountMaterialEditor(host, EDITOR_CB(), f.make, vi.fn(async () => IMG), openModal);
+    e.show(entry('Brick', 'Brick', { def: { name: 'Brick', code: 'Brick', color: '#aa5533', opacity: 1, texture: { image: IMG, width: 2, height: 0.5, normal: 'data:n' } } }));
+    expect(q('.mat-expand').getAttribute('aria-label')).toBe('Open large preview');
+    q<HTMLButtonElement>('.mat-expand').click();
+    expect(openModal).toHaveBeenCalledTimes(1);
+    const o = openModal.mock.calls[0][0];
+    expect(o.title).toBe('Brick');
+    expect(o.material).toEqual({ color: '#aa5533', opacity: 1, texture: { image: IMG, width: 2, height: 0.5, normal: 'data:n' } });
+    expect(o.shape).toBe('sphere');
+    o.onShape('cube');
+    expect(pressed()).toEqual(['Cube']);
+    expect(f.p.setShape).toHaveBeenLastCalledWith('cube');
+    openModal.mockClear();
+    q<HTMLCanvasElement>('.mat-preview-canvas').click();
+    expect(openModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin WebGL no hay ⤢ y el clic en la vista previa no hace nada', () => {
+    const openModal = vi.fn((_: PreviewModalOptions) => ({ close: vi.fn() }));
+    const e = mountMaterialEditor(host, EDITOR_CB(), () => null, vi.fn(async () => IMG), openModal);
+    e.show(ENTRIES[0]);
+    expect(host.querySelector('.mat-expand')).toBeNull();
+    q<HTMLCanvasElement>('.mat-preview-canvas').click();
+    expect(openModal).not.toHaveBeenCalled();
+  });
+
+  it('solo lectura: campos y deslizador deshabilitados, ⤢ disponible', () => {
+    const openModal = vi.fn((_: PreviewModalOptions) => ({ close: vi.fn() }));
+    const e = mountMaterialEditor(host, EDITOR_CB(), fakePreview().make, vi.fn(async () => IMG), openModal);
+    e.show(ENTRIES[0]);
+    e.setEditable(false);
+    expect(q<HTMLInputElement>('.mat-opacity-range').disabled).toBe(true);
+    expect(q<HTMLInputElement>('.mat-opacity-number').disabled).toBe(true);
+    expect(q<HTMLInputElement>('input[type=color]').disabled).toBe(true);
+    expect(q<HTMLButtonElement>('.mat-expand').disabled).toBe(false);
+    q<HTMLButtonElement>('.mat-expand').click();
+    expect(openModal).toHaveBeenCalledTimes(1);
   });
 });
 

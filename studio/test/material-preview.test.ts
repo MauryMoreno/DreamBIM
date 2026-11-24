@@ -1,7 +1,7 @@
 // Material preview: the part that does not need WebGL (shapes and parameters of the material).
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PREVIEW_SHAPES, previewGeometry, previewMaterialParams, previewTextureRepeat, webglAvailable } from '../src/render/materialpreview';
+import { clampDistance, orbit, PREVIEW_SHAPES, previewGeometry, previewMaterialParams, previewTextureRepeat, webglAvailable } from '../src/render/materialpreview';
 
 describe('previewGeometry', () => {
   it('each shape has its geometry', () => {
@@ -45,5 +45,23 @@ describe('previewTextureRepeat', () => {
   it('the shape of the preview measures about 2 m: the image repeats 2 / size times', () => {
     expect(previewTextureRepeat({ image: 'x', width: 2, height: 4 })).toEqual([1, 0.5]);
     expect(previewTextureRepeat({ image: 'x', width: 0.5, height: 1 })).toEqual([4, 2]);
+  });
+});
+
+describe('orbit', () => {
+  it('gira Y con el movimiento horizontal y X con el vertical', () => {
+    expect(orbit({ x: 0, y: 0 }, 100, 50)).toEqual({ x: 0.5, y: 1 });
+  });
+  it('limita X a ±80° para no dar la vuelta', () => {
+    expect(orbit({ x: 1.3, y: 0 }, 0, 100).x).toBeCloseTo(1.396, 3);
+    expect(orbit({ x: -1.3, y: 0 }, 0, -100).x).toBeCloseTo(-1.396, 3);
+  });
+});
+
+describe('clampDistance', () => {
+  it('keeps the camera between 2.5 and 9', () => {
+    expect(clampDistance(1)).toBe(2.5);
+    expect(clampDistance(20)).toBe(9);
+    expect(clampDistance(4.6)).toBe(4.6);
   });
 });

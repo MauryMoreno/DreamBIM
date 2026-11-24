@@ -9,6 +9,7 @@ export const K_MATERIAL = 'bsi::ifc::material';
 export const K_DIFFUSE = 'bsi::ifc::presentation::diffuseColor';
 export const K_OPACITY = 'bsi::ifc::presentation::opacity';
 export const K_DENSITY = 'prj::material::densidad';
+export const K_CLASSIF = 'prj::material::classification';
 export const K_NAME = 'bsi::ifc::prop::Name';
 export const K_DESCRIPTION = 'bsi::ifc::prop::Description';
 /** Presentation material with textures, the one the viewer already paints. */
@@ -52,18 +53,21 @@ const isRgb = (v: unknown): v is number[] => Array.isArray(v) && v.length >= 3 &
 
 const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
-/** The color image of a `gltf::material` and the meters it covers; undefined if it has no image. */
+/** The color image of a `gltf::material` (and its relief, `normalTexture`) and the meters it covers; undefined if it has no image. */
 function readTexture(g: unknown): MaterialTexture | undefined {
   if (!isObject(g)) return undefined;
   const pbr = g.pbrMetallicRoughness;
   const tex = isObject(pbr) ? pbr.baseColorTexture : undefined;
   const image = typeof tex === 'string' ? tex : isObject(tex) && typeof tex.texture === 'string' ? tex.texture : undefined;
   if (!image) return undefined;
+  // the normal map can come as a URI or as { texture }; either way it is the relief
+  const n = g.normalTexture;
+  const normal = typeof n === 'string' ? n : isObject(n) && typeof n.texture === 'string' ? n.texture : undefined;
   const ext = isObject(g.extensions) ? g.extensions.KHR_texture_transform : undefined;
   const scale = isObject(ext) && Array.isArray(ext.scale) ? ext.scale : [];
   // the repeat is stored with 6 decimals: when inverted, 1/10 of a millimeter is enough to recover the meters
   const size = (v: unknown) => (typeof v === 'number' && v > 0 && Number.isFinite(v) ? Math.round((1 / v) * 1e4) / 1e4 : 1);
-  return { image, width: size(scale[0]), height: size(scale[1]) };
+  return { image, width: size(scale[0]), height: size(scale[1]), ...(normal ? { normal } : {}) };
 }
 
 /**
@@ -75,6 +79,7 @@ export function gltfFor(def: MaterialDef): Record<string, unknown> | null {
   if (!t) return null;
   return {
     pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, def.opacity], metallicFactor: 0, roughnessFactor: 0.85, baseColorTexture: t.image },
+    ...(t.normal ? { normalTexture: { texture: t.normal } } : {}),
     doubleSided: true,
     extensions: { KHR_texture_transform: { scale: [round6(1 / t.width), round6(1 / t.height)] } },
   };
@@ -90,6 +95,9 @@ export function attrsToDef(attrs: Record<string, unknown>): MaterialDef | null {
   const density = attrs[K_DENSITY];
   const description = attrs[K_DESCRIPTION];
   const texture = readTexture(attrs[K_GLTF]);
+  const classif = attrs[K_CLASSIF];
+  const classification =
+    isObject(classif) && typeof classif.system === 'string' && typeof classif.code === 'string' ? `${classif.system} ${classif.code}` : undefined;
   return {
     name: typeof name === 'string' && name ? name : code,
     code,
@@ -99,6 +107,7 @@ export function attrsToDef(attrs: Record<string, unknown>): MaterialDef | null {
     ...(typeof m.uri === 'string' && m.uri ? { uri: m.uri } : {}),
     ...(typeof density === 'number' ? { density } : {}),
     ...(texture ? { texture } : {}),
+    ...(classification ? { classification } : {}),
   };
 }
 

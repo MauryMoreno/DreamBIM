@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { compose } from '../src/ifcx/compose';
 import type { IfcxFile, IfcxNode, ProvenanceSource } from '../src/ifcx/types';
-import { attrsToDef, defToAttrs, hexToRgb, K_GLTF, materialNodes, rgbToHex } from '../src/materials/nodes';
+import { attrsToDef, defToAttrs, gltfFor, hexToRgb, K_GLTF, materialNodes, rgbToHex } from '../src/materials/nodes';
 
 const M = '3468fdec-1163-5d95-8eab-6826478c56f2';
 const CODE = 'Hormigón armado 28 MPa';
@@ -153,7 +153,7 @@ describe('textura en gltf::material', () => {
         extensions: { KHR_texture_transform: { scale: [0.25, 0.5] } },
       },
     })!;
-    expect(d.texture).toEqual({ image: IMG, width: 4, height: 2 });
+    expect(d.texture).toEqual({ image: IMG, width: 4, height: 2, normal: 'data:image/jpeg;base64,BBBB' });
   });
 
   it('the size read from a rounded repeat is the true one: 0.416667 per meter is 2.4 m, not 2.399998', () => {
@@ -171,5 +171,23 @@ describe('textura en gltf::material', () => {
       [K_GLTF]: { pbrMetallicRoughness: { baseColorTexture: IMG }, extensions: { KHR_texture_transform: { scale: [0, -1] } } },
     })!;
     expect(d.texture).toEqual({ image: IMG, width: 1, height: 1 });
+  });
+
+  it('lee el normal map del gltf (cadena o { texture })', () => {
+    const g = { pbrMetallicRoughness: { baseColorTexture: 'data:c' }, normalTexture: { texture: 'data:n' } };
+    expect(attrsToDef({ 'bsi::ifc::material': { code: 'M' }, 'gltf::material': g })!.texture!.normal).toBe('data:n');
+    const s = { pbrMetallicRoughness: { baseColorTexture: 'data:c' }, normalTexture: 'data:n' };
+    expect(attrsToDef({ 'bsi::ifc::material': { code: 'M' }, 'gltf::material': s })!.texture!.normal).toBe('data:n');
+  });
+
+  it('gltfFor conserva el normal map si la textura lo trae', () => {
+    const g = gltfFor({ name: 'M', code: 'M', color: '#ffffff', opacity: 1, texture: { image: 'data:c', width: 1, height: 1, normal: 'data:n' } })!;
+    expect(g.normalTexture).toEqual({ texture: 'data:n' });
+  });
+
+  it('reads the classification as "system code" and does not write it', () => {
+    const d = attrsToDef({ 'bsi::ifc::material': { code: 'M' }, 'prj::material::classification': { system: 'omniclass-41', code: '41-30 10 00' } })!;
+    expect(d.classification).toBe('omniclass-41 41-30 10 00');
+    expect(defToAttrs(d)).not.toHaveProperty('prj::material::classification');
   });
 });

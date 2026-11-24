@@ -1,4 +1,4 @@
-// Material preview: a simple shape (sphere, plane or cube) with its colour and opacity, on its own
+// Material preview: a simple shape (sphere, plane or cube) with its colour, opacity and relief, on its own
 // canvas. It draws only when something changes (no animation). It depends only on three.js.
 import * as THREE from 'three';
 
@@ -9,15 +9,31 @@ export const PREVIEW_SHAPES: readonly PreviewShape[] = ['sphere', 'plane', 'cube
 export interface PreviewMaterial {
   color: string;
   opacity: number;
-  /** Colour image and metres one repeat covers. */
-  texture?: { image: string; width: number; height: number };
+  /** Colour image of the material (and its normal map, the relief) and the metres one repeat covers. */
+  texture?: { image: string; width: number; height: number; normal?: string };
 }
 
 export interface MaterialPreview {
   setShape(shape: PreviewShape): void;
   setMaterial(material: PreviewMaterial): void;
+  /** New square side in CSS pixels. */
+  resize(size: number): void;
+  /** Turn the shape with a drag of `dx`/`dy` pixels. */
+  rotateBy(dx: number, dy: number): void;
+  /** Camera distance ×`factor`, kept between 2.5 and 9. */
+  zoomBy(factor: number): void;
+  /** Back to the pose of the shape and the initial distance. */
+  resetView(): void;
   dispose(): void;
 }
+
+/** Orbit from a drag: Y with the horizontal movement, X with the vertical; X limited to ±80° (1.396 rad). */
+export function orbit(r: { x: number; y: number }, dx: number, dy: number): { x: number; y: number } {
+  return { x: Math.min(1.396, Math.max(-1.396, r.x + dy * 0.01)), y: r.y + dx * 0.01 };
+}
+
+/** The camera does not get closer than 2.5 nor farther than 9. */
+export const clampDistance = (d: number): number => Math.min(9, Math.max(2.5, d));
 
 /** Geometry of each shape, of similar size so none looks bigger than the others. */
 export function previewGeometry(shape: PreviewShape): THREE.BufferGeometry {
@@ -70,11 +86,19 @@ export function webglAvailable(): boolean {
   }
 }
 
+/** Initial camera distance; `resetView` goes back to it. */
+const START_DISTANCE = 4.6;
+
 /**
  * Preview on `canvas` (`size` in CSS pixels; the canvas is square). Throws if there is no WebGL.
+ * With `interactive`, dragging turns the shape, the wheel zooms and a double-click resets the view.
  * Ambient light plus a sun, with intensities × π as in the rest of the viewer (three physical lights).
  */
-export function createMaterialPreview(canvas: HTMLCanvasElement, size: number): MaterialPreview {
+export function createMaterialPreview(
+  canvas: HTMLCanvasElement,
+  size: number,
+  opts: { interactive?: boolean } = {},
+): MaterialPreview {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(size, size, false);
@@ -87,19 +111,28 @@ export function createMaterialPreview(canvas: HTMLCanvasElement, size: number): 
   scene.add(sun);
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 20);
-  camera.position.set(0, 0, 4.6);
+  camera.position.set(0, 0, START_DISTANCE);
   camera.lookAt(0, 0, 0);
 
   const material = new THREE.MeshStandardMaterial(previewMaterialParams({ color: START_COLOR, opacity: 1 }));
   const mesh = new THREE.Mesh(previewGeometry('sphere'), material);
   scene.add(mesh);
 
+  let shape: PreviewShape = 'sphere';
+  const turn = { x: 0, y: 0 }; // what the user has added to the pose of the shape
+  const applyTurn = (): void => {
+    const [px, py, pz] = POSE[shape];
+    mesh.rotation.set(px + turn.x, py + turn.y, pz);
+  };
+
   const draw = () => renderer.render(scene, camera);
   draw();
 
   let texture: THREE.Texture | null = null;
   let textureImage: string | null = null;
-  /** Sets, changes or removes the material image; the repeat adjusts without loading it again. */
+  let normal: THREE.Texture | null = null;
+  let normalImage: string | null = null;
+  /** Sets, changes or removes the material image and its relief; the repeat adjusts without loading them again. */
   function setTexture(t: PreviewMaterial['texture']): void {
     if (!t) {
       if (material.map) {
@@ -107,6 +140,13 @@ export function createMaterialPreview(canvas: HTMLCanvasElement, size: number): 
         texture?.dispose();
         texture = null;
         textureImage = null;
+      }
+      if (material.normalMap) {
+        material.normalMap = null;
+        normal?.dispose();
+        normal = null;
+        normalImage = null;
+        material.needsUpdate = true; // the program changes: without relief
       }
       return;
     }
@@ -119,14 +159,95 @@ export function createMaterialPreview(canvas: HTMLCanvasElement, size: number): 
       texture.anisotropy = 4;
       material.map = texture;
     }
-    texture.repeat.set(...previewTextureRepeat(t));
+    const repeat = previewTextureRepeat(t);
+    texture.repeat.set(...repeat);
+    // the relief: the same repeat, but linear (NoColorSpace); with no normal map there is none
+    if (!t.normal) {
+      if (material.normalMap) {
+        material.normalMap = null;
+        normal?.dispose();
+        normal = null;
+        normalImage = null;
+        material.needsUpdate = true;
+      }
+    } else if (!normal || normalImage !== t.normal) {
+      normal?.dispose();
+      normalImage = t.normal;
+      normal = new THREE.TextureLoader().load(t.normal, draw);
+      normal.colorSpace = THREE.NoColorSpace;
+      normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
+      normal.anisotropy = 4;
+      material.normalMap = normal;
+      material.needsUpdate = true;
+    }
+    if (normal) normal.repeat.set(...repeat);
+  }
+
+  function rotateBy(dx: number, dy: number): void {
+    const next = orbit(turn, dx, dy);
+    turn.x = next.x;
+    turn.y = next.y;
+    applyTurn();
+    draw();
+  }
+
+  function zoomBy(factor: number): void {
+    camera.position.z = clampDistance(camera.position.z * factor);
+    draw();
+  }
+
+  function resetView(): void {
+    turn.x = turn.y = 0;
+    camera.position.z = START_DISTANCE;
+    applyTurn();
+    draw();
+  }
+
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+  const onPointerDown = (e: PointerEvent): void => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    canvas.classList.add('dragging');
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // without pointer capture the drag still works while the cursor is over the canvas
+    }
+  };
+  const onPointerMove = (e: PointerEvent): void => {
+    if (!dragging) return;
+    rotateBy(e.clientX - lastX, e.clientY - lastY);
+    lastX = e.clientX;
+    lastY = e.clientY;
+  };
+  const onPointerUp = (): void => {
+    dragging = false;
+    canvas.classList.remove('dragging');
+  };
+  const onWheel = (e: WheelEvent): void => {
+    e.preventDefault();
+    zoomBy(e.deltaY > 0 ? 1.1 : 1 / 1.1);
+  };
+  const onDoubleClick = (): void => resetView();
+  if (opts.interactive) {
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('dblclick', onDoubleClick);
   }
 
   return {
-    setShape(shape) {
+    setShape(sh) {
+      shape = sh;
       mesh.geometry.dispose();
-      mesh.geometry = previewGeometry(shape);
-      mesh.rotation.set(...POSE[shape]);
+      mesh.geometry = previewGeometry(sh);
+      turn.x = turn.y = 0;
+      applyTurn();
       draw();
     },
     setMaterial(m) {
@@ -140,11 +261,28 @@ export function createMaterialPreview(canvas: HTMLCanvasElement, size: number): 
       material.needsUpdate = true; // `transparent` changes: the material program recompiles
       draw();
     },
+    resize(s) {
+      renderer.setSize(s, s, false);
+      draw();
+    },
+    rotateBy,
+    zoomBy,
+    resetView,
     dispose() {
+      if (opts.interactive) {
+        canvas.removeEventListener('pointerdown', onPointerDown);
+        canvas.removeEventListener('pointermove', onPointerMove);
+        canvas.removeEventListener('pointerup', onPointerUp);
+        canvas.removeEventListener('pointercancel', onPointerUp);
+        canvas.removeEventListener('wheel', onWheel);
+        canvas.removeEventListener('dblclick', onDoubleClick);
+      }
       mesh.geometry.dispose();
       texture?.dispose();
+      normal?.dispose();
       material.dispose();
       renderer.dispose();
+      renderer.forceContextLoss(); // the context is released: opening the modal many times must not exhaust them
     },
   };
 }

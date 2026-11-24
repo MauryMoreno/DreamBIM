@@ -16,6 +16,8 @@ export interface MaterialDef {
   density?: number;
   /** Color image of the material (`gltf::material`). `width`/`height`: meters covered by one repeat. */
   texture?: MaterialTexture;
+  /** Read-only: `"<system> <code>"` of `prj::material::classification`, e.g. 'omniclass-41 41-30 10 00'. */
+  classification?: string;
 }
 
 export interface MaterialTexture {
@@ -23,6 +25,8 @@ export interface MaterialTexture {
   image: string;
   width: number;
   height: number;
+  /** URL o data URI of the normal map (the relief), `normalTexture` of the gltf. */
+  normal?: string;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

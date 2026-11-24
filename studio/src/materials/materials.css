@@ -1,4 +1,9 @@
 /* Paneles del modo Materials: Material Browser, Material Editor y Usage */
+/* `hidden` manda sobre los `display` propios: sin material elegido el Editor solo muestra el mensaje */
+.mat-editor [hidden] {
+  display: none !important;
+}
+
 .mat-body {
   display: flex;
   flex-direction: column;
@@ -123,8 +128,9 @@
   color: var(--text-muted);
 }
 
-/* Vista previa del material: un lienzo con la forma elegida y sus botones */
+/* Material preview: a canvas as wide as the column, with ⤢ and the shape buttons */
 .mat-preview {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -133,10 +139,33 @@
 }
 
 .mat-preview-canvas {
-  width: 176px;
-  height: 176px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  box-sizing: border-box;
   border: 1px solid var(--border);
   background: var(--input-bg);
+  cursor: zoom-in; /* a click opens the large preview */
+}
+
+.mat-expand {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  background: var(--chip-bg);
+  color: var(--text);
+}
+
+.mat-expand:hover:not(:disabled) {
+  background: var(--accent-hover-bg);
+  border-color: var(--accent-hover-border);
+}
+
+.mat-expand:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .mat-shapes {
@@ -203,10 +232,94 @@
   width: 80px;
 }
 
-/* File where the material is defined and what this model overrides of it */
-.mat-source {
-  margin: 0 0 6px;
+/* Cabecera del Editor: muestra, nombre y de donde viene */
+.mat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mat-title {
+  margin: 0;
+  font-size: 1.05em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mat-subtitle {
+  margin: 0;
   color: var(--text-muted);
+}
+
+/* Secciones plegables del Editor; su estado abierto se recuerda en localStorage */
+.mat-section {
+  border: 1px solid var(--border);
+}
+
+.mat-section-title {
+  padding: 4px 8px;
+  color: var(--text);
+  cursor: default;
+  font-weight: 600;
+}
+
+.mat-section-title:hover {
+  background: var(--hover-bg);
+}
+
+.mat-section-title:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.mat-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+}
+
+.mat-hex {
+  color: var(--text-muted);
+}
+
+.mat-opacity-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mat-opacity-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.mat-opacity-row input[type='number'] {
+  width: 56px;
+  flex: none;
+}
+
+.mat-textarea {
+  min-height: 52px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+/* The meters one repeat of the texture covers, and the read-only classification */
+.mat-texture-size-text {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.mat-classification {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .mat-actions {
@@ -277,4 +390,56 @@
 
 .mat-rule {
   min-width: 280px;
+}
+
+/* Modal de vista previa: un lienzo grande que se gira, se acerca y cambia de forma */
+.mat-modal {
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.mat-modal .modal-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mat-modal-close {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 2px 4px;
+}
+
+.mat-modal-close:hover {
+  background: var(--hover-bg);
+}
+
+.mat-modal-close:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+.mat-modal-canvas {
+  align-self: center;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  cursor: grab;
+}
+
+.mat-modal-canvas.dragging {
+  cursor: grabbing;
+}
+
+.mat-modal .mat-shapes {
+  justify-content: center;
+}
+
+.mat-modal-hint {
+  margin: 0;
+  text-align: center;
+  color: var(--text-muted);
 }

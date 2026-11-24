@@ -534,7 +534,7 @@ describe('materiales por referencia: texturas', () => {
       extensions: { KHR_texture_transform: { scale: [1, 1] } },
     };
     const t = await openPilote({ [LIB]: JSON.stringify(withNormal) });
-    expect(t.nodeOf('Hormigon').def.texture).toEqual({ image: IMG, width: 1, height: 1 });
+    expect(t.nodeOf('Hormigon').def.texture).toEqual({ image: IMG, width: 1, height: 1, normal: 'data:image/jpeg;base64,BBBB' });
     await t.ctrl.setMaterial('Hormigon', textured(t.nodeOf('Hormigon').def, 4, 4));
     expect((t.attrs('E1')[K_GLTF] as Record<string, unknown>).normalTexture).toBeUndefined();
     expect(gltf(t.attrs('E1'))!.extensions.KHR_texture_transform.scale).toEqual([0.25, 0.25]);

@@ -98,7 +98,7 @@ describe('modo Materials: paneles', () => {
     t.mode.enter();
     t.mode.selectionChanged(p1);
     expect(t.host.querySelector('.mat-row')!.getAttribute('aria-selected')).toBe('true');
-    expect(t.host.querySelector<HTMLInputElement>('.mat-form input')!.value).toBe('Concrete C30');
+    expect(t.host.querySelector('.mat-title')!.textContent).toBe('Concrete C30');
   });
 
   it('New crea un material con un code libre y lo elige', async () => {
@@ -216,7 +216,7 @@ describe('Materials mode: where the material comes from', () => {
     const t = setup([row(p1, { materialCode: 'C30' })], [node({ overridden: OVER })]);
     t.mode.enter();
     t.host.querySelector<HTMLElement>('.mat-row')!.click();
-    expect(t.host.querySelector('.mat-source')!.textContent).toBe('Defined in lib.ifcx');
+    expect(t.host.querySelector('.mat-subtitle')!.textContent).toBe('C30 · lib.ifcx');
     action(t.host, 'Reset')!.click();
     action(t.host, 'Change in library')!.click();
     expect(t.actions.resetMaterial).toHaveBeenCalledWith('C30');
