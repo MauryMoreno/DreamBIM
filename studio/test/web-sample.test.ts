@@ -57,6 +57,19 @@ describe('buildSample', () => {
     expect(JSON.parse(readFileSync(join(out, 'index.json'), 'utf8')).featured).toEqual(['/Snowdon Towers Example/A/m.ifcx']);
   });
 
+  it('it publishes the <model>.png of the thumbnails folder in .thumbs/ and points to it from the index; without image, no entry', () => {
+    put('A/m.ifcx', ifcx());
+    put('A/n.ifcx', ifcx());
+    const thumbs = join(src, '..', 'thumbs');
+    mkdirSync(thumbs);
+    writeFileSync(join(thumbs, 'm.png'), 'png');
+    buildSample(cfg(['A/m.ifcx', 'A/n.ifcx']), src, out, thumbs);
+    const idx = JSON.parse(readFileSync(join(out, 'index.json'), 'utf8'));
+    expect(idx.thumbnails).toEqual({ '/Snowdon Towers Example/A/m.ifcx': '/Snowdon Towers Example/.thumbs/m.png' });
+    expect(readFileSync(join(out, '.thumbs/m.png'), 'utf8')).toBe('png');
+    expect(idx.entries.some((e: { path: string }) => e.path.includes('.thumbs'))).toBe(false);
+  });
+
   it('index.json carries the closure of each model of the list (imports, indirect ones and siblings) to preload it', () => {
     put('A/m.ifcx', ifcx(['../B/z.ifcx']));
     put('B/z.ifcx', ifcx(['../C/y.ifcx']));

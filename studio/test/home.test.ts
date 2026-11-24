@@ -118,6 +118,20 @@ describe('pantalla de inicio', () => {
     expect(a.onCollection).toHaveBeenCalledOnce();
   });
 
+  it('without onDevLog there is no Dev log button', () => {
+    renderHome(el, [], actions());
+    expect(btn('Dev log')).toBeUndefined();
+  });
+
+  it('with onDevLog the button is the last one of the side column and calls the action', () => {
+    const a = { ...actions(), onDevLog: vi.fn() };
+    renderHome(el, [], a);
+    const labels = [...el.querySelectorAll('.home-action')].map((b) => b.textContent);
+    expect(labels.at(-1)).toBe('Dev log');
+    btn('Dev log')!.click();
+    expect(a.onDevLog).toHaveBeenCalledOnce();
+  });
+
   describe('modelos de ejemplo', () => {
     const examples = [
       { path: '/Snowdon Towers Example/01_WIP/EST/S-0001.ifcx', name: 'S-0001', folder: '01_WIP · EST' },
@@ -148,6 +162,17 @@ describe('pantalla de inicio', () => {
         folder: '01_WIP · EST',
       });
       expect(exampleOf({ name: 'Mesa.ifcx', path: '/Snowdon Towers Example/Mesa.ifcx', isDir: false }).folder).toBe('');
+    });
+
+    it('each card shows its pre-rendered thumbnail; without one, the cube stays', () => {
+      renderHome(el, [], actions(), [{ ...examples[0], thumbnail: 'thumbs/S-0001.png' }, examples[1]]);
+      expect(cards()[0].querySelector<HTMLImageElement>('.thumb img')?.getAttribute('src')).toBe('thumbs/S-0001.png');
+      expect(cards()[1].querySelector('.thumb img')).toBeNull();
+      expect(cards()[1].querySelector('.thumb-empty')).not.toBeNull();
+    });
+
+    it('exampleOf carries the thumbnail of the entry', () => {
+      expect(exampleOf({ name: 'M.ifcx', path: '/P/A/M.ifcx', isDir: false, thumbnail: 'https://x/t.png' }).thumbnail).toBe('https://x/t.png');
     });
 
     it('without examples there is no section (desktop)', () => {

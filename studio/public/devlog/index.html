@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Dream BIM: an open, lighter way to work with BIM models on IFC5 (IFCx). Why I am building it, what changed, what is next and known issues.">
+<meta property="og:title" content="Dream BIM · Why I am building it">
+<meta property="og:description" content="An open, layer-based BIM app on IFC5 (IFCx). The story, the dev log and what is next.">
+<meta property="og:image" content="https://dreambim.maudigitalconstructor.com/og.png">
+<link rel="icon" href="/favicon.png">
+<title>Dream BIM · Dev log</title>
+<style>
+  /* No external scripts or CDNs: the page stands alone. devlog.js renders devlog.md into #log. */
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f5f7fa;
+    --fg: #1f2328;
+    --muted: #57606a;
+    --line: #d8dee4;
+    --accent: #1a5fb4;
+    --accent-fg: #ffffff;
+    --accent-soft: #e8f0fb;
+    --shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 12px 32px rgb(16 24 40 / 10%);
+    --tag-open-bg: #fff3d6;
+    --tag-open-fg: #8a5b00;
+    --tag-inv-bg: #e7f0fb;
+    --tag-inv-fg: #1a5fb4;
+    --tag-fixed-bg: #e2f3e6;
+    --tag-fixed-fg: #157f36;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151a;
+      --bg-soft: #1a1f26;
+      --fg: #e6edf3;
+      --muted: #9aa4ae;
+      --line: #2d343c;
+      --accent: #6ea8fe;
+      --accent-fg: #0d1117;
+      --accent-soft: #172438;
+      --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 12px 32px rgb(0 0 0 / 40%);
+      --tag-open-bg: #3d2f00;
+      --tag-open-fg: #f0b429;
+      --tag-inv-bg: #16263d;
+      --tag-inv-fg: #6ea8fe;
+      --tag-fixed-bg: #12311f;
+      --tag-fixed-fg: #57d977;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.65 "Segoe UI", system-ui, sans-serif;
+    overflow-wrap: break-word;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px 48px; }
+  a { color: var(--accent); }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .top img { height: 26px; width: auto; display: block; }
+  .top .spacer { flex: 1; }
+  .top nav a { font-size: 14px; text-decoration: none; margin-left: 16px; color: var(--muted); }
+  .top nav a:hover { color: var(--accent); }
+
+  /* Sections */
+  main h2 { font-size: 24px; line-height: 1.25; margin: 0 0 14px; letter-spacing: -0.01em; }
+  main h3 { font-size: 13px; margin: 26px 0 6px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  main p { margin: 12px 0; }
+  main ul { margin: 12px 0; padding-left: 22px; }
+  main li { margin: 8px 0; }
+  .sec { padding: 40px 0 8px; }
+  code { font: 0.9em ui-monospace, Consolas, monospace; background: var(--bg-soft); padding: 1px 5px; border-radius: 5px; }
+
+  /* Hero: the first section of the page */
+  main > .sec-h1:first-child { padding-top: 56px; }
+  main > .sec-h1:first-child h1 { font-size: clamp(32px, 6.5vw, 50px); line-height: 1.08; letter-spacing: -0.025em; margin: 0 0 20px; max-width: 16em; }
+  main > .sec-h1:first-child > p:not(.actions) { font-size: 18px; color: var(--muted); max-width: 38em; }
+
+  /* The dev log heading (an h1 after the divider) */
+  main > .sec-h1:not(:first-child) { padding-bottom: 0; }
+  main > .sec-h1:not(:first-child) h1 { font-size: 30px; letter-spacing: -0.015em; margin: 0 0 6px; }
+  main > .sec-h1:not(:first-child) > p { color: var(--muted); margin-top: 0; }
+  main > .sec-h1:not(:first-child) + .sec { padding-top: 16px; }
+
+  /* Buttons: a paragraph made only of links */
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 8px; }
+  .actions a { display: inline-block; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--line); color: var(--fg); }
+  .actions a:first-child { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .actions a:hover { border-color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Pictures */
+  figure { margin: 28px 0 8px; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+  figcaption { font-size: 13px; color: var(--muted); text-align: center; margin-top: 10px; }
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 20px 0 8px; }
+  .gallery figure { margin: 0; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 8px; }
+  .gallery figure img { border: 0; box-shadow: none; border-radius: 6px; }
+  .gallery figcaption { color: #57606a; margin-top: 4px; font-weight: 600; }
+  .gallery figure:first-child { grid-column: span 3; }
+  .gallery figure:first-child img { max-width: 420px; margin: 0 auto; }
+  .gallery figure:first-child figcaption::after { content: " · all six together"; font-weight: 400; }
+
+  /* How I got here: numbered steps joined by a line */
+  .steps { list-style: none; counter-reset: step; padding: 0; margin: 20px 0; }
+  .steps li { counter-increment: step; position: relative; padding: 0 0 22px 52px; margin: 0; }
+  .steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-weight: 700; display: grid; place-items: center; }
+  .steps li:not(:last-child)::after { content: ""; position: absolute; left: 16px; top: 38px; bottom: 4px; width: 2px; background: var(--line); }
+  .steps li strong { display: block; font-size: 17px; }
+
+  /* What makes it different: cards */
+  .features { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .features li { margin: 0; padding: 16px 18px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px; }
+  .features li strong { display: block; color: var(--accent); margin-bottom: 4px; }
+
+  /* About me: the last section before the divider */
+  .sec-h2:has(+ hr) { margin-top: 32px; padding: 28px; border-radius: 16px; background: var(--accent-soft); border: 1px solid var(--line); }
+
+  hr { border: 0; border-top: 1px solid var(--line); margin: 56px 0 0; }
+
+  /* Status pills */
+  .tag { display: inline-block; font-size: 12px; line-height: 1.7; padding: 0 9px; border-radius: 999px; font-weight: 600; }
+  .tag-open { background: var(--tag-open-bg); color: var(--tag-open-fg); }
+  .tag-investigating { background: var(--tag-inv-bg); color: var(--tag-inv-fg); }
+  .tag-fixed { background: var(--tag-fixed-bg); color: var(--tag-fixed-fg); }
+
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  footer a { margin-right: 18px; }
+
+  @media (max-width: 560px) {
+    .features { grid-template-columns: 1fr; }
+    .gallery { grid-template-columns: repeat(2, 1fr); }
+    .gallery figure:first-child { grid-column: span 2; }
+    .sec-h2:has(+ hr) { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a href="/" aria-label="Dream BIM demo"><img src="/logoHorizontal.svg" alt="Dream BIM"></a>
+    <span class="spacer"></span>
+    <nav>
+      <a href="https://maudigitalconstructor.com/">Portfolio</a>
+      <a href="https://github.com/MauryMoreno/DreamBIM">GitHub</a>
+      <a href="/">Try the demo</a>
+    </nav>
+  </header>
+  <main id="log"></main>
+  <footer>
+    <a href="/">Open the demo</a>
+    <a href="https://github.com/MauryMoreno/DreamBIM">Source on GitHub</a>
+    <a href="https://maudigitalconstructor.com/">Portfolio</a>
+    <span>MIT licensed · built in the open</span>
+  </footer>
+</div>
+<script type="module" src="/devlog/devlog.js"></script>
+</body>
+</html>

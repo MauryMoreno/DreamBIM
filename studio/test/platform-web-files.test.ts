@@ -4,6 +4,7 @@ import { SAMPLE_ROOT, webFiles } from '../src/platform/web-files';
 const BASE = 'https://demo.test/app/';
 const INDEX = {
   featured: ['/Snowdon Towers Example/01_WIP/Z-9.ifcx', '/Snowdon Towers Example/01_WIP/EST/S-0001.ifcx', '/Snowdon Towers Example/no-esta.ifcx'],
+  thumbnails: { '/Snowdon Towers Example/01_WIP/Z-9.ifcx': '/Snowdon Towers Example/.thumbs/Z-9.png' },
   entries: [
     { path: '/Snowdon Towers Example/01_WIP', isDir: true, mtime: 0 },
     { path: '/Snowdon Towers Example/01_WIP/EST', isDir: true, mtime: 0 },
@@ -97,9 +98,9 @@ describe('platform/web-files: proyecto de ejemplo y memoria', () => {
 
   it('examples returns the featured models of the index, in their order and only those that exist', async () => {
     const { files } = net();
-    expect((await files.examples!()).map((e) => [e.name, e.path])).toEqual([
-      ['Z-9.ifcx', '/Snowdon Towers Example/01_WIP/Z-9.ifcx'],
-      ['S-0001.ifcx', '/Snowdon Towers Example/01_WIP/EST/S-0001.ifcx'],
+    expect((await files.examples!()).map((e) => [e.name, e.path, e.thumbnail])).toEqual([
+      ['Z-9.ifcx', '/Snowdon Towers Example/01_WIP/Z-9.ifcx', `${BASE}Snowdon%20Towers%20Example/.thumbs/Z-9.png`],
+      ['S-0001.ifcx', '/Snowdon Towers Example/01_WIP/EST/S-0001.ifcx', undefined],
     ]);
   });
 });

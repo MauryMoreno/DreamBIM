@@ -11,7 +11,7 @@ describe('uploadPlan', () => {
     expect(unknown).toEqual([]);
     expect(find(groups, 'application/json', 'public,max-age=300')?.args).toEqual([
       '--exclude', '*', '--include', '*.ifcx', '--exclude', 'assets/*', '--exclude', 'index.html',
-      '--exclude', 'builtbot/_next/static/*', '--exclude', 'builtbot/*.html', '--exclude', 'novedades/*',
+      '--exclude', 'builtbot/_next/static/*', '--exclude', 'builtbot/*.html', '--exclude', 'devlog/*',
     ]);
   });
 
@@ -49,12 +49,12 @@ describe('uploadPlan', () => {
     expect(find(groups, 'text/html', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'index.html']);
   });
 
-  it('the dev log (/novedades) is uploaded without cache, so a hand edit shows up right away', () => {
-    const { groups, unknown } = uploadPlan(['novedades/index.html', 'novedades/novedades.md', 'novedades/devlog.js', 'novedades/devlog.d.ts']);
+  it('the dev log (/devlog) is uploaded without cache, so a hand edit shows up right away', () => {
+    const { groups, unknown } = uploadPlan(['devlog/index.html', 'devlog/devlog.md', 'devlog/devlog.js', 'devlog/devlog.d.ts']);
     expect(unknown).toEqual([]); // the .d.ts sits next to the script for typecheck: it is not part of the site
-    expect(find(groups, 'text/html', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'novedades/*.html']);
-    expect(find(groups, 'text/markdown; charset=utf-8', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'novedades/*.md']);
-    expect(find(groups, 'text/javascript', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'novedades/*.js']);
+    expect(find(groups, 'text/html', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'devlog/*.html']);
+    expect(find(groups, 'text/markdown; charset=utf-8', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'devlog/*.md']);
+    expect(find(groups, 'text/javascript', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'devlog/*.js']);
   });
 
   it('an extension without a known type is reported instead of being uploaded with a guessed type', () => {

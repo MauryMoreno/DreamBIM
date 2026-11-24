@@ -30,8 +30,8 @@ export const PRECOMPRESS_ABOVE = 9_000_000;
 const BUILTBOT = 'builtbot/';
 const BUILTBOT_STATIC = 'builtbot/_next/static/';
 
-/** The dev log (/novedades): hand-written Markdown shown as it is edited, so nothing of it is cached. */
-const DEVLOG = 'novedades/';
+/** The dev log (/devlog): hand-written Markdown shown as it is edited, so nothing of it is cached. */
+const DEVLOG = 'devlog/';
 
 const CACHE = {
   index: 'no-cache',

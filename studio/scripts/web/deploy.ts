@@ -47,9 +47,9 @@ if (unknown.length) throw new Error(`No content type for:\n  ${unknown.join('\n 
 for (const g of groups) {
   aws('s3', 'sync', 'dist', `s3://${bucket}/`, ...g.args, '--content-type', g.contentType, '--cache-control', g.cacheControl, '--delete', '--only-show-errors');
 }
-// The dev log at the extensionless key `/novedades`: CloudFront's DefaultRootObject only applies to `/`, and every
+// The dev log at the extensionless key `/devlog`: CloudFront's DefaultRootObject only applies to `/`, and every
 // `sync --delete` above removes this key, so the page is uploaded again after the sync.
-aws('s3', 'cp', 'dist/novedades/index.html', `s3://${bucket}/novedades`, '--content-type', 'text/html', '--cache-control', 'no-cache', '--only-show-errors');
+aws('s3', 'cp', 'dist/devlog/index.html', `s3://${bucket}/devlog`, '--content-type', 'text/html', '--cache-control', 'no-cache', '--only-show-errors');
 // Files over 9 MB are uploaded already compressed: CloudFront would not compress them on the fly (10 MB limit).
 const tmp = mkdtempSync(join(tmpdir(), 'ifcx-gz-'));
 try {
@@ -62,5 +62,5 @@ try {
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
-aws('cloudfront', 'create-invalidation', '--distribution-id', distribution, '--paths', '/index.html', `/${encodeURI(SAMPLE_DIR)}/*`, '/descargas/*', '/ocr/*', '/builtbot/*', '/novedades', '/novedades/*');
+aws('cloudfront', 'create-invalidation', '--distribution-id', distribution, '--paths', '/index.html', `/${encodeURI(SAMPLE_DIR)}/*`, '/descargas/*', '/ocr/*', '/builtbot/*', '/devlog', '/devlog/*');
 console.log(`\nDeployed: ${outputs.SiteUrl ?? `https://${domain}/`}`);

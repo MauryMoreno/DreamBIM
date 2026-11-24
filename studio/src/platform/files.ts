@@ -13,6 +13,8 @@ export interface FileEntry {
   mtime?: number;
   /** Size in bytes (only `listAll` gives it). */
   size?: number;
+  /** URL of a pre-rendered image (only `examples` gives it). */
+  thumbnail?: string;
 }
 
 export interface PickFilter {

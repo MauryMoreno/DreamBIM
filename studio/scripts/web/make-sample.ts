@@ -6,7 +6,7 @@ import { SAMPLE_DIR } from '../../src/platform/sample-root';
 import { buildSample, type SampleConfig } from './sample';
 
 const cfg = JSON.parse(readFileSync(resolve('deploy/sample.json'), 'utf8')) as SampleConfig;
-const result = buildSample(cfg, resolve(cfg.source), resolve('dist', SAMPLE_DIR));
+const result = buildSample(cfg, resolve(cfg.source), resolve('dist', SAMPLE_DIR), cfg.thumbnails ? resolve(cfg.thumbnails) : undefined);
 
 const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
 let total = 0;

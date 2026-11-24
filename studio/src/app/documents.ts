@@ -69,6 +69,8 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
       onOpenExample: (e: ExampleEntry) => void openFile(e.path),
       onCollection: () => d.showCollection(),
       onDocuments: () => d.showDocuments(),
+      // The key is the extensionless `devlog` (see scripts/web/deploy.ts): on the S3 origin `/devlog/` would 404.
+      ...(isWeb() ? { onDevLog: () => window.open(`${import.meta.env.BASE_URL}devlog`, '_blank', 'noopener') } : {}),
       ...(current ? { onRevitAddin: () => showAddinDialog(current) } : {}),
     };
   };

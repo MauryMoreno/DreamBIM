@@ -1,3 +1,51 @@
+<!-- The pitch: everything above the --- line. Edit it freely; the page styles it by position, not by wording. -->
+
+# A lighter, open way to work with BIM models
+
+I have spent years building plugins for Revit, and I have seen how much a team gains when the tool fits the way it works. I have also worked with IFC, the open option the construction industry needs, and too often found it heavy. With IFC5 I finally saw a way through: it is so close to USD that a model can be a stack of layers. That is what Dream BIM is built on.
+
+[Try the demo](/) [Source on GitHub](https://github.com/MauryMoreno/DreamBIM)
+
+![Dream BIM with the Snowdon Towers sample open in the browser](/og.png)
+
+## How I got here
+
+1. **Revit plugins.** Years of add-ins taught me what BIM teams actually need day to day, and how much time the right tool saves.
+2. **IFC.** The open format the industry shares, but big files, slow to open and hard to change without rewriting them.
+3. **IFC5 (IFCx).** Plain JSON, organised like USD: files stack as layers and the top one wins. Open, light, and made for working together.
+
+## What makes it different
+
+- **Open format.** Everything is IFCx. No proprietary file, nothing locked in.
+- **Layers, never rewrites.** Edits, materials, costs and the schedule each go in their own layer. The original model is never touched.
+- **One place.** Modelling, materials, cost estimates and 4D scheduling share the same model.
+- **Runs in the browser.** The demo opens a real project with no install and no account.
+
+## One building, six files
+
+The Snowdon Towers sample is split the way a real project is: one file per discipline. Dream BIM stacks them as layers and shows them as one building.
+
+![Federated](/devlog/img/federated.png)
+![Architecture](/devlog/img/architecture.png)
+![Structure](/devlog/img/structure.png)
+![Mechanical](/devlog/img/mechanical.png)
+![Plumbing](/devlog/img/plumbing.png)
+![Electrical](/devlog/img/electrical.png)
+
+## About me
+
+I'm a BIM developer based in Australia. Dream BIM started as my own project, and I want it to grow. If you work in construction or BIM software and this is the kind of thing your team needs, I would be glad to talk. I'm open to roles, collaborations and pilot projects.
+
+[See my portfolio](https://maudigitalconstructor.com/) [GitHub](https://github.com/MauryMoreno)
+
+<!-- Add LinkedIn or an email to the line above when you want: [LinkedIn](https://...) -->
+
+---
+
+# Dev log
+
+What changed, what I am thinking about next and what I know is broken. Written by hand as I go.
+
 ## Recent changes
 
 ### 2026-11-17

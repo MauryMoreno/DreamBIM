@@ -15,6 +15,8 @@ export interface SampleConfig {
   skipFolders?: string[];
   /** Carpetas, relativas a `source`, que se publican enteras (salvo copias `.antes-de-*` y scripts). */
   fullFolders?: string[];
+  /** Folder (relative to studio/) with a `<model name>.png` per model of `models`: Home shows it as its thumbnail. */
+  thumbnails?: string;
 }
 
 export interface SampleResult {
@@ -71,7 +73,10 @@ function siblings(sourceDir: string, rel: string): string[] {
     .map((n) => posix.join(dir, n));
 }
 
-export function buildSample(cfg: SampleConfig, sourceDir: string, outDir: string): SampleResult {
+/** Folder of the published sample where the thumbnails go (it is not in the index: Documents does not show it). */
+const THUMBS_DIR = '.thumbs';
+
+export function buildSample(cfg: SampleConfig, sourceDir: string, outDir: string, thumbsDir?: string): SampleResult {
   const copied = new Set<string>();
   const missing = new Set<string>();
   const tooBig: string[] = [];
@@ -145,6 +150,20 @@ export function buildSample(cfg: SampleConfig, sourceDir: string, outDir: string
   mkdirSync(outDir, { recursive: true });
   const featured = cfg.models.filter((m) => copied.has(m)).map((m) => `${SAMPLE_ROOT}/${m}`);
   const sorted = [...entries.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  writeFileSync(join(outDir, 'index.json'), JSON.stringify({ featured, closure, entries: sorted }));
+  const thumbnails: Record<string, string> = {};
+  if (thumbsDir) {
+    for (const m of cfg.models.filter((x) => copied.has(x))) {
+      const png = `${posix.basename(m).replace(/\.ifcx$/i, '')}.png`;
+      try {
+        if (!statSync(join(thumbsDir, png)).isFile()) continue;
+      } catch {
+        continue; // without its image, Home shows the cube
+      }
+      mkdirSync(join(outDir, THUMBS_DIR), { recursive: true });
+      copyFileSync(join(thumbsDir, png), join(outDir, THUMBS_DIR, png));
+      thumbnails[`${SAMPLE_ROOT}/${m}`] = `${SAMPLE_ROOT}/${THUMBS_DIR}/${png}`;
+    }
+  }
+  writeFileSync(join(outDir, 'index.json'), JSON.stringify({ featured, closure, thumbnails, entries: sorted }));
   return { files, missing: [...missing].sort(), tooBig };
 }

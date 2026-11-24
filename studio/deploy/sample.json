@@ -3,6 +3,7 @@
   "maxModelMB": 250,
   "skipFolders": ["Microsoft", "__pycache__", "node_modules"],
   "fullFolders": ["library"],
+  "thumbnails": "deploy/thumbs",
   "models": [
     "02_SHARED/FED/PRJ-MMA-ZZ-ZZ-M3-Z-0002.ifcx",
     "02_SHARED/ARCH/PRJ-MMA-ZZ-ZZ-M3-A-0001.ifcx",

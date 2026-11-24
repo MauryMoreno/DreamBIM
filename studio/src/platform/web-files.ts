@@ -11,6 +11,8 @@ export { SAMPLE_ROOT };
 interface SampleIndex {
   /** Example models, in the order Home shows them. */
   featured?: string[];
+  /** Pre-rendered image of each example model (path relative to the app, from deploy/thumbs). */
+  thumbnails?: Record<string, string>;
   /** Files each example model loads when it opens (not itself), to preload them in parallel. */
   closure?: Record<string, string[]>;
   entries: { path: string; isDir: boolean; mtime: number }[];
@@ -290,7 +292,9 @@ export function webFiles(deps: Partial<WebDeps> = {}): WebFiles {
       const byPath = new Map(idx.entries.map((e) => [e.path, e]));
       return (idx.featured ?? []).flatMap((p) => {
         const e = byPath.get(p);
-        return e ? [entryOf(e)] : [];
+        if (!e) return [];
+        const thumb = idx.thumbnails?.[p];
+        return [thumb ? { ...entryOf(e), thumbnail: urlOf(thumb) } : entryOf(e)];
       });
     },
   };
