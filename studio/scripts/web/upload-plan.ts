@@ -30,18 +30,22 @@ export const PRECOMPRESS_ABOVE = 9_000_000;
 const BUILTBOT = 'builtbot/';
 const BUILTBOT_STATIC = 'builtbot/_next/static/';
 
+/** The dev log (/novedades): hand-written Markdown shown as it is edited, so nothing of it is cached. */
+const DEVLOG = 'novedades/';
+
 const CACHE = {
   index: 'no-cache',
   assets: 'public,max-age=31536000,immutable', // nombres con hash de Vite
   static: 'public,max-age=300',
 } as const;
 
-type Kind = 'index' | 'assets' | 'bbhtml' | 'bbstatic' | 'static';
+type Kind = 'index' | 'assets' | 'bbhtml' | 'bbstatic' | 'devlog' | 'static';
 const CACHE_OF: Record<Kind, string> = {
   index: CACHE.index,
   bbhtml: CACHE.index,
   assets: CACHE.assets,
   bbstatic: CACHE.assets, // Next les pone hash al nombre, como Vite a assets/
+  devlog: CACHE.index,
   static: CACHE.static,
 };
 
@@ -69,6 +73,7 @@ export function uploadPlan(
   const precompress: Precompressed[] = [];
   const unknown: string[] = [];
   for (const f of files) {
+    if (f.endsWith('.d.ts')) continue; // type declarations sit next to their script: they are not part of the site
     const ext = extOf(f);
     const contentType = CONTENT_TYPES[ext];
     if (!contentType) {
@@ -78,25 +83,29 @@ export function uploadPlan(
     const kind: Kind =
       f === 'index.html'
         ? 'index'
-        : f.startsWith('assets/')
-          ? 'assets'
-          : f.startsWith(BUILTBOT_STATIC)
-            ? 'bbstatic'
-            : f.startsWith(BUILTBOT) && ext === '.html'
-              ? 'bbhtml'
-              : 'static';
+        : f.startsWith(DEVLOG)
+          ? 'devlog'
+          : f.startsWith('assets/')
+            ? 'assets'
+            : f.startsWith(BUILTBOT_STATIC)
+              ? 'bbstatic'
+              : f.startsWith(BUILTBOT) && ext === '.html'
+                ? 'bbhtml'
+                : 'static';
     const key = `${kind}|${ext}`;
     if (!groups.has(key)) {
       const args =
         kind === 'index'
           ? ['--exclude', '*', '--include', 'index.html']
-          : kind === 'assets'
-            ? ['--exclude', '*', '--include', `assets/*${ext}`]
-            : kind === 'bbstatic'
-              ? ['--exclude', '*', '--include', `${BUILTBOT_STATIC}*${ext}`]
-              : kind === 'bbhtml'
-                ? ['--exclude', '*', '--include', `${BUILTBOT}*.html`]
-                : ['--exclude', '*', '--include', `*${ext}`, '--exclude', 'assets/*', '--exclude', 'index.html', '--exclude', `${BUILTBOT_STATIC}*`, '--exclude', `${BUILTBOT}*.html`];
+          : kind === 'devlog'
+            ? ['--exclude', '*', '--include', `${DEVLOG}*${ext}`]
+            : kind === 'assets'
+              ? ['--exclude', '*', '--include', `assets/*${ext}`]
+              : kind === 'bbstatic'
+                ? ['--exclude', '*', '--include', `${BUILTBOT_STATIC}*${ext}`]
+                : kind === 'bbhtml'
+                  ? ['--exclude', '*', '--include', `${BUILTBOT}*.html`]
+                  : ['--exclude', '*', '--include', `*${ext}`, '--exclude', 'assets/*', '--exclude', 'index.html', '--exclude', `${BUILTBOT_STATIC}*`, '--exclude', `${BUILTBOT}*.html`, '--exclude', `${DEVLOG}*`];
       groups.set(key, { contentType, cacheControl: CACHE_OF[kind], args });
     }
     if (COMPRESSIBLE.has(ext) && (sizes[f] ?? 0) > PRECOMPRESS_ABOVE) {
