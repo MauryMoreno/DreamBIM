@@ -103,6 +103,23 @@ export class ViewerInteraction {
       if (box.setHot(face)) this.peers.requestRender();
     }, true);
 
+    // OrbitControls only ends an orbit/pan on a pointerup at the canvas. If that release is lost (the
+    // right button released while a menu opens, the capture lost, the window losing focus) the pan
+    // stays "stuck" to the mouse. A move with no button pressed, a cancel or a blur end it for them.
+    const pressed = new Set<number>();
+    const release = (pointerId: number, pointerType: string) => {
+      if (!pressed.delete(pointerId)) return;
+      el.dispatchEvent(new PointerEvent('pointerup', { pointerId, pointerType, button: -1, buttons: 0 }));
+    };
+    el.addEventListener('pointerdown', e => { pressed.add(e.pointerId); }, true);
+    el.addEventListener('pointerup', e => { pressed.delete(e.pointerId); }, true);
+    el.addEventListener('pointermove', e => {
+      if (e.buttons === 0 && e.pointerType === 'mouse' && pressed.has(e.pointerId)) release(e.pointerId, e.pointerType);
+    }, true);
+    el.addEventListener('pointercancel', e => { pressed.delete(e.pointerId); }, true); // OrbitControls ends it
+    el.addEventListener('lostpointercapture', e => { if (e.buttons === 0) release(e.pointerId, e.pointerType); });
+    window.addEventListener('blur', () => { for (const id of [...pressed]) release(id, 'mouse'); });
+
     el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
     el.addEventListener('pointerup', e => {
       if (!down || this.peers.cameras.walking) return;

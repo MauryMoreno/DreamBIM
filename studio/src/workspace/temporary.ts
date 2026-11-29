@@ -48,6 +48,8 @@ export interface TemporaryController {
   active(): boolean;
   /** The active view changed: the viewer gets that view's temporary state. */
   viewChanged(): void;
+  /** Opens the right-click menu at a point of the screen for the current selection (a mode panel row). */
+  openMenu(at: { x: number; y: number }): void;
 }
 
 /**
@@ -88,16 +90,26 @@ export function mountTemporary<V extends WorkspaceViewer>(ctx: WorkspaceContext<
   });
   layout.viewbar.append(btn);
 
-  // Right click on the view (Revit's Hide in View / Isolate): only a click, not the end of a right drag
-  let rightDown: { x: number; y: number } | null = null;
+  // Right click on the view (Revit's Hide in View / Isolate): only a quick click, never a right-button
+  // pan. The travel is tracked during the hold (a pan that returns to its start is still a pan) and a
+  // long hold counts as a pan too. Capture phase: OrbitControls captures the pointer on the canvas.
+  const CLICK_SLOP_PX = 4;
+  const CLICK_MAX_MS = 400;
+  let rightDown: { x: number; y: number; t: number; dragged: boolean } | null = null;
   layout.canvasHost.addEventListener('pointerdown', (e) => {
-    rightDown = e.button === 2 ? { x: e.clientX, y: e.clientY } : null;
-  });
+    rightDown = e.button === 2 ? { x: e.clientX, y: e.clientY, t: performance.now(), dragged: false } : null;
+  }, true);
+  layout.canvasHost.addEventListener('pointermove', (e) => {
+    if (!rightDown || rightDown.dragged || !(e.buttons & 2)) return;
+    if (Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y) > CLICK_SLOP_PX) rightDown.dragged = true;
+  }, true);
   layout.canvasHost.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     const down = rightDown;
     rightDown = null;
-    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
+    // no press recorded: the menu key / Shift+F10, which opens it like a click
+    if (down && (down.dragged || performance.now() - down.t > CLICK_MAX_MS
+      || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP_PX)) return;
     if (!viewKey() || viewer.walking || deps.drawing()) return;
     openContextMenu(e);
   });
@@ -107,13 +119,15 @@ export function mountTemporary<V extends WorkspaceViewer>(ctx: WorkspaceContext<
     const path = hit ? deps.elementPath(hit) : null;
     // the element under the cursor joins the selection's place, like in Revit
     if (path && !state.selection.includes(path)) deps.select(path, 'viewer');
+    openMenu({ x: e.clientX, y: e.clientY });
+  }
+
+  function openMenu(at: { x: number; y: number }): void {
+    if (!viewKey()) return;
     const items = state.selection.length ? MENU.filter((m) => m.value !== 'reset') : [];
     if (hasTemporary(current())) items.push(MENU.find((m) => m.value === 'reset')!);
     if (!items.length) return;
-    toggleRadioMenu(layout.canvasHost, items, null, (v) => run(v as TemporaryCommand), {
-      commands: true,
-      at: { x: e.clientX, y: e.clientY },
-    });
+    toggleRadioMenu(layout.canvasHost, items, null, (v) => run(v as TemporaryCommand), { commands: true, at });
   }
 
   function show(): void {
@@ -196,5 +210,5 @@ export function mountTemporary<V extends WorkspaceViewer>(ctx: WorkspaceContext<
     }),
   );
 
-  return { run, active: () => hasTemporary(current()), viewChanged: show };
+  return { run, active: () => hasTemporary(current()), viewChanged: show, openMenu };
 }

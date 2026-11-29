@@ -90,10 +90,14 @@ export function toggleRadioMenu(
     if (e.key === 'Escape') menu.close();
   };
   const onDown = (e: Event): void => {
-    if (!root.contains(e.target as Node) && !anchor.contains(e.target as Node)) menu.close();
+    const t = e.target as Node;
+    if (root.contains(t)) return;
+    // a context menu (opened at a point) closes on any press outside it, also on its anchor (the
+    // viewer canvas: pressing to orbit or pan); a dropdown leaves its button to toggle it
+    if (opts.at || !anchor.contains(t)) menu.close();
   };
   document.addEventListener('keydown', onKey);
-  document.addEventListener('pointerdown', onDown);
+  document.addEventListener('pointerdown', onDown, true);
 
   const menu: RadioMenu = {
     setSelected(value) {
@@ -103,7 +107,7 @@ export function toggleRadioMenu(
       if (current?.menu !== menu) return;
       current = null;
       document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('pointerdown', onDown, true);
       root.remove();
       anchor.setAttribute('aria-expanded', 'false');
       opts.onClose?.();
