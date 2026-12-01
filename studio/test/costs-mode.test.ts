@@ -12,7 +12,7 @@ import { emptyAssignment } from '../src/costs/assign';
 import { COST_CODE_DRAG } from '../src/costs/treepanel';
 import type { ComposeResult } from '../src/ifcx/compose';
 
-const ATTR = 'prj::costos::codigo';
+const ATTR = 'prj::costs::code';
 const file = (id: string, data: IfcxNode[]): IfcxFile => ({
   header: { id, ifcxVersion: '', dataVersion: '', author: '', timestamp: '' }, imports: [], schemas: {}, data,
 });
@@ -28,14 +28,14 @@ const costs = (): IfcxFile =>
   file('costos', [
     { path: 'root', attributes: { [K_COST_SYSTEM]: { id: 'c', name: 'C', attribute: ATTR, currency: 'USD' } } },
     { path: 'code-01', attributes: { [ATTR]: { code: '01', name: 'Structure' } } },
-    { path: 'code-01.01', attributes: { [ATTR]: { code: '01.01', name: 'Slabs', parent: '01' }, 'prj::medicion': m3, 'prj::precio': 100 } },
-    { path: 'code-01.02', attributes: { [ATTR]: { code: '01.02', name: 'Posts', parent: '01' }, 'prj::medicion': { unit: 'u', measure: 'count' }, 'prj::precio': 12 } },
+    { path: 'code-01.01', attributes: { [ATTR]: { code: '01.01', name: 'Slabs', parent: '01' }, 'prj::measurement': m3, 'prj::price': 100 } },
+    { path: 'code-01.02', attributes: { [ATTR]: { code: '01.02', name: 'Posts', parent: '01' }, 'prj::measurement': { unit: 'u', measure: 'count' }, 'prj::price': 12 } },
   ]);
 const cls = { 'bsi::ifc::class': { code: 'IfcSlab' } };
 const elements = file('m', [
-  { path: 'E1', inherits: { costos: 'code-01.01' }, attributes: cls },
-  { path: 'E2', inherits: { costos: 'code-01.01' }, attributes: cls },
-  { path: 'E3', inherits: { costos: 'code-01.02' }, attributes: cls },
+  { path: 'E1', inherits: { costs: 'code-01.01' }, attributes: cls },
+  { path: 'E2', inherits: { costs: 'code-01.01' }, attributes: cls },
+  { path: 'E3', inherits: { costs: 'code-01.02' }, attributes: cls },
   { path: 'E4', attributes: cls },
 ]);
 
@@ -48,7 +48,7 @@ const row = (element: string, volume: number): QuantityRow => ({
   element, mesh: element, name: element, cls: 'IfcSlab', storey: 'L1', material: '', materialCode: null, box: [0, 0, 0, 1, 1, volume], volume, area: 1,
 });
 
-function setup(over: { model?: LoadedModel | null; editable?: boolean; saveOk?: boolean; confirm?: boolean } = {}) {
+function setup(over: { model?: LoadedModel | null; editable?: boolean; saveOk?: boolean; confirm?: boolean; budget?: boolean } = {}) {
   const model = over.model === undefined ? build() : over.model;
   const actions = {
     materials: vi.fn(() => []),
@@ -57,6 +57,10 @@ function setup(over: { model?: LoadedModel | null; editable?: boolean; saveOk?: 
     confirm: vi.fn(async (_m: string, _ok: string) => over.confirm ?? true),
     openQuote: vi.fn(async () => ({ name: 'q.txt', path: 'C:/q/q.txt', grid: [['Losa', '99']] })),
     readQuote: vi.fn(async (_p: string) => ({ name: 'q.txt', path: 'C:/q/q.txt', grid: [['Losa', '99']] })),
+    ...(over.budget === undefined ? {} : {
+      isBudget: () => over.budget === true,
+      saveDocument: vi.fn(async (_label: string, _c: (f: IfcxFile) => IfcxFile | string) => true),
+    }),
   } satisfies CostsActions;
   const volumes: [string, number][] = [['E1', 2], ['E2', 3], ['E3', 1], ['E4', 1]];
   const rows = model ? volumes.flatMap(([o, v]) => (model.result.byOrigin.has(o) ? [row(path(model, o), v)] : [])) : [];
@@ -195,7 +199,7 @@ describe('editar una partida', () => {
     const [location, label, change] = actions.saveFile.mock.calls[0];
     expect([location, label]).toEqual(['C:/t/costos.ifcx', 'Edit Cost Item']);
     const out = change(costs()) as IfcxFile;
-    expect(out.data.find((n) => n.path === 'code-01.02')!.attributes!['prj::precio']).toBe(15);
+    expect(out.data.find((n) => n.path === 'code-01.02')!.attributes!['prj::price']).toBe(15);
   });
 
   it('a double click on the row also opens the dialog, and on a heading line', () => {
@@ -377,8 +381,8 @@ describe('system tree and assignment', () => {
     const [label, change] = actions.assign.mock.calls[0];
     expect(label).toBe('Assign Cost Item');
     expect((change(emptyAssignment('x'), model!.result) as IfcxFile).data).toEqual([
-      { path: 'E4', inherits: { costos: 'code-01.02' } },
-      { path: 'E1', inherits: { costos: 'code-01.02' } },
+      { path: 'E4', inherits: { costs: 'code-01.02' } },
+      { path: 'E1', inherits: { costs: 'code-01.02' } },
     ]);
   });
 
@@ -427,7 +431,7 @@ describe('system tree and assignment', () => {
     await mode.clearAssignment();
     const [label, change] = actions.assign.mock.calls[0];
     expect(label).toBe('Clear Cost Item');
-    const f = { ...emptyAssignment('x'), data: [{ path: 'E1', inherits: { costos: 'code-01.01' } }] };
+    const f = { ...emptyAssignment('x'), data: [{ path: 'E1', inherits: { costs: 'code-01.01' } }] };
     expect((change(f, model!.result) as IfcxFile).data).toEqual([]);
   });
 
@@ -440,7 +444,7 @@ describe('system tree and assignment', () => {
     mode.dropCode('01.02', path(model!, 'E4'));
     const [label, change] = actions.assign.mock.calls[0];
     expect(label).toBe('Assign Cost Item');
-    expect((change(emptyAssignment('x'), model!.result) as IfcxFile).data).toEqual([{ path: 'E4', inherits: { costos: 'code-01.02' } }]);
+    expect((change(emptyAssignment('x'), model!.result) as IfcxFile).data).toEqual([{ path: 'E4', inherits: { costs: 'code-01.02' } }]);
   });
 
   it('en solo lectura ninguna orden escribe', async () => {
@@ -465,5 +469,83 @@ describe('system tree and assignment', () => {
     expect(document.querySelector('.cost-sys-dialog')).toBeNull();
     expect(toast).toHaveBeenCalledWith('Edit the costs file where it is imported', 'info');
     expect(actions.saveFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('the open budget writes into the document', () => {
+  const budgetLayer: ProvenanceSource = { role: 'layer', name: 'S.budget.ifcx', uri: null, layerId: 'base' };
+  const budgetModel = (): LoadedModel => ({ ...build(budgetLayer), name: 'S.budget.ifcx', path: 'C:/p/S.budget.ifcx' });
+  const click = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('.modal button')].find((b) => b.textContent === text)!.click();
+  const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+  const treeRow = (host: HTMLElement, c: string) => host.querySelector<HTMLElement>(`.cost-tree-row[data-code="${c}"]`)!;
+  const nodeOf = (f: IfcxFile, p: string) => f.data.find((n) => n.path === p);
+  const saveDocument = (actions: CostsActions) => (actions.saveDocument as ReturnType<typeof vi.fn>);
+
+  it('Edit System writes the open budget, not a file, and its footer names the document', async () => {
+    const { mode, actions } = setup({ model: budgetModel(), budget: true });
+    mode.enter();
+    void mode.editSystem();
+    expect(document.querySelector<HTMLElement>('.cost-sys-foot')!.textContent).toContain('S.budget.ifcx');
+    click('Save');
+    await flush();
+    expect(saveDocument(actions)).toHaveBeenCalledTimes(1);
+    expect(saveDocument(actions).mock.calls[0][0]).toBe('Edit Cost System');
+    expect(actions.saveFile).not.toHaveBeenCalled();
+    expect(document.querySelector('.cost-sys-dialog')).toBeNull();
+  });
+
+  it('Edit Item writes the open budget', async () => {
+    const { mode, host, actions } = setup({ model: budgetModel(), budget: true });
+    mode.enter();
+    treeRow(host, '01.02').click();
+    void mode.editItem();
+    expect(document.querySelector('.cost-item-dialog')).not.toBeNull();
+    click('Save');
+    await flush();
+    expect(saveDocument(actions)).toHaveBeenCalledTimes(1);
+    expect(saveDocument(actions).mock.calls[0][0]).toBe('Edit Cost Item');
+    expect(actions.saveFile).not.toHaveBeenCalled();
+  });
+
+  it('moving a code in the tree writes the open budget', () => {
+    const { mode, host, actions } = setup({ model: budgetModel(), budget: true });
+    mode.enter();
+    const store: Record<string, string> = {};
+    const dragEvent = (type: string) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'dataTransfer', { value: { types: [COST_CODE_DRAG], setData: (k: string, v: string) => (store[k] = v), getData: (k: string) => store[k] ?? '' } });
+      return ev;
+    };
+    treeRow(host, '01.02').dispatchEvent(dragEvent('dragstart'));
+    host.querySelector('.cost-tree header')!.dispatchEvent(dragEvent('drop'));
+    expect(actions.saveFile).not.toHaveBeenCalled();
+    expect(saveDocument(actions).mock.calls[0][0]).toBe('Move Cost Code');
+  });
+
+  it('a layer system that is not the open budget stays locked, as today', async () => {
+    const { mode, toast, actions } = setup({ model: budgetModel(), budget: false });
+    mode.enter();
+    await mode.editSystem();
+    expect(toast).toHaveBeenCalledWith('Edit the costs file where it is imported', 'info');
+    expect(actions.saveFile).not.toHaveBeenCalled();
+    expect(actions.saveDocument).not.toHaveBeenCalled();
+    await mode.editItem();
+    expect(document.querySelector('.cost-item-dialog')).toBeNull();
+  });
+
+  it('the geometry keeps none of this: the writes go to the budget file only', async () => {
+    const { mode, host, actions } = setup({ model: budgetModel(), budget: true });
+    mode.enter();
+    host.querySelector<HTMLElement>('.cost-row[data-code="01.02"]')!.click();
+    void mode.editItem();
+    const field = [...document.querySelectorAll<HTMLElement>('.cost-field')].find((f) => f.querySelector('.cost-field-label')!.textContent === 'Description')!
+      .querySelector('input')!;
+    field.value = 'Posts renamed';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    click('Save');
+    await flush();
+    const change = saveDocument(actions).mock.calls[0][1] as (f: IfcxFile) => IfcxFile;
+    const out = change(costs());
+    expect((nodeOf(out, 'code-01.02')!.attributes![ATTR] as { name: string }).name).toBe('Posts renamed');
   });
 });

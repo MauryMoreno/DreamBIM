@@ -34,6 +34,7 @@ export function workspaceOptions(w: WorkspaceWiring): WorkspaceOptions<Viewer> {
     // Open de una referencia: el archivo va a su propia ventana y esta sigue con su modelo
     openReference: (p) =>
       void openModelWindow(p).catch((e) => toast(`Could not open ${fileName(p)}: ${errorMessage(e)}`, 'error')),
+    fileGraphSource: () => doc().fileGraphSource(),
     materials: {
       nodes: () => doc().materialNodes,
       setMaterial: (code, def) => doc().setMaterial(code, def),
@@ -64,6 +65,8 @@ export function workspaceOptions(w: WorkspaceWiring): WorkspaceOptions<Viewer> {
       materials: () => doc().materialNodes.map((n) => n.def),
       saveFile: (location, label, change) => doc().changeImportedFile(location, label, change),
       assign: (label, change) => doc().changeCostAssignment(label, change),
+      isBudget: () => doc().isBudget(),
+      saveDocument: (label, change) => doc().changeDocumentFile(label, change),
       confirm: askConfirm,
       openQuote: pickQuoteFile,
       readQuote: readQuoteFile,

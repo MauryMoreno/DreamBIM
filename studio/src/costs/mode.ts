@@ -45,6 +45,10 @@ export interface CostsActions {
    */
   assign(label: string, change: (file: IfcxFile, result: ComposeResult) => IfcxFile | string): Promise<boolean>;
   confirm(message: string, ok: string): Promise<boolean>;
+  /** true when the open document is itself the costs file: an opened `<model>.budget.ifcx`. */
+  isBudget?(): boolean;
+  /** Changes the open document itself (a history step Save writes) instead of a file it imports. */
+  saveDocument?(label: string, change: (file: IfcxFile) => IfcxFile | string): Promise<boolean>;
   /** Abre un documento de precios (Excel, Word, PDF, imagen, CSV, texto); null si se cancela. */
   openQuote?(): Promise<QuoteSource | null>;
   /** Re-reads by its path the document a price came from. */
@@ -225,27 +229,33 @@ export function createCostsMode(d: CostsModeDeps): CostsMode {
     apply();
   }
 
+  /** May that source be written: an imported file, or the open document itself when it is the budget? */
+  function writableRole(role: 'layer' | 'import' | 'payload' | null): boolean {
+    return role === 'import' || (role === 'layer' && d.actions.isBudget?.() === true);
+  }
+
   /** The system if it can be written; otherwise, it says why and gives null. */
   function writable(): CostSystem | null {
     const sys = system;
     if (!editable || !sys) return null;
-    if (sys.role !== 'import') {
+    if (!writableRole(sys.role)) {
       d.toast('Edit the costs file where it is imported', 'info');
       return null;
     }
-    if (!sys.location) {
+    if (sys.role === 'import' && !sys.location) {
       d.toast('Save the costs file first', 'info');
       return null;
     }
     return sys;
   }
 
-  /** Escribe el archivo del sistema; un fallo se avisa en lugar de perderse. */
-  async function saveSystem(location: string, label: string, change: (file: IfcxFile) => IfcxFile | string): Promise<void> {
+  /** Writes the system: into the open budget document, or into the file that defines it; a failure is reported, not lost. */
+  async function saveSystem(sys: CostSystem, label: string, noun: string, change: (file: IfcxFile) => IfcxFile | string): Promise<void> {
     try {
-      await d.actions.saveFile(location, label, change);
+      if (sys.role === 'layer') await d.actions.saveDocument?.(label, change);
+      else if (sys.location) await d.actions.saveFile(sys.location, label, change);
     } catch (e) {
-      d.toast(`Could not save the cost system: ${e instanceof Error ? e.message : String(e)}`, 'error');
+      d.toast(`Could not save the ${noun}: ${e instanceof Error ? e.message : String(e)}`, 'error');
     }
   }
 
@@ -264,12 +274,12 @@ export function createCostsMode(d: CostsModeDeps): CostsMode {
       confirm: d.actions.confirm,
       docState,
       prices: priceOptions(model.result),
-      file: sys.location!.split(/[\\/]/).pop(),
+      file: sys.role === 'layer' ? model.name : sys.location!.split(/[\\/]/).pop(),
       ...(d.actions.openQuote ? { openFile: d.actions.openQuote } : {}),
       ...(d.actions.readQuote ? { readFile: d.actions.readQuote } : {}),
     });
     if (!entries) return;
-    await saveSystem(sys.location!, 'Edit Cost System', (file) => replaceSystemCodes(file, sys, entries));
+    await saveSystem(sys, 'Edit Cost System', 'cost system', (file) => replaceSystemCodes(file, sys, entries));
   }
 
   async function moveCode(code: string, parent: string | null): Promise<void> {
@@ -277,7 +287,7 @@ export function createCostsMode(d: CostsModeDeps): CostsMode {
     const entry = sys?.byCode.get(code);
     if (!sys || !entry || entry.parent === parent) return;
     const edit = { name: entry.name, parent, medicion: entry.medicion, manualPrice: entry.manualPrice };
-    await saveSystem(sys.location!, 'Move Cost Code', (file) => applyCodeEdit(file, sys, entry.path, edit));
+    await saveSystem(sys, 'Move Cost Code', 'cost system', (file) => applyCodeEdit(file, sys, entry.path, edit));
   }
 
   /** What is selected in the viewer: everything, or the chosen element if the workspace gives no more. */
@@ -335,15 +345,11 @@ export function createCostsMode(d: CostsModeDeps): CostsMode {
     const entry = sys && selectedCode ? sys.byCode.get(selectedCode) : undefined;
     if (!editable || !model || !sys || !entry) return;
     // the document and the layers of the Layer panel are not written through here: on save the model would be overwritten
-    if (entry.role !== 'import') return d.toast('Edit the costs file where it is imported', 'info');
-    if (!entry.location) return d.toast('Save the costs file first', 'info');
+    if (!writableRole(entry.role)) return d.toast('Edit the costs file where it is imported', 'info');
+    if (entry.role === 'import' && !entry.location) return d.toast('Save the costs file first', 'info');
     const edit = await askCode(entry, sys, { prices: priceOptions(model.result) });
     if (!edit) return;
-    try {
-      await d.actions.saveFile(entry.location, 'Edit Cost Item', (file) => applyCodeEdit(file, sys, entry.path, edit));
-    } catch (e) {
-      d.toast(`Could not save the cost item: ${e instanceof Error ? e.message : String(e)}`, 'error');
-    }
+    await saveSystem(sys, 'Edit Cost Item', 'cost item', (file) => applyCodeEdit(file, sys, entry.path, edit));
   }
 
   return {
