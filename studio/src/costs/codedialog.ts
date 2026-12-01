@@ -1,13 +1,22 @@
 // Dialog of a code of the cost system (item or heading line): description, heading line it hangs from,
-// measurement, price reference and manual price. The code is not edited: changing it would break the assignments.
+// measurement, price reference and manual price. An item can take its price by reference from a UPA or input of the
+// imported price files ("Price from…"). The code is not edited: changing it would break the assignments.
 import type { CodeEdit } from './edit';
 import { docName, refLabel } from './docpicker';
 import { parseNumber } from './format';
+import { pickPrice } from './pricepicker';
+import { NO_REFERENCE, type PriceOption } from './reference';
 import { DEFAULT_UNIT, MEASURES, type CostCode, type CostSystem, type Measure } from './system';
 
 const NONE = 'none';
 const MEASURE_LABELS: Record<Measure, string> = { count: 'Count', length: 'Length', area: 'Area', volume: 'Volume', weight: 'Weight' };
 let open = false;
+
+/** What the dialog can offer beyond the code and the system. */
+export interface CodeDialogOptions {
+  /** UPAs and inputs of the imported price files; without them there is no "Price from…". */
+  prices?: PriceOption[];
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -29,7 +38,7 @@ function branchOf(system: CostSystem, code: string): Set<string> {
 }
 
 /** null if cancelled (Esc, Cancel) or if a dialog is already open. */
-export function askCode(code: CostCode, system: CostSystem): Promise<CodeEdit | null> {
+export function askCode(code: CostCode, system: CostSystem, o: CodeDialogOptions = {}): Promise<CodeEdit | null> {
   if (open) return Promise.resolve(null);
   open = true;
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -66,21 +75,46 @@ export function askCode(code: CostCode, system: CostSystem): Promise<CodeEdit | 
   const measure = field('Measure', select([[NONE, 'None (heading)'], ...MEASURES.map((m): [string, string] => [m, MEASURE_LABELS[m]])], code.medicion?.measure ?? NONE));
   const unit = field('Unit', text(code.medicion?.unit ?? ''));
   const manual = field('Manual price', text(code.manualPrice === null ? '' : String(code.manualPrice)));
-  // un precio escrito a mano ya no sale de su documento
+  // a price typed by hand no longer comes from its document, and drops the reference
   let priceTyped = false;
-  manual.addEventListener('input', () => (priceTyped = true));
+  let reference: string | null | undefined = code.reference ?? undefined;
+  let refPrice = code.referenced?.price ?? null;
+  let refText = code.referenced ? `From ${code.referenced.kind === 'upa' ? 'UPA' : 'input'} ${code.referenced.code} · ${code.referenced.description}` : '';
+  manual.addEventListener('input', () => {
+    priceTyped = true;
+    if (reference !== undefined) {
+      reference = null;
+      refPrice = null;
+      refText = '';
+    }
+  });
   const status = el('div', 'cost-price-status');
   box.append(status);
   const error = el('div', 'cost-error');
   error.setAttribute('role', 'alert');
   box.append(error);
 
-  // where the price comes from: the file of its reference, or written by hand
+  // where the price comes from: a UPA or input of the price files, the document of its reference, or by hand
   const sync = (): void => {
-    status.textContent = code.origin && !priceTyped ? `From ${docName(code.origin.doc)} · ${refLabel(code.origin.cell)}` : 'Manual price';
+    status.textContent = refPrice !== null ? refText : reference ? `${reference} · ${NO_REFERENCE}` : code.origin && !priceTyped ? `From ${docName(code.origin.doc)} · ${refLabel(code.origin.cell)}` : 'Manual price';
   };
   sync();
   manual.addEventListener('input', sync);
+  if (o.prices?.length) {
+    const from = el('button', 'modal-btn cost-price-from', 'Price from…');
+    from.type = 'button';
+    from.addEventListener('click', () => void (async () => {
+      const got = await pickPrice(from, o.prices ?? [], reference ?? null);
+      if (!got) return;
+      reference = got.path;
+      refPrice = got.price;
+      refText = `From ${got.kind === 'upa' ? 'UPA' : 'input'} ${got.code} · ${got.description}`;
+      manual.value = '';
+      priceTyped = false;
+      sync();
+    })());
+    status.after(from);
+  }
 
   let unitTouched = !!code.medicion && code.medicion.unit !== '' && code.medicion.unit !== DEFAULT_UNIT[code.medicion.measure];
   unit.addEventListener('input', () => (unitTouched = true));
@@ -120,6 +154,7 @@ export function askCode(code: CostCode, system: CostSystem): Promise<CodeEdit | 
         medicion: m ? { unit: unit.value.trim() || DEFAULT_UNIT[m], measure: m } : null,
         manualPrice: price,
         ...(priceTyped ? { origin: null } : {}),
+        ...(reference !== undefined ? { reference } : {}),
       });
     });
     const cancel = el('button', 'modal-btn', 'Cancel');

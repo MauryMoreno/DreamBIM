@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { askSystemEdit } from '../src/costs/systemeditor';
 import type { CostCode, CostSystem } from '../src/costs/system';
 import type { DocState } from '../src/costs/docpicker';
+import type { PriceOption } from '../src/costs/reference';
 
 beforeEach(() => {
   document.body.replaceChildren();
@@ -238,6 +239,70 @@ describe('precio desde un documento', () => {
     expect(dialog()!.querySelector('.cost-sys-foot')!.textContent).toBe('4 codes · costos-sistema.ifcx');
     click('+ Code');
     expect(dialog()!.querySelector('.cost-sys-foot')!.textContent).toBe('5 codes · costos-sistema.ifcx');
+    click('Cancel');
+    await done;
+  });
+});
+
+describe('price by reference', () => {
+  const prices: PriceOption[] = [
+    { path: 'upa-zap', kind: 'upa', code: 'EST-HA-ZAP', description: 'Isolated footing', unit: 'm³', price: 229.95 },
+    { path: 'upa-lit', kind: 'upa', code: 'EST-HA-LIT', description: 'Grade beam', unit: 'm', price: 320.1 },
+  ];
+  const m3 = { unit: 'm³', measure: 'volume' as const };
+  const refCodes = [
+    code('01', null),
+    code('01.01', '01', { medicion: m3, reference: 'upa-zap', referenced: prices[0], unitPrice: 229.95, priceFrom: 'reference' }),
+    code('01.02', '01', { medicion: m3, reference: 'nope', referenced: null, manualPrice: 5, unitPrice: 5, priceFrom: 'manual', warning: 'Reference not found' }),
+  ];
+  const refSystem: CostSystem = {
+    id: 's', name: 's', attribute: 'a', currency: 'USD', codes: refCodes, warning: null, rootPath: 'root', role: 'import', location: 'C:/t/costos.ifcx',
+    byCode: new Map(refCodes.map((c) => [c.code, c])),
+    children: (p) => refCodes.filter((c) => c.parent === p),
+  };
+  const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  const openRef = (o: Partial<Parameters<typeof askSystemEdit>[1]> = {}) => askSystemEdit(refSystem, { currency: 'USD', prices, ...o });
+  const pickRow = async (text: string) => {
+    await flush();
+    [...document.querySelectorAll<HTMLElement>('.price-picker-row')].find((r) => r.textContent!.includes(text))!.click();
+    await flush();
+  };
+
+  it('a referenced row shows the resolved price read-only, with the UPA code under it', async () => {
+    const done = openRef();
+    const price = cell<HTMLInputElement>(rowOf('01.01'), '.cost-sys-price');
+    expect(price.readOnly).toBe(true);
+    expect(price.value).toBe('229.95');
+    expect(rowOf('01.01').querySelector('.cost-sys-refcode')!.textContent).toContain('EST-HA-ZAP');
+    // a reference that does not resolve: the written price stays editable and the row says so
+    expect(cell<HTMLInputElement>(rowOf('01.02'), '.cost-sys-price').readOnly).toBe(false);
+    expect(rowOf('01.02').querySelector('.cost-sys-refcode')!.textContent).toContain('Reference not found');
+    click('Cancel');
+    expect(await done).toBeNull();
+  });
+
+  it('"Price from…" sets the reference: the entry carries it with no manual price', async () => {
+    const done = openRef();
+    rowOf('01.02').querySelector<HTMLButtonElement>('.cost-sys-ref')!.click();
+    await pickRow('EST-HA-LIT');
+    click('Save');
+    const out = (await done)!;
+    expect(out.find((e) => e.code === '01.02')).toMatchObject({ reference: 'upa-lit', manualPrice: null });
+    expect(out.find((e) => e.code === '01.01')).toMatchObject({ reference: 'upa-zap', manualPrice: null });
+    expect(out.find((e) => e.code === '01')).not.toHaveProperty('reference');
+  });
+
+  it('typing in the price of a referenced row clears the reference', async () => {
+    const done = openRef();
+    type(cell(rowOf('01.01'), '.cost-sys-price'), '12');
+    click('Save');
+    expect((await done)!.find((e) => e.code === '01.01')).toMatchObject({ reference: null, manualPrice: 12 });
+  });
+
+  it('with no price files there is no "Price from…" button', async () => {
+    const done = openRef({ prices: [] });
+    expect(rowOf('01.01').querySelector('.cost-sys-ref')).toBeNull();
+    expect(rowOf('01.01').querySelector('.cost-sys-doc')).not.toBeNull();
     click('Cancel');
     await done;
   });

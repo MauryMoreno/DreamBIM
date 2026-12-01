@@ -922,3 +922,91 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* the price of a referenced row: read from the price file, not typed */
+.cost-sys-price[readonly] {
+  color: var(--text-muted);
+}
+
+/* "Price from…" and the UPA an item points at */
+.cost-sys-ref {
+  flex: none;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--input-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 0.8em;
+  cursor: pointer;
+}
+
+.cost-sys-refcode {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cost-price-from {
+  align-self: flex-start;
+  font-size: 0.85em;
+}
+
+/* "Price from…": the popover of the prices the composition offers */
+.price-picker {
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 400px;
+  max-width: 92vw;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-bg);
+  box-shadow: var(--shadow-menu);
+}
+
+.price-picker-filter {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.price-picker-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.price-picker-row {
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.price-picker-row:hover,
+.price-picker-row:focus-visible {
+  background: var(--selection);
+}
+
+.price-picker-row[aria-selected='true'] {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}

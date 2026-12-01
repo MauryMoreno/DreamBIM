@@ -1,12 +1,15 @@
 // Cost system editor in a modal: the whole cost IFCx as a tree table, with code, description,
 // unit, price and reference. The reference is the file the price came from: it is chosen in a document
-// (quotation in Excel, Word, PDF or image, with OCR) and the price is copied with it. Codes are added (at the root or as
+// (quotation in Excel, Word, PDF or image, with OCR) and the price is copied with it. An item can also point at a UPA
+// or input of an imported prices file with "Price from…": its price is then read from there. Codes are added (at the root or as
 // children), changed and branches are deleted. Save returns the codes as they are left; Cancel, null. The caller writes the
-// archivo (`replaceSystemCodes`) en un solo paso del historial.
+// file with `replaceSystemCodes` in a single history step.
 import { docName, pickFromDocument, refLabel, type DocState } from './docpicker';
 import type { SystemEntry } from './edit';
 import { parseNumber } from './format';
+import { pickPrice } from './pricepicker';
 import type { QuoteSource } from './quoteparse';
+import { NO_REFERENCE, type PriceOption } from './reference';
 import type { CostSystem, Measure, PriceOrigin } from './system';
 
 export interface SystemEditorOptions {
@@ -22,6 +25,8 @@ export interface SystemEditorOptions {
   readFile?(path: string): Promise<QuoteSource>;
   /** El documento abierto en el selector: se conserva entre filas y, si se da, entre aperturas del editor. */
   docState?: DocState;
+  /** UPAs and inputs of the imported price files: with them an item can take its price by reference. */
+  prices?: PriceOption[];
   /** The system file, for the footer. */
   file?: string;
 }
@@ -39,6 +44,12 @@ interface Row {
   price: string;
   /** Which document the price came from; null if it was written by hand. */
   origin: PriceOrigin | null;
+  /** `prj::reference`: undefined = the row never had one (the key is not sent), a string = the node it points at, null = it was removed here. */
+  reference?: string | null;
+  /** `code · description` of the referenced price, or the dangling path. */
+  refLabel: string;
+  /** Price resolved from the reference; null without it. The price cell is read-only while it is set. */
+  refPrice: number | null;
   isNew: boolean;
 }
 
@@ -69,6 +80,9 @@ export function askSystemEdit(system: CostSystem, o: SystemEditorOptions): Promi
     unit: c.medicion?.unit ?? '',
     price: c.manualPrice === null ? '' : String(c.manualPrice),
     origin: c.origin,
+    reference: c.reference ?? undefined,
+    refLabel: c.referenced ? `${c.referenced.code} · ${c.referenced.description}` : c.reference ?? '',
+    refPrice: c.referenced?.price ?? null,
     isNew: false,
   }));
   const docState: DocState = o.docState ?? { doc: null, decimal: '.' };
@@ -146,18 +160,44 @@ export function askSystemEdit(system: CostSystem, o: SystemEditorOptions): Promi
       r.unit = unit.value;
       if (kind) render();
     });
-    // the price: written by hand, or the one chosen in the document of the reference
-    const price = Object.assign(el('input', 'cost-sys-price'), { type: 'text', value: r.price, placeholder: '—' });
+    // the price: written by hand, the one chosen in the document of its reference, or the UPA the item points at
+    const price = Object.assign(el('input', 'cost-sys-price'), {
+      type: 'text',
+      value: r.refPrice !== null ? String(r.refPrice) : r.price,
+      placeholder: '—',
+      readOnly: r.refPrice !== null,
+    });
     price.setAttribute('aria-label', `Price of ${r.code || 'the new code'}`);
+    // clicking the read-only price of a referenced row takes the reference away to write a price by hand
+    price.addEventListener('pointerdown', () => {
+      if (r.refPrice === null) return;
+      r.reference = null;
+      r.refLabel = '';
+      r.refPrice = null;
+      r.price = '';
+      render();
+    });
     price.addEventListener('input', () => {
+      if (r.reference !== undefined) {
+        r.reference = null;
+        r.refLabel = '';
+        r.refPrice = null;
+      }
       r.price = price.value;
-      // un precio escrito a mano ya no sale de su documento
+      // a price written by hand no longer comes from its document
       r.origin = null;
       refCell.querySelector('.cost-sys-origin')?.remove();
     });
-    // the reference: the file the price came from, and the button to choose it in a document
+    // the reference: the file the price came from, the UPA it points at, and the buttons to choose them
     const refCell = el('div', 'cost-sys-refcell');
     if (r.unit) {
+      if (o.prices?.length) {
+        const ref = el('button', 'cost-sys-ref', 'Price from…');
+        ref.type = 'button';
+        ref.title = 'Take the price from a UPA or input of the imported price files';
+        ref.addEventListener('click', () => void choose(r, ref));
+        refCell.append(ref);
+      }
       const doc = el('button', 'cost-sys-doc');
       doc.type = 'button';
       doc.title = 'Pick the price in a document (Excel, Word, PDF, image)';
@@ -166,7 +206,8 @@ export function askSystemEdit(system: CostSystem, o: SystemEditorOptions): Promi
       doc.addEventListener('click', () => void pick(r));
       refCell.append(doc);
     } else refCell.append(el('span', 'cost-sys-doc-spacer'));
-    if (r.origin) {
+    if (r.reference) refCell.append(el('span', 'cost-sys-refcode', r.refPrice !== null ? r.refLabel : `${r.reference} · ${NO_REFERENCE}`));
+    else if (r.origin) {
       const from = el('span', 'cost-sys-origin', `${docName(r.origin.doc)} · ${refLabel(r.origin.cell)}`);
       from.title = r.origin.doc;
       refCell.append(from);
@@ -208,7 +249,7 @@ export function askSystemEdit(system: CostSystem, o: SystemEditorOptions): Promi
   }
 
   function newRow(parentKey: string | null): void {
-    const r: Row = { key: `new-${++created}`, code: '', name: '', parentKey, unit: '', price: '', origin: null, isNew: true };
+    const r: Row = { key: `new-${++created}`, code: '', name: '', parentKey, unit: '', price: '', origin: null, refLabel: '', refPrice: null, isNew: true };
     // it goes after the branch of its parent (or at the end)
     const after = parentKey ? branchOf(parentKey).at(-1) : rows.at(-1);
     const at = after ? rows.indexOf(after) + 1 : rows.length;
@@ -231,6 +272,18 @@ export function askSystemEdit(system: CostSystem, o: SystemEditorOptions): Promi
     if (!got) return;
     r.price = String(got.value);
     r.origin = { doc: got.doc, cell: got.cell };
+    render();
+  }
+
+  /** Chooses a UPA or input of the imported price files; cancelling leaves what there was. */
+  async function choose(r: Row, anchor: HTMLElement): Promise<void> {
+    const got = await pickPrice(anchor, o.prices ?? [], r.reference ?? null);
+    if (!got) return;
+    r.reference = got.path;
+    r.refLabel = `${got.code} · ${got.description}`;
+    r.refPrice = got.price;
+    r.price = '';
+    r.origin = null;
     render();
   }
 
@@ -272,6 +325,7 @@ export function askSystemEdit(system: CostSystem, o: SystemEditorOptions): Promi
         medicion: unit && measure ? { unit, measure } : null,
         manualPrice: r.price.trim() === '' ? null : parseNumber(r.price),
         origin: r.origin,
+        ...(r.reference !== undefined ? { reference: r.reference } : {}),
       };
     });
   }
@@ -304,8 +358,8 @@ export function askSystemEdit(system: CostSystem, o: SystemEditorOptions): Promi
     // the keyboard does not leave the editor: not even the workspace shortcuts see Esc or Del
     box.addEventListener('keydown', (e) => {
       e.stopPropagation();
-      // con el selector de documentos encima, el editor no atiende al teclado
-      if (document.querySelector('.doc-picker')) return;
+      // with a price or document picker on top, the editor does not answer to the keyboard
+      if (document.querySelector('.doc-picker, .price-picker')) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         finish(null);

@@ -18,6 +18,7 @@ import { itemColor, rampColor } from './colors';
 import { applyCodeEdit, replaceSystemCodes } from './edit';
 import { mountCostProps } from './propspanel';
 import type { DocState } from './docpicker';
+import { priceOptions } from './reference';
 import type { QuoteSource } from './quoteparse';
 import { askSystemEdit } from './systemeditor';
 import { mountCostTree } from './treepanel';
@@ -39,7 +40,7 @@ export interface CostsActions {
    */
   saveFile(location: string, label: string, change: (file: IfcxFile) => IfcxFile | string): Promise<boolean>;
   /**
-   * Changes the assignment layer (`<model>.costos-asignacion.ifcx`), which is created and imported the first time
+   * Changes the assignment layer (`<model>.cost-assignment.ifcx`), which is created and imported the first time
    * (`doc.changeCostAssignment`).
    */
   assign(label: string, change: (file: IfcxFile, result: ComposeResult) => IfcxFile | string): Promise<boolean>;
@@ -262,6 +263,7 @@ export function createCostsMode(d: CostsModeDeps): CostsMode {
       elementsIn,
       confirm: d.actions.confirm,
       docState,
+      prices: priceOptions(model.result),
       file: sys.location!.split(/[\\/]/).pop(),
       ...(d.actions.openQuote ? { openFile: d.actions.openQuote } : {}),
       ...(d.actions.readQuote ? { readFile: d.actions.readQuote } : {}),
@@ -335,7 +337,7 @@ export function createCostsMode(d: CostsModeDeps): CostsMode {
     // the document and the layers of the Layer panel are not written through here: on save the model would be overwritten
     if (entry.role !== 'import') return d.toast('Edit the costs file where it is imported', 'info');
     if (!entry.location) return d.toast('Save the costs file first', 'info');
-    const edit = await askCode(entry, sys);
+    const edit = await askCode(entry, sys, { prices: priceOptions(model.result) });
     if (!edit) return;
     try {
       await d.actions.saveFile(entry.location, 'Edit Cost Item', (file) => applyCodeEdit(file, sys, entry.path, edit));
