@@ -1,4 +1,12 @@
-import type { CostsMode, ColorBy } from '../costs/mode';
+import type { ColorBy, CostsMode } from '../costs/types';
+import { sizeFor } from '../photoreal/byteplus';
+import { cameraMoved } from '../photoreal/camera';
+import { startRenderOverlay } from '../photoreal/overlay';
+import { openRenderPanel } from '../photoreal/panel';
+import { loadRenderPrefs, saveRenderPrefs } from '../photoreal/prefs';
+import { presetById, promptFor } from '../photoreal/presets';
+import { renderTransport } from '../photoreal/transport';
+import { pngSize, scaleDataUrl } from '../platform/image-size';
 import type { MaterialsMode } from '../materials/mode';
 import type { ViewAction } from '../ribbon/definition';
 import type { FutureStyle, ScheduleMode } from '../schedule/mode';
@@ -62,6 +70,54 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
     a.click();
   }
 
+  /**
+   * Render (BytePlus Seedream) over the 3D view. `preset` is the type chosen in the Render menu: it becomes the
+   * default. With a saved key it starts at once; without one, or from Render Settings, the settings open first.
+   * The capture goes at most 2048 px on its longest side.
+   */
+  async function render(settings: boolean, preset?: string): Promise<void> {
+    if (preset) {
+      saveRenderPrefs({ ...loadRenderPrefs(), preset });
+      ribbon.setMenuValue('render', loadRenderPrefs().preset);
+    }
+    let url = '';
+    try {
+      url = state.model ? viewer.screenshot() : '';
+    } catch {
+      url = '';
+    }
+    if (!url) return toast('Open a model to render it', 'info');
+    const size = pngSize(url);
+    let image = url;
+    try {
+      if (size && Math.max(size.width, size.height) > 2048) image = (await scaleDataUrl(url, size.width, size.height, 2048)).dataUrl;
+    } catch {
+      return toast('Could not capture the view', 'error');
+    }
+    const start = () => {
+      const p = loadRenderPrefs();
+      const from = viewer.getCameraState();
+      ribbon.setMenuValue('render', p.preset); // the settings may have changed the default
+      startRenderOverlay({
+        host: ctx.layout.view,
+        request: {
+          apiKey: p.apiKey,
+          model: p.model,
+          prompt: promptFor(p.preset, p.prompt),
+          image,
+          size: size ? sizeFor(size.width, size.height) : undefined,
+        },
+        label: presetById(p.preset).name,
+        transport: renderTransport,
+        hasMoved: () => cameraMoved(from, viewer.getCameraState()),
+        docName: deps.views.docName(),
+        onError: (message) => toast(message, 'error'),
+      });
+    };
+    if (settings || !loadRenderPrefs().apiKey.trim()) openRenderPanel({ image, onRender: start });
+    else start();
+  }
+
   const actions = {
     schNew: () => void deps.modes().schedule?.newTask(),
     schEdit: () => void deps.modes().schedule?.editTask(),
@@ -79,6 +135,7 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
       deps.modes().schedule?.setFuture(scheduleFuture);
     },
     costEdit: () => void deps.modes().costs?.editItem(),
+    costNewBudget: () => void deps.modes().costs?.newBudget(),
     costEditSystem: () => void deps.modes().costs?.editSystem(),
     costAssign: () => void deps.modes().costs?.assignToSelection(),
     costClearAssign: () => void deps.modes().costs?.clearAssignment(),
@@ -102,6 +159,8 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
     grid: (pressed) => deps.setToggle('grid', pressed),
     walk: () => toggleWalk(),
     screenshot: () => screenshot(),
+    render: (_pressed, value) => void render(false, value),
+    renderSettings: () => void render(true),
     wall: (pressed) => (pressed ? deps.wall.start() : deps.wall.stop()),
     floor: (pressed) => (pressed ? deps.floor.start() : deps.floor.stop()),
     sketchFinish: () => void deps.floor.finish(),

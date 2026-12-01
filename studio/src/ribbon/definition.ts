@@ -1,3 +1,4 @@
+import { RENDER_PRESETS } from '../photoreal/presets';
 import type { StudioIcon } from '../shell/icons';
 
 export const SOON = 'Coming soon';
@@ -14,6 +15,8 @@ export type ViewAction =
   | 'grid'
   | 'walk'
   | 'screenshot'
+  | 'render'
+  | 'renderSettings'
   | 'wall'
   | 'floor'
   | 'level'
@@ -26,6 +29,7 @@ export type ViewAction =
   | 'matColors'
   // modo Costs
   | 'costEdit'
+  | 'costNewBudget'
   | 'costEditSystem'
   | 'costAssign'
   | 'costClearAssign'
@@ -252,6 +256,11 @@ export const RIBBON: RibbonTab[] = [
           { id: 'vis-encuadrar', label: 'Fit to View', icon: 'fit', action: 'fit' },
           { id: 'vis-recorrido', label: 'Walk', icon: 'walk', action: 'walk', toggle: true },
           { id: 'vis-captura', label: 'Screenshot', icon: 'camera', action: 'screenshot' },
+          {
+            id: 'vis-render', label: 'Render', icon: 'image', action: 'render',
+            menu: RENDER_PRESETS.map((p) => ({ value: p.id, label: p.name })),
+          },
+          { id: 'vis-render-ajustes', label: 'Render Settings', icon: 'settings', action: 'renderSettings' },
         ],
       },
     ],

@@ -1,7 +1,7 @@
 // Costs mode: the budget of a cost IFCx that the model composes as a layer. It reads the system, measures the elements
 // that carry a code, computes the BOQ and shows it with the Cost panel of the element and the color in the viewer. Editing an
-// item writes in the IFCx file that defines it. It receives everything injected (no DOM of the workspace) to
-// poder probarlo.
+// item writes in the IFCx file that defines it, or in the open budget. It receives everything injected (no DOM of the
+// workspace) so it can be tested.
 import type { Viewer, QuantityRow } from '../render/viewer';
 import type { ColorFn } from '../render/coloroverride';
 import type { IfcxFile } from '../ifcx/types';
@@ -9,7 +9,6 @@ import type { ComposeResult } from '../ifcx/compose';
 import { editPath } from '../composer/edits';
 import type { LoadedModel } from '../model/load';
 import { NO_MATERIAL } from '../materials/catalog';
-import type { MaterialDef } from '../materials/state';
 import { mountBoq } from './boqpanel';
 import { computeBudget, type Budget, type BudgetNode } from './budget';
 import { assignCost } from './assign';
@@ -18,77 +17,30 @@ import { itemColor, rampColor } from './colors';
 import { applyCodeEdit, replaceSystemCodes } from './edit';
 import { mountCostProps } from './propspanel';
 import type { DocState } from './docpicker';
+import { newBudget as createBudgetFile } from './newbudget';
 import { priceOptions } from './reference';
-import type { QuoteSource } from './quoteparse';
 import { askSystemEdit } from './systemeditor';
 import { mountCostTree } from './treepanel';
 import { elementCode, readCostSystem, type CostCode, type CostSystem } from './system';
 import { elementMeasures, type ElementMeasures } from './takeoff';
+import type { ColorBy, CostsActions, CostsMode } from './types';
 
-export type ColorBy = 'off' | 'item' | 'cost';
-
-/** El presupuesto de antes (IfcCostSchedule con partidas por reglas): Studio ya no lo lee. */
+/** The previous budget (IfcCostSchedule with items by rules): Studio no longer reads it. */
 const K_LEGACY_BUDGET = 'prj::ifc::CostSchedule';
 export const LEGACY_BUDGET = 'This model uses the previous budget format (IfcCostSchedule), which Dream BIM no longer reads. Convert it to a cost system.';
-
-/** Lo que el modo pide al controlador (main.ts lo conecta a `doc.*`). */
-export interface CostsActions {
-  materials(): readonly MaterialDef[];
-  /**
-   * Changes the IFCx file that defines a code (`location`): a history step that recomposes the model and is
-   * escribe con Save (`doc.changeImportedFile`). `change` devuelve el archivo nuevo o un texto con el motivo.
-   */
-  saveFile(location: string, label: string, change: (file: IfcxFile) => IfcxFile | string): Promise<boolean>;
-  /**
-   * Changes the assignment layer (`<model>.cost-assignment.ifcx`), which is created and imported the first time
-   * (`doc.changeCostAssignment`).
-   */
-  assign(label: string, change: (file: IfcxFile, result: ComposeResult) => IfcxFile | string): Promise<boolean>;
-  confirm(message: string, ok: string): Promise<boolean>;
-  /** true when the open document is itself the costs file: an opened `<model>.budget.ifcx`. */
-  isBudget?(): boolean;
-  /** Changes the open document itself (a history step Save writes) instead of a file it imports. */
-  saveDocument?(label: string, change: (file: IfcxFile) => IfcxFile | string): Promise<boolean>;
-  /** Abre un documento de precios (Excel, Word, PDF, imagen, CSV, texto); null si se cancela. */
-  openQuote?(): Promise<QuoteSource | null>;
-  /** Re-reads by its path the document a price came from. */
-  readQuote?(path: string): Promise<QuoteSource>;
-}
 
 export interface CostsModeDeps {
   actions: CostsActions;
   viewer: Pick<Viewer, 'quantities' | 'setColorOverride' | 'selectMany'>;
   model(): LoadedModel | null;
-  /** Ruta compuesta del elemento seleccionado. */
+  /** Composed path of the selected element. */
   selected(): string | null;
-  /** Rutas compuestas de todo lo seleccionado (si falta, solo cuenta `selected`). */
+  /** Composed paths of the whole selection (if missing, only `selected` counts). */
   selection?(): string[];
-  /** Eje de un muro de Studio (m); null si no lo es. */
+  /** Axis of a Studio wall (m); null if it is not one. */
   wallLength(path: string): number | null;
   toast(message: string, kind?: 'info' | 'error'): void;
   editable: boolean;
-}
-
-export interface CostsMode {
-  /** Content of each slot: 0 = the system tree (left), 1 = Cost (right), 2 = BOQ (bottom). */
-  panel(slot: number): HTMLElement | null;
-  enter(): void;
-  leave(): void;
-  /** Recomputes quantities, BOQ and colors (the model changed). */
-  refresh(): void;
-  selectionChanged(path: string | null): void;
-  /** Opens the dialog of the item (or heading line) chosen in the BOQ. */
-  editItem(): Promise<void>;
-  /** Opens the whole system in the editor (create, change and delete codes) and writes it in a single step. */
-  editSystem(): Promise<void>;
-  /** Pone la partida elegida a los elementos seleccionados. */
-  assignToSelection(): Promise<void>;
-  /** Removes the code from the selected elements. */
-  clearAssignment(): Promise<void>;
-  /** A code dropped on an element of the viewer (null: on the empty space). */
-  dropCode(code: string, elementPath: string | null): void;
-  setColorBy(v: ColorBy): void;
-  setEditable(on: boolean): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string): HTMLElementTagNameMap[K] {
@@ -368,6 +320,22 @@ export function createCostsMode(d: CostsModeDeps): CostsMode {
     },
     editItem,
     editSystem,
+    async newBudget() {
+      const at = d.model()?.path;
+      if (!editable || !at || d.actions.isBudget?.()) return;
+      try {
+        const got = await createBudgetFile(at, {
+          pickPrices: () => d.actions.pickPrices?.() ?? Promise.resolve(null),
+          exists: (p) => d.actions.existsFile?.(p) ?? Promise.resolve(false),
+          write: (p, text) => d.actions.writeFile?.(p, text) ?? Promise.resolve(),
+          open: (p) => d.actions.openDocument?.(p) ?? Promise.resolve(),
+          confirm: d.actions.confirm,
+        });
+        if (got === 'created') d.toast('Budget created', 'info');
+      } catch (e) {
+        d.toast(`Could not create the budget: ${e instanceof Error ? e.message : String(e)}`, 'error');
+      }
+    },
     async assignToSelection() {
       if (!editable || !system) return;
       const entry = itemToAssign(selectedCode);

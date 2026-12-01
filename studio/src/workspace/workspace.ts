@@ -237,6 +237,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
     drop,
     wall,
     modes,
+    isBudget: () => opts.costs?.isBudget?.() === true,
     syncCostsRibbon: viewActions.syncCostsRibbon,
     setToggle,
   });

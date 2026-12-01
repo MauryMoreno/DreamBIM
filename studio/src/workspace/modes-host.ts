@@ -4,7 +4,8 @@ import { saveMode } from '../modes/memory';
 import { mountModeTabs } from '../modes/modetabs';
 import { Slot } from '../modes/slot';
 import { ModeSwitcher } from '../modes/switcher';
-import { createCostsMode, type CostsMode } from '../costs/mode';
+import { createCostsMode } from '../costs/mode';
+import type { CostsMode } from '../costs/types';
 import { createMaterialsMode, type MaterialsMode } from '../materials/mode';
 import { createScheduleMode, type FutureStyle, type ScheduleMode } from '../schedule/mode';
 import { setPickShield } from '../schedule/pickshield';
@@ -23,6 +24,10 @@ export interface ModesHostDeps {
   setModeHidden(paths: ReadonlySet<string>): void;
   syncCostsRibbon(): void;
   scheduleFuture(): FutureStyle;
+  /** Selects several elements in the workspace (the rows of the Usage panel). */
+  selectElements(paths: string[]): void;
+  /** Opens the Temporary Hide/Isolate menu at a point for the current selection. */
+  elementMenu(at: { x: number; y: number }): void;
 }
 
 export interface ModesHostController {
@@ -43,6 +48,8 @@ export function mountModesHost(ctx: WorkspaceContext, deps: ModesHostDeps): Mode
         viewer,
         model: () => state.model,
         selected: () => state.selected,
+        selectElements: deps.selectElements,
+        elementMenu: deps.elementMenu,
         toast,
         editable: state.editable,
       })

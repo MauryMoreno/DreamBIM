@@ -1,4 +1,6 @@
-// Precios de un archivo IFCx: los APU (`studio::cost::price` con `prj::apu::detalle`) y sus insumos (`prj::apu::insumo`). El precio de un APU es la suma de cantidad × precio de sus insumos. Puro.
+// Prices from an IFCx file: the UPAs (`studio::cost::price` with `prj::upa::analysis`) and their inputs
+// (`prj::upa::input`), also read in the Spanish format (`prj::apu::detalle` / `prj::apu::insumo`). The price of a UPA is
+// the sum of quantity × price of its inputs. Puro.
 import type { IfcxFile } from '../ifcx/types';
 
 export interface Price {
@@ -7,19 +9,19 @@ export interface Price {
   unit: string;
   price: number;
   /** Unit price analysis: the inputs `price` comes from (empty if the price is written). */
-  breakdown?: ApuLine[];
-  /** Table 21 codes the APU applies to, with what hangs from them (`prj::apu::detalle.clasificacion`: one or several). */
+  breakdown?: UpaLine[];
+  /** Table 21 codes the UPA applies to, with what hangs from them (`prj::upa::analysis.classification`: one or several). */
   classifications?: string[];
-  /** Code of the material it applies to, if the APU depends on it (`prj::apu::detalle.material`). */
+  /** Code of the material it applies to, if the UPA depends on it (`prj::upa::analysis.material`). */
   material?: string;
-  /** Clase IFC a la que se aplica, si el APU depende de ella (`prj::apu::detalle.clase`, p. ej. IfcColumn). */
+  /** IFC class it applies to, if the UPA depends on it (`prj::upa::analysis.class`, e.g. IfcColumn). */
   ifcClass?: string;
-  /** Table 23 (Products) codes it applies to (`prj::apu::detalle.producto`: one or several). */
+  /** Table 23 (Products) codes it applies to (`prj::upa::analysis.product`: one or several). */
   products?: string[];
 }
 
-/** A line of an APU: an input with its yield. `precio` is that of the input; partial = quantity × price. */
-export interface ApuLine {
+/** A line of a UPA: an input with its yield. `price` is that of the input; partial = quantity × price. */
+export interface UpaLine {
   tipo: string;
   codigo: string;
   descripcion: string;
@@ -29,45 +31,70 @@ export interface ApuLine {
 }
 
 export const K_COST_PRICE = 'studio::cost::price';
-/** El desglose del APU: `{ insumos: [{ ref?, cantidad, … }] }`. */
-export const K_APU = 'prj::apu::detalle';
-/** Un insumo (material, mano de obra, equipo) con su precio; los APU lo referencian con `ref`. */
-export const K_INSUMO = 'prj::apu::insumo';
+/** The analysis of the UPA: `{ inputs: [{ ref?, quantity, … }] }`. */
+export const K_UPA = 'prj::upa::analysis';
+/** An input (material, labor, equipment) with its price; UPAs reference it with `ref`. */
+export const K_UPA_INPUT = 'prj::upa::input';
+/** Spanish keys: only read. */
+export const K_UPA_LEGACY = 'prj::apu::detalle';
+export const K_UPA_INPUT_LEGACY = 'prj::apu::insumo';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const finite = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** The value of an analysis or input field, new name first, Spanish fallback: `pick(o, 'price', 'precio')`. */
+const pick = (o: Record<string, unknown>, en: string, es: string): unknown => (o[en] !== undefined ? o[en] : o[es]);
+
+/** The analysis of a price node: the new key wins over the Spanish one. */
+const analysisOf = (attrs: Record<string, unknown>): Record<string, unknown> | null => {
+  const v = attrs[K_UPA] !== undefined ? attrs[K_UPA] : attrs[K_UPA_LEGACY];
+  return isObject(v) ? v : null;
+};
+
+/** The string list of a field, new name first: a single string counts as a one-element list. */
+const list = (o: Record<string, unknown>, en: string, es: string): string[] => {
+  const raw = pick(o, en, es);
+  return (Array.isArray(raw) ? raw : [raw]).filter((c): c is string => typeof c === 'string' && c !== '');
+};
+
+/** The inputs of an analysis: `inputs` or the Spanish `insumos`. */
+const linesOf = (a: Record<string, unknown>): unknown[] | null => {
+  const l = pick(a, 'inputs', 'insumos');
+  return Array.isArray(l) ? l : null;
+};
+
 /**
- * El precio de un APU (`prj::apu::detalle.insumos`): Σ cantidad × precio de sus insumos, redondeado a 2 decimales. Un
- * an input with `ref` takes the price of the `prj::apu::insumo` node given by `insumo(path)`. null if there are no inputs or if
+ * The price of a UPA (`prj::upa::analysis.inputs`): Σ quantity × price of its inputs, rounded to 2 decimals. An
+ * input with `ref` takes the price of the `prj::upa::input` node given by `input(path)`. null if there are no inputs or if
  * some line lacks the price: then the written price applies.
  */
-export function apuPrice(attrs: Record<string, unknown>, insumo: (path: string) => Record<string, unknown> | null): number | null {
-  const apu = attrs[K_APU];
-  if (!isObject(apu) || !Array.isArray(apu.insumos) || !apu.insumos.length) return null;
+export function apuPrice(attrs: Record<string, unknown>, input: (path: string) => Record<string, unknown> | null): number | null {
+  const apu = analysisOf(attrs);
+  const raw0 = apu ? linesOf(apu) : null;
+  if (!raw0 || !raw0.length) return null;
   let total = 0;
-  for (const raw of apu.insumos) {
+  for (const raw of raw0) {
     if (!isObject(raw)) continue;
-    const ins = typeof raw.ref === 'string' ? insumo(raw.ref) : null;
-    const precio = finite(ins?.precio) ?? finite(raw.precio);
-    if (precio === null) return null;
-    total += (finite(raw.cantidad) ?? 0) * precio;
+    const ins = typeof raw.ref === 'string' ? input(raw.ref) : null;
+    const price = finite(ins ? pick(ins, 'price', 'precio') : undefined) ?? finite(pick(raw, 'price', 'precio'));
+    if (price === null) return null;
+    total += (finite(pick(raw, 'quantity', 'cantidad')) ?? 0) * price;
   }
   return Math.round(total * 100) / 100;
 }
 
 /**
- * Los precios de un archivo. Un precio con APU (`prj::apu::detalle.insumos`) vale Σ cantidad × precio de sus
- * inputs; an input with `ref` to a `prj::apu::insumo` node of the file takes from it description, unit, type and
- * price, so that changing an input changes all the APUs that use it. If some line lacks the price,
- * vale el `price` escrito.
+ * The prices of a file. A price with a UPA (`prj::upa::analysis.inputs`) is worth Σ quantity × price of its
+ * inputs; an input with `ref` to a `prj::upa::input` node of the file takes from it description, unit, type and
+ * price, so that changing an input changes all the UPAs that use it. If some line lacks the price,
+ * the written `price` applies. The Spanish `prj::apu::…` format is read the same.
  */
 export function pricesFromFile(file: IfcxFile): Price[] {
-  const insumos = new Map<string, Record<string, unknown>>();
+  const inputs = new Map<string, Record<string, unknown>>();
   for (const n of file.data ?? []) {
-    const v = n.attributes?.[K_INSUMO];
-    if (isObject(v)) insumos.set(n.path, v);
+    const v = n.attributes?.[K_UPA_INPUT] ?? n.attributes?.[K_UPA_INPUT_LEGACY];
+    if (isObject(v)) inputs.set(n.path, v);
   }
   const out: Price[] = [];
   for (const n of file.data ?? []) {
@@ -79,33 +106,35 @@ export function pricesFromFile(file: IfcxFile): Price[] {
       unit: typeof v.unit === 'string' ? v.unit : '',
       price: v.price,
     };
-    const apu = n.attributes?.[K_APU];
-    if (isObject(apu)) {
-      const codes = (Array.isArray(apu.clasificacion) ? apu.clasificacion : [apu.clasificacion]).filter((c): c is string => typeof c === 'string' && c !== '');
-      if (codes.length) price.classifications = codes;
+    const apu = n.attributes ? analysisOf(n.attributes) : null;
+    if (apu) {
+      const classifications = list(apu, 'classification', 'clasificacion');
+      if (classifications.length) price.classifications = classifications;
       if (typeof apu.material === 'string' && apu.material) price.material = apu.material;
-      if (typeof apu.clase === 'string' && apu.clase) price.ifcClass = apu.clase;
-      const products = (Array.isArray(apu.producto) ? apu.producto : [apu.producto]).filter((c): c is string => typeof c === 'string' && c !== '');
+      const cls = pick(apu, 'class', 'clase');
+      if (typeof cls === 'string' && cls) price.ifcClass = cls;
+      const products = list(apu, 'product', 'producto');
       if (products.length) price.products = products;
     }
-    if (isObject(apu) && Array.isArray(apu.insumos) && apu.insumos.length) {
-      const lines: ApuLine[] = [];
-      for (const raw of apu.insumos) {
+    const raw0 = apu ? linesOf(apu) : null;
+    if (raw0 && raw0.length) {
+      const lines: UpaLine[] = [];
+      for (const raw of raw0) {
         if (!isObject(raw)) continue;
-        const ins = typeof raw.ref === 'string' ? insumos.get(raw.ref) : undefined;
-        const precio = finite(ins?.precio) ?? finite(raw.precio);
-        const cantidad = finite(raw.cantidad) ?? 0;
+        const ins = typeof raw.ref === 'string' ? inputs.get(raw.ref) : undefined;
+        const g = (en: string, es: string): unknown => (ins ? ins[en] ?? ins[es] ?? undefined : undefined) ?? raw[en] ?? raw[es];
+        const price2 = finite(g('price', 'precio')) ?? 0;
         lines.push({
-          tipo: text(ins?.tipo) || text(raw.tipo),
-          codigo: text(ins?.codigo) || text(raw.codigo),
-          descripcion: text(ins?.descripcion) || text(raw.descripcion),
-          unidad: text(ins?.unidad) || text(raw.unidad),
-          cantidad,
-          precio: precio ?? 0,
+          tipo: text(g('type', 'tipo')),
+          codigo: text(g('code', 'codigo')),
+          descripcion: text(g('description', 'descripcion')),
+          unidad: text(g('unit', 'unidad')),
+          cantidad: finite(g('quantity', 'cantidad')) ?? 0,
+          precio: price2,
         });
       }
       price.breakdown = lines;
-      const total = apuPrice(n.attributes ?? {}, (path) => insumos.get(path) ?? null);
+      const total = apuPrice(n.attributes ?? {}, (path) => inputs.get(path) ?? null);
       if (total !== null) price.price = total;
     }
     out.push(price);

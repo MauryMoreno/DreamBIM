@@ -31,6 +31,8 @@ export interface ModelBindingDeps {
   drop: DropController;
   wall: WallController;
   modes: ModesHostController;
+  /** Is the open document an already-saved budget? (New Budget needs a saved non-budget document.) */
+  isBudget(): boolean;
   syncCostsRibbon(): void;
   setToggle(t: Toggle, on: boolean): void;
 }
@@ -90,7 +92,8 @@ export function mountModelBinding(ctx: WorkspaceContext, deps: ModelBindingDeps)
     state.model = m;
     const root = m?.result.root ?? null;
     viewer.setSavedColors(m?.savedColors ?? null);
-    const stats = perfSpan('studio.viewer', () => viewer.setModel(root));
+    // opening: something to interact with at once; textures and the level of detail follow in the background
+    const stats = perfSpan('studio.viewer', () => viewer.setModel(root, { progressive: true }));
     state.levels = root ? perfSpan('studio.levels', () => withDocumentLevels(root, viewer.levels())) : []; // sorted bottom to top; includes Studio levels without geometry
     perfSpan('studio.browser', () => panels.setBrowserModel(root, state.levels));
     perfSpan('studio.stage', () => setStage({ ...panels.stageData, root }));
@@ -159,6 +162,9 @@ export function mountModelBinding(ctx: WorkspaceContext, deps: ModelBindingDeps)
     for (const a of ['costEdit', 'costEditSystem', 'costAssign', 'costClearAssign'] as const) {
       ribbon.setEnabled(a, on, on ? '' : NOT_EDITABLE);
     }
+    // New Budget: only with a saved document that is not already a budget
+    const budgetWhy = !state.model?.path ? 'Save the model first' : deps.isBudget() ? 'The open document is already a budget' : '';
+    ribbon.setEnabled('costNewBudget', on && budgetWhy === '', !on ? NOT_EDITABLE : budgetWhy);
     for (const a of ['schNew', 'schEdit', 'schDelete', 'schLink', 'schByLevel', 'schCalendar', 'schBaseline', 'schImport'] as const) {
       ribbon.setEnabled(a, on, on ? '' : NOT_EDITABLE);
     }

@@ -54,6 +54,7 @@ export const MODES: ModeDef[] = [
             label: 'Item',
             buttons: [
               { id: 'cost-edit', label: 'Edit Item', icon: 'detail', action: 'costEdit' },
+              { id: 'cost-newbudget', label: 'New Budget', icon: 'file', action: 'costNewBudget' },
               { id: 'cost-editsystem', label: 'Edit System', icon: 'tree', action: 'costEditSystem' },
             ],
           },

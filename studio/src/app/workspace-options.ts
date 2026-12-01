@@ -4,6 +4,7 @@
 import { listLibrary, saveLibraryFolder, saveMaterialsLibraryFile, savedLibraryFolder } from '../library/disk';
 import { pickQuoteFile, readQuoteFile } from '../costs/disk';
 import { errorMessage, fileName } from '../model/open';
+import { files } from '../platform/files';
 import { pickScheduleFile, saveScheduleFile } from '../schedule/disk';
 import type { DocumentController } from '../document/controller';
 import { stairOf } from '../modeling/document';
@@ -67,6 +68,10 @@ export function workspaceOptions(w: WorkspaceWiring): WorkspaceOptions<Viewer> {
       assign: (label, change) => doc().changeCostAssignment(label, change),
       isBudget: () => doc().isBudget(),
       saveDocument: (label, change) => doc().changeDocumentFile(label, change),
+      pickPrices: () => pickModelOrWarn(),
+      existsFile: (p) => files().exists(p),
+      writeFile: (p, text) => files().writeText(p, text),
+      openDocument: (p) => w.flow.openFile(p),
       confirm: askConfirm,
       openQuote: pickQuoteFile,
       readQuote: readQuoteFile,

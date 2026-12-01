@@ -4,9 +4,9 @@ import type { LayerPanelCallbacks } from '../composer/layerpanel';
 import type { StackRow } from '../composer/rows';
 import type { ReparentAt, StageData } from '../composer/stagepanel';
 import type { Vec3 } from '../composer/xform';
-import type { CostsActions } from '../costs/mode';
+import type { CostsActions } from '../costs/types';
 import type { MoveTarget } from '../document/controller';
-import type { ComposedNode } from '../ifcx/types';
+import type { ComposedNode, IfcxFile } from '../ifcx/types';
 import type { LibraryCallbacks } from '../library/librarypanel';
 import type { MaterialsActions } from '../materials/mode';
 import type { LoadedModel } from '../model/load';
@@ -112,6 +112,8 @@ export interface WorkspaceOptions<V extends WorkspaceViewer> {
   modeHost?: HTMLElement;
   /** Opens the file of a Properties reference (Open); the path is the one of the file that defines the tab. Without it there is no Open button. */
   openReference?(path: string): void;
+  /** The open document as the file graph walks it (its real imports); without it, the layer the viewer paints. */
+  fileGraphSource?(): IfcxFile | null;
   /** Disk of the Library panel (below) and the folder it starts with; without it the panel is empty. */
   library?: Omit<LibraryCallbacks, 'onActivate'> & { folder?: string | null };
 }
