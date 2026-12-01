@@ -1,7 +1,9 @@
-// Edit an item or a heading line: it is written in the node of the code, in the IFCx file that defines it. Pure.
+// Edit an item or a heading line: it is written in the node of the code, in the IFCx file that defines it. It writes
+// only English keys: the Spanish ones the node still had are removed. Pure.
 import type { IfcxFile, IfcxNode } from '../ifcx/types';
 import type { CostCode, CostSystem, Measure, PriceOrigin } from './system';
-import { CODE_VALUE_SCHEMAS } from '../classification/system';
+import { costCodeKeys, costCodeWriteKey } from './system';
+import { CODE_VALUE_SCHEMAS, K_MEASUREMENT, K_PRICE, K_REFERENCE, K_SOURCE, LEGACY_VALUE_KEYS, sourceAttr, sourceOf, valueOf } from '../classification/system';
 
 /** What the dialog changes of a code (the code itself is not edited). */
 export interface CodeEdit {
@@ -10,18 +12,21 @@ export interface CodeEdit {
   parent: string | null;
   /** null = heading line. */
   medicion: { unit: string; measure: Measure } | null;
-  /** Precio a mano; null = ninguno. */
+  /** Manual price; null = none. */
   manualPrice: number | null;
   /** Which document the manual price came from; null = from none (it is cleared), without the key = it is not touched. */
   origin?: PriceOrigin | null;
+  /**
+   * Price reference (`prj::reference`): the key absent keeps the node's reference (and with it the price already
+   * written on the node — `manualPrice` is then not applied); a string sets it and removes `prj::price`/`prj::source`;
+   * null removes it and the `manualPrice` applies.
+   */
+  reference?: string | null;
 }
 
 export const SELF_PARENT = 'A code cannot hang from itself';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** The origin as it is written in the file. */
-const originAttr = (o: PriceOrigin) => ({ documento: o.doc, celda: o.cell });
 
 /**
  * The file with the schemas of the code values its nodes use and it does not declare yet (a file written before
@@ -64,15 +69,40 @@ export function applyCodeEdit(file: IfcxFile, system: CostSystem, path: string, 
 
   const prev = file.data[at];
   const attrs: Record<string, unknown> = { ...prev.attributes };
-  const head = isObject(attrs[system.attribute]) ? (attrs[system.attribute] as Record<string, unknown>) : {};
-  attrs[system.attribute] = { ...head, name: edit.name, ...(edit.parent !== null ? { parent: edit.parent } : {}) };
-  if (edit.parent === null) delete (attrs[system.attribute] as Record<string, unknown>).parent;
-  const med = isObject(attrs['prj::medicion']) ? attrs['prj::medicion'] : {};
-  put(attrs, 'prj::medicion', edit.medicion ? { ...med, unit: edit.medicion.unit, measure: edit.medicion.measure } : undefined);
-  // la referencia a un APU de versiones anteriores ya no cuenta: se limpia al editar
-  put(attrs, 'prj::referencia', undefined);
-  put(attrs, 'prj::precio', edit.manualPrice ?? undefined);
-  if ('origin' in edit) put(attrs, 'prj::origen', edit.origin ? originAttr(edit.origin) : undefined);
+  const keys = costCodeKeys(system.attribute);
+  const writeKey = costCodeWriteKey(system.attribute);
+  const head = keys.map((k) => attrs[k]).find(isObject) ?? {};
+  for (const k of keys) if (k !== writeKey) delete attrs[k];
+  const nextHead: Record<string, unknown> = { ...head, name: edit.name };
+  if (edit.parent !== null) nextHead.parent = edit.parent;
+  else delete nextHead.parent;
+  attrs[writeKey] = nextHead;
+  const med = valueOf(attrs, K_MEASUREMENT);
+  put(attrs, K_MEASUREMENT, edit.medicion ? { ...(isObject(med) ? med : {}), unit: edit.medicion.unit, measure: edit.medicion.measure } : undefined);
+  // the reference: set, removed, or — without the key — kept as the node has it, migrated to the new key
+  if (edit.reference) {
+    put(attrs, K_REFERENCE, edit.reference);
+    put(attrs, K_PRICE, undefined);
+    put(attrs, K_SOURCE, undefined);
+  } else {
+    const cur = valueOf(attrs, K_REFERENCE);
+    const kept = typeof cur === 'string' && cur.trim() ? cur.trim() : null;
+    put(attrs, K_REFERENCE, edit.reference === null ? undefined : kept ?? undefined);
+    if (kept && edit.reference === undefined) {
+      // a referenced row keeps the price already written on the node; the editor's manual price is not applied
+      const price = valueOf(attrs, K_PRICE);
+      put(attrs, K_PRICE, typeof price === 'number' && Number.isFinite(price) ? price : undefined);
+    } else {
+      put(attrs, K_PRICE, edit.manualPrice ?? undefined);
+    }
+    if ('origin' in edit) put(attrs, K_SOURCE, edit.origin ? sourceAttr(edit.origin) : undefined);
+    else {
+      const curOrigin = sourceOf(valueOf(attrs, K_SOURCE));
+      if (curOrigin) attrs[K_SOURCE] = sourceAttr(curOrigin);
+    }
+  }
+  // the node ends with only the new keys
+  for (const legacy of Object.values(LEGACY_VALUE_KEYS)) delete attrs[legacy];
 
   if (JSON.stringify(attrs) === JSON.stringify(prev.attributes)) return file;
   const next: IfcxNode = { ...prev, attributes: attrs };
@@ -110,12 +140,13 @@ export function replaceSystemCodes(file: IfcxFile, system: CostSystem, entries: 
     if (!old) continue;
     const next = applyCodeEdit(out, system, old.path, {
       name: e.name.trim(), parent: e.parent, medicion: e.medicion, manualPrice: e.manualPrice,
+      ...('reference' in e ? { reference: e.reference ?? null } : {}),
       ...('origin' in e ? { origin: e.origin ?? null } : {}),
     });
     if (typeof next === 'string') return next;
     out = next;
   }
-  // los nuevos, al final
+  // the new ones, at the end
   const added: IfcxNode[] = [];
   const taken = new Set(out.data.map((n) => n.path));
   for (const e of entries) {
@@ -125,13 +156,16 @@ export function replaceSystemCodes(file: IfcxFile, system: CostSystem, entries: 
     let path = base;
     for (let i = 2; taken.has(path); i++) path = `${base}-${i}`;
     taken.add(path);
+    const reference = e.reference?.trim();
     added.push({
       path,
       attributes: {
-        [system.attribute]: { code, name: e.name.trim(), ...(e.parent !== null ? { parent: e.parent } : {}) },
-        ...(e.medicion ? { 'prj::medicion': { unit: e.medicion.unit, measure: e.medicion.measure } } : {}),
-        ...(e.manualPrice !== null ? { 'prj::precio': e.manualPrice } : {}),
-        ...(e.origin ? { 'prj::origen': originAttr(e.origin) } : {}),
+        [costCodeWriteKey(system.attribute)]: { code, name: e.name.trim(), ...(e.parent !== null ? { parent: e.parent } : {}) },
+        ...(e.medicion ? { [K_MEASUREMENT]: { unit: e.medicion.unit, measure: e.medicion.measure } } : {}),
+        ...(reference ? { [K_REFERENCE]: reference } : {
+          ...(e.manualPrice !== null ? { [K_PRICE]: e.manualPrice } : {}),
+          ...(e.origin ? { [K_SOURCE]: sourceAttr(e.origin) } : {}),
+        }),
       },
     });
   }
