@@ -1,18 +1,38 @@
 // The cost system of a model: it is defined by a cost IFCx that the model composes as a layer. A root
-// (`prj::costos::sistema`) says what the system is called and in which attribute the elements carry their code; each code
-// is a flat node with that attribute, and it is an item if it has a measurement (`prj::medicion`) or a heading line if not.
-// The price of an item is the one written on it (`prj::precio`), with its reference: the file it came from
-// (`prj::origen`). Una `prj::referencia` a un APU de versiones anteriores ya no cuenta. Puro.
+// (`prj::costs::system`, or the Spanish `prj::costos::sistema` it is still read from) says what the system is called and in
+// which attribute the elements carry their code; each code is a flat node with that attribute, and it is an item if it has a
+// measurement (`prj::measurement`) or a heading line if not. The price of an item is the one written on it (`prj::price`)
+// unless it refers with `prj::reference` to a UPA or an input of an imported prices file: the reference wins. Puro.
 import type { ComposeResult } from '../ifcx/compose';
 import type { ComposedNode } from '../ifcx/types';
 import { CURRENCIES } from './format';
-import { K_ORIGEN } from '../classification/system';
+import { K_MEASUREMENT, K_PRICE, K_REFERENCE, K_SOURCE, sourceOf, valueOf } from '../classification/system';
+import { NO_REFERENCE, resolvePrice, type PriceOption } from './reference';
 
-export const K_COST_SYSTEM = 'prj::costos::sistema';
-const K_MEDICION = 'prj::medicion';
-const K_PRECIO = 'prj::precio';
-/** Which document the manual price came from: `{ documento, celda }`. */
+export const K_COST_SYSTEM = 'prj::costs::system';
+/** Key of the Spanish format of the root: only read. */
+export const K_COST_SYSTEM_LEGACY = 'prj::costos::sistema';
+/** Attribute with which an element (or a code) carries its cost code. */
+export const COST_CODE_ATTRIBUTE = 'prj::costs::code';
+/** Key of the Spanish format of the code attribute: only read. */
+export const COST_CODE_ATTRIBUTE_LEGACY = 'prj::costos::codigo';
 const K_CLASS = 'bsi::ifc::class';
+
+/** The value of the root of a cost system: the new key wins over the Spanish one. */
+export function costSystemRoot(attrs: Record<string, unknown> | null | undefined): unknown {
+  const v = attrs?.[K_COST_SYSTEM];
+  return v !== undefined ? v : attrs?.[K_COST_SYSTEM_LEGACY];
+}
+
+/** Keys under which the codes of a system are read: the new key wins when a node carries both. */
+export function costCodeKeys(attribute: string): string[] {
+  return attribute === COST_CODE_ATTRIBUTE || attribute === COST_CODE_ATTRIBUTE_LEGACY
+    ? [COST_CODE_ATTRIBUTE, COST_CODE_ATTRIBUTE_LEGACY]
+    : [attribute];
+}
+
+/** Key under which the code attribute of a system is written: the Spanish one migrates to the new one. */
+export const costCodeWriteKey = (attribute: string): string => (attribute === COST_CODE_ATTRIBUTE_LEGACY ? COST_CODE_ATTRIBUTE : attribute);
 
 /** The document (its path, or its name if it was pasted text) and the cell or box a price came from. */
 export interface PriceOrigin {
@@ -21,7 +41,7 @@ export interface PriceOrigin {
 }
 
 export type Measure = 'count' | 'length' | 'area' | 'volume' | 'weight';
-export type PriceFrom = 'manual' | 'none';
+export type PriceFrom = 'manual' | 'reference' | 'none';
 
 export const MEASURES: readonly Measure[] = ['count', 'length', 'area', 'volume', 'weight'];
 export const DEFAULT_UNIT: Record<Measure, string> = { count: 'u', length: 'm', area: 'm²', volume: 'm³', weight: 'kg' };
@@ -40,6 +60,10 @@ export interface CostCode {
   manualPrice: number | null;
   /** Which document the manual price came from; null if it was typed. */
   origin: PriceOrigin | null;
+  /** Node path of the UPA or input this item prices itself from (`prj::reference`); null if it has none. */
+  reference?: string | null;
+  /** The price the reference resolves to; null when there is no reference or it does not resolve. */
+  referenced?: PriceOption | null;
   unitPrice: number;
   priceFrom: PriceFrom;
   warning: string | null;
@@ -60,7 +84,7 @@ export interface CostSystem {
   /** Direct children (null: the roots), by code. */
   children(code: string | null): CostCode[];
   warning: string | null;
-  /** Path of the root node (`prj::costos::sistema`). */
+  /** Path of the root node (`prj::costs::system`). */
   rootPath: string;
   /** What the source of the root is; only an `import` can be written. */
   role: 'layer' | 'import' | 'payload' | null;
@@ -72,11 +96,12 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const finite = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** El sistema de costos del modelo compuesto, o null si ninguna capa lo define. */
+/** The cost system of the composed model, or null if no layer defines it; read in English or from the previous format. */
 export function readCostSystem(result: ComposeResult): CostSystem | null {
   const { provenance } = result;
-  const roots = provenance.pathsWith(K_COST_SYSTEM).flatMap((path) => {
-    const v = provenance.attributesOf(path)?.[K_COST_SYSTEM];
+  const rootPaths = new Set([...provenance.pathsWith(K_COST_SYSTEM), ...provenance.pathsWith(K_COST_SYSTEM_LEGACY)]);
+  const roots = [...rootPaths].flatMap((path) => {
+    const v = costSystemRoot(provenance.attributesOf(path));
     return isObject(v) && typeof v.id === 'string' && typeof v.attribute === 'string' && v.attribute
       ? [{ path, v: v as Record<string, unknown> & { id: string; attribute: string } }]
       : [];
@@ -90,27 +115,41 @@ export function readCostSystem(result: ComposeResult): CostSystem | null {
   const place = where(rootPath);
   const rootSource = provenance.sourcesOf(rootPath)[0];
 
+  const codeKeys = costCodeKeys(v.attribute);
+  const codePaths = new Set(codeKeys.flatMap((k) => provenance.pathsWith(k)));
   const seen = new Set<string>();
   const list: CostCode[] = [];
-  for (const path of provenance.pathsWith(v.attribute)) {
+  for (const path of codePaths) {
     if (provenance.hasOwn(path, K_CLASS)) continue;
     const attrs = provenance.attributesOf(path);
-    const a = attrs?.[v.attribute];
-    if (!attrs || K_CLASS in attrs || !isObject(a) || typeof a.code !== 'string' || !a.code || seen.has(a.code)) continue;
+    const a = codeKeys.map((k) => attrs?.[k]).find(isObject) as Record<string, unknown> | undefined;
+    if (!attrs || K_CLASS in attrs || !a || typeof a.code !== 'string' || !a.code || seen.has(a.code)) continue;
     if (where(path) !== place) continue;
     seen.add(a.code);
 
-    const med = attrs[K_MEDICION];
+    const med = valueOf(attrs, K_MEASUREMENT);
     const measure = isObject(med) ? (MEASURES.find((m) => m === med.measure) ?? null) : null;
     const medicion = measure ? { unit: text((med as Record<string, unknown>).unit) || DEFAULT_UNIT[measure], measure } : null;
-    const manualPrice = finite(attrs[K_PRECIO]);
-    const o = attrs[K_ORIGEN];
-    const origin = isObject(o) && typeof o.documento === 'string' && typeof o.celda === 'string' ? { doc: o.documento, cell: o.celda } : null;
+    const manualPrice = finite(valueOf(attrs, K_PRICE));
+    const origin = sourceOf(valueOf(attrs, K_SOURCE));
+    const ref = valueOf(attrs, K_REFERENCE);
+    const reference = typeof ref === 'string' && ref.trim() ? ref.trim() : null;
+    const referenced = reference ? resolvePrice(provenance, reference) : null;
     let unitPrice = 0;
     let priceFrom: PriceFrom = 'none';
     let warning: string | null = null;
     if (medicion) {
-      if (manualPrice !== null) {
+      if (referenced) {
+        unitPrice = referenced.price;
+        priceFrom = 'reference';
+        if (referenced.unit && medicion.unit !== referenced.unit) warning = `Unit differs from the price (${referenced.unit})`;
+      } else if (reference) {
+        if (manualPrice !== null) {
+          unitPrice = manualPrice;
+          priceFrom = 'manual';
+        }
+        warning = NO_REFERENCE;
+      } else if (manualPrice !== null) {
         unitPrice = manualPrice;
         priceFrom = 'manual';
       } else warning = NO_PRICE;
@@ -118,6 +157,7 @@ export function readCostSystem(result: ComposeResult): CostSystem | null {
     const source = provenance.sourcesOf(path)[0];
     list.push({
       path, code: a.code, name: text(a.name), parent: text(a.parent) || null, medicion, manualPrice, origin,
+      reference, referenced,
       unitPrice, priceFrom, warning, role: source?.role ?? null, location: source?.role === 'import' ? source.location ?? null : null,
     });
   }
@@ -155,8 +195,11 @@ export function readCostSystem(result: ComposeResult): CostSystem | null {
   };
 }
 
-/** The cost code of an element: the composed value of the attribute of the system (inherited or written). null if it has none. */
+/** The cost code of an element: the composed value of the attribute of the system (inherited or written), new or Spanish key. null if it has none. */
 export function elementCode(node: ComposedNode, system: CostSystem): string | null {
-  const a = node.attributes[system.attribute];
-  return isObject(a) && typeof a.code === 'string' && a.code ? a.code : null;
+  for (const k of costCodeKeys(system.attribute)) {
+    const a = node.attributes[k];
+    if (isObject(a) && typeof a.code === 'string' && a.code) return a.code;
+  }
+  return null;
 }

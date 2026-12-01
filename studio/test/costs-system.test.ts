@@ -5,7 +5,7 @@ import { compose } from '../src/ifcx/compose';
 import type { IfcxFile, IfcxNode, ProvenanceSource } from '../src/ifcx/types';
 import { elementCode, K_COST_SYSTEM, readCostSystem } from '../src/costs/system';
 
-const ATTR = 'prj::costos::codigo';
+const ATTR = 'prj::costs::code';
 const file = (id: string, data: IfcxNode[]): IfcxFile => ({
   header: { id, ifcxVersion: '', dataVersion: '', author: '', timestamp: '' }, imports: [], schemas: {}, data,
 });
@@ -19,30 +19,30 @@ const code = (c: string, over: { name?: string; parent?: string; medicion?: unkn
   path: `code-${c}`,
   attributes: {
     [ATTR]: { code: c, name: over.name ?? `Name ${c}`, ...(over.parent ? { parent: over.parent } : {}) },
-    ...(over.medicion ? { 'prj::medicion': over.medicion } : {}),
-    ...(over.ref ? { 'prj::referencia': over.ref } : {}),
-    ...(over.price !== undefined ? { 'prj::precio': over.price } : {}),
+    ...(over.medicion ? { 'prj::measurement': over.medicion } : {}),
+    ...(over.ref ? { 'prj::reference': over.ref } : {}),
+    ...(over.price !== undefined ? { 'prj::price': over.price } : {}),
   },
 });
 const m3 = { unit: 'm³', measure: 'volume' };
 
 const prices = file('precios', [
-  { path: 'ins-con', attributes: { 'prj::apu::insumo': { codigo: 'MAT-CON', descripcion: 'Concreto', unidad: 'm³', tipo: 'material', precio: 150 } } },
-  { path: 'ins-acr', attributes: { 'prj::apu::insumo': { codigo: 'MAT-ACR', descripcion: 'Acero', unidad: 'kg', tipo: 'material', precio: 1.15 } } },
-  { path: 'ins-x', attributes: { 'prj::apu::insumo': { codigo: 'X', descripcion: 'Insumo X', unidad: 'u', tipo: 'material', precio: 7 } } },
-  { path: 'ins-sin', attributes: { 'prj::apu::insumo': { codigo: 'S', descripcion: 'Sin precio', unidad: 'u', tipo: 'material' } } },
+  { path: 'ins-con', attributes: { 'prj::upa::input': { code: 'MAT-CON', description: 'Concrete', unit: 'm³', type: 'material', price: 150 } } },
+  { path: 'ins-acr', attributes: { 'prj::upa::input': { code: 'MAT-ACR', description: 'Steel', unit: 'kg', type: 'material', price: 1.15 } } },
+  { path: 'ins-x', attributes: { 'prj::upa::input': { code: 'X', description: 'Input X', unit: 'u', type: 'material', price: 7 } } },
+  { path: 'ins-sin', attributes: { 'prj::upa::input': { code: 'S', description: 'No price', unit: 'u', type: 'material' } } },
   {
     path: 'apu-1',
     attributes: {
-      'studio::cost::price': { code: 'APU-1', description: 'Losa', unit: 'm³', price: 1 },
-      'prj::apu::detalle': { insumos: [{ ref: 'ins-con', cantidad: 1.05 }, { ref: 'ins-acr', cantidad: 63 }] },
+      'studio::cost::price': { code: 'APU-1', description: 'Slab', unit: 'm³', price: 1 },
+      'prj::upa::analysis': { inputs: [{ ref: 'ins-con', quantity: 1.05 }, { ref: 'ins-acr', quantity: 63 }] },
     },
   },
   {
     path: 'apu-2',
     attributes: {
-      'studio::cost::price': { code: 'APU-2', description: 'Incompleto', unit: 'u', price: 99 },
-      'prj::apu::detalle': { insumos: [{ ref: 'ins-sin', cantidad: 1 }] },
+      'studio::cost::price': { code: 'APU-2', description: 'Incomplete', unit: 'u', price: 99 },
+      'prj::upa::analysis': { inputs: [{ ref: 'ins-sin', quantity: 1 }] },
     },
   },
 ]);
@@ -55,7 +55,7 @@ const standard = (): IfcxNode[] => [
 ];
 const cls = { 'bsi::ifc::class': { code: 'IfcSlab' } };
 const model = file('m', [
-  { path: 'E1', inherits: { costos: 'code-01.01' }, attributes: cls },
+  { path: 'E1', inherits: { costs: 'code-01.01' }, attributes: cls },
   { path: 'E2', attributes: { ...cls, [ATTR]: { code: '01.02' } } },
   { path: 'E3', attributes: cls },
 ]);
@@ -91,17 +91,54 @@ describe('readCostSystem', () => {
     expect(c.warning).toBeNull();
   });
 
-  it('una referencia antigua a un APU ya no da el precio: vale el escrito', () => {
-    const c = sys([code('A', { medicion: m3, ref: 'apu-1', price: 5 })]).byCode.get('A')!;
-    expect(c.unitPrice).toBe(5);
-    expect(c.priceFrom).toBe('manual');
+  it('a reference to a UPA gives its resolved price and wins over the written one', () => {
+    const c = sys([code('A', { medicion: m3, ref: 'apu-1', price: 10 })]).byCode.get('A')!;
+    expect(c.reference).toBe('apu-1');
+    expect(c.referenced).toMatchObject({ path: 'apu-1', kind: 'upa', price: 229.95 });
+    expect(c.unitPrice).toBe(229.95);
+    expect(c.priceFrom).toBe('reference');
     expect(c.warning).toBeNull();
     const d = sys([code('B', { medicion: m3, ref: 'apu-1' })]).byCode.get('B')!;
-    expect(d.unitPrice).toBe(0);
-    expect(d.warning).toBe('No price');
+    expect(d.unitPrice).toBe(229.95);
+    expect(d.priceFrom).toBe('reference');
+    expect(d.warning).toBeNull();
   });
 
-  it('una partida sin precio vale 0 y avisa', () => {
+  it('a reference to an input gives its own price', () => {
+    const c = sys([code('A', { medicion: { unit: 'u', measure: 'count' }, ref: 'ins-x' })]).byCode.get('A')!;
+    expect(c.referenced).toMatchObject({ kind: 'input', code: 'X', price: 7 });
+    expect(c.unitPrice).toBe(7);
+    expect(c.priceFrom).toBe('reference');
+    expect(c.warning).toBeNull();
+  });
+
+  it('a UPA whose input lacks a price falls back to the price written on the UPA', () => {
+    const c = sys([code('A', { medicion: { unit: 'u', measure: 'count' }, ref: 'apu-2' })]).byCode.get('A')!;
+    expect(c.unitPrice).toBe(99);
+    expect(c.priceFrom).toBe('reference');
+  });
+
+  it('a reference that does not resolve falls back to the manual price and warns', () => {
+    const c = sys([code('A', { medicion: m3, ref: 'nope', price: 10 })]).byCode.get('A')!;
+    expect(c.reference).toBe('nope');
+    expect(c.referenced).toBeNull();
+    expect(c.unitPrice).toBe(10);
+    expect(c.priceFrom).toBe('manual');
+    expect(c.warning).toBe('Reference not found');
+    const d = sys([code('B', { medicion: m3, ref: 'nope' })]).byCode.get('B')!;
+    expect(d.unitPrice).toBe(0);
+    expect(d.priceFrom).toBe('none');
+    expect(d.warning).toBe('Reference not found');
+  });
+
+  it('a unit different from the price warns while the referenced price applies', () => {
+    const c = sys([code('A', { medicion: { unit: 'm', measure: 'length' }, ref: 'apu-1', price: 5 })]).byCode.get('A')!;
+    expect(c.unitPrice).toBe(229.95);
+    expect(c.priceFrom).toBe('reference');
+    expect(c.warning).toBe('Unit differs from the price (m³)');
+  });
+
+  it('an item without reference or price warns', () => {
     const c = sys([code('A', { medicion: m3 })]).byCode.get('A')!;
     expect(c.unitPrice).toBe(0);
     expect(c.priceFrom).toBe('none');
@@ -182,13 +219,42 @@ describe('readCostSystem', () => {
     const withOrigin: IfcxNode = {
       path: 'code-A',
       attributes: {
-        [ATTR]: { code: 'A', name: 'A' }, 'prj::medicion': m3, 'prj::precio': 5,
-        'prj::origen': { documento: 'C:/q/a.pdf', celda: 'p2!r1' },
+        [ATTR]: { code: 'A', name: 'A' }, 'prj::measurement': m3, 'prj::price': 5,
+        'prj::source': { document: 'C:/q/a.pdf', cell: 'p2!r1' },
       },
     };
     const s = sys([withOrigin, code('B', { medicion: m3, price: 1 })]);
     expect(s.byCode.get('A')!.origin).toEqual({ doc: 'C:/q/a.pdf', cell: 'p2!r1' });
     expect(s.byCode.get('B')!.origin).toBeNull();
+  });
+
+  it('reads the Spanish format with the same result', () => {
+    const legacy = file('costos', [
+      { path: 'root-c', attributes: { 'prj::costos::sistema': { id: 'c', name: 'C', attribute: 'prj::costos::codigo', currency: 'EUR' } } },
+      { path: 'code-01', attributes: { 'prj::costos::codigo': { code: '01', name: 'Name 01' } } },
+      { path: 'code-01.01', attributes: { 'prj::costos::codigo': { code: '01.01', name: 'Name 01.01', parent: '01' }, 'prj::medicion': m3, 'prj::referencia': 'apu-1', 'prj::origen': { documento: 'C:/q/a.pdf', celda: 'p2!r1' } } },
+      { path: 'code-01.02', attributes: { 'prj::costos::codigo': { code: '01.02', name: 'Name 01.02', parent: '01' }, 'prj::medicion': { unit: 'u', measure: 'count' }, 'prj::precio': 12 } },
+    ]);
+    const legacyModel = file('m', [{ path: 'E1', inherits: { costos: 'code-01.01' }, attributes: cls }]);
+    const old = readCostSystem(compose([prices, legacy, legacyModel], { sources: [src('precios.ifcx'), src('costos.ifcx'), docSrc] }))!;
+    const fresh = sys(standard());
+    expect(old.codes.map((c) => [c.code, c.name, c.parent, c.medicion, c.unitPrice, c.priceFrom])).toEqual(fresh.codes.map((c) => [c.code, c.name, c.parent, c.medicion, c.unitPrice, c.priceFrom]));
+    expect(old.byCode.get('01.01')!.origin).toEqual({ doc: 'C:/q/a.pdf', cell: 'p2!r1' });
+    expect(elementCode(compose([prices, legacy, legacyModel], { sources: [src('precios.ifcx'), src('costos.ifcx'), docSrc] }).byOrigin.get('E1')![0], old)).toBe('01.01');
+  });
+
+  it('a half-migrated node gives the new key the win', () => {
+    const both: IfcxNode = {
+      path: 'code-A',
+      attributes: {
+        'prj::costs::code': { code: 'A', name: 'New' }, 'prj::costos::codigo': { code: 'A', name: 'Old' },
+        'prj::measurement': m3, 'prj::medicion': { unit: 'x', measure: 'area' }, 'prj::price': 5, 'prj::precio': 3,
+      },
+    };
+    const s = sys([both]);
+    expect(s.byCode.get('A')!.name).toBe('New');
+    expect(s.byCode.get('A')!.medicion).toEqual({ unit: 'm³', measure: 'volume' });
+    expect(s.byCode.get('A')!.unitPrice).toBe(5);
   });
 
   it('sin sistema devuelve null', () => {
