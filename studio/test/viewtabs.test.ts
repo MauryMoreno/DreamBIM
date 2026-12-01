@@ -20,6 +20,16 @@ describe('ViewTabs', () => {
     expect(t.active?.id).toBe(a);
   });
 
+  it('the Graph tab is unique, opens with id graph and the default style', () => {
+    const t = new ViewTabs();
+    const a = t.open({ kind: 'graph' });
+    expect(a).toBe('graph');
+    expect(t.open({ kind: 'graph' })).toBe(a);
+    expect(t.list()).toHaveLength(1);
+    expect(t.active!.style).toBe('shaded');
+    expect(viewLabel(t.active!.view)).toBe('{Files}');
+  });
+
   it('abrir una vista ya abierta la activa', () => {
     const t = new ViewTabs();
     const a = t.open(v3d);

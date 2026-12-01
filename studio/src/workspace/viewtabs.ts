@@ -23,6 +23,8 @@ export function viewId(v: ViewRef): string {
       return `plan:${v.level.path}`;
     case 'elevation':
       return `elevation:${v.side}`;
+    case 'graph':
+      return 'graph';
   }
 }
 

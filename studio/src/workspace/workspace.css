@@ -354,6 +354,23 @@
   visibility: hidden;
 }
 
+/* Graph view: the file graph host replaces the 3D canvas and its overlays */
+.ws-graph {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+
+.ws-view.graph-view .ws-graph {
+  display: block;
+}
+
+.ws-view.graph-view .ws-canvas,
+.ws-view.graph-view .viewcube,
+.ws-view.graph-view .level-list {
+  display: none;
+}
+
 .ws-viewbar {
   flex: none;
   display: flex;

@@ -43,4 +43,4 @@ export const NOT_STUDIO = 'Walls, floors and levels can only be drawn in Dream B
 export type Toggle = 'xray' | 'section' | 'shadows' | 'grid';
 
 /** Icon of each view kind, for its tab. */
-export const VIEW_ICON: Record<ViewRef['kind'], StudioIcon> = { '3d': 'cube3d', plan: 'plan', elevation: 'elevation' };
+export const VIEW_ICON: Record<ViewRef['kind'], StudioIcon> = { '3d': 'cube3d', plan: 'plan', elevation: 'elevation', graph: 'link' };

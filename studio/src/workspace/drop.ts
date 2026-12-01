@@ -182,7 +182,8 @@ export function mountDrop(ctx: WorkspaceContext, deps: DropDeps): DropController
   );
   /** Arrows over the selection if it can be moved, without a drawing tool or a walk. */
   function refreshGizmo(): void {
-    const kind = tabs.active?.view.kind;
+    const v = tabs.active?.view;
+    const kind = v?.kind === 'graph' ? undefined : v?.kind; // no arrows on the Graph tab
     const on = state.selected && state.selection.length <= 1 && moveTarget && moveAxes && kind && !deps.drawing() && !viewer.walking;
     gizmo.attach(on ? state.selected : null, moveAxes ?? { x: false, y: false, z: false }, kind);
   }

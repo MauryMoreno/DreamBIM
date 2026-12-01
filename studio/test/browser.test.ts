@@ -13,8 +13,8 @@ describe('buildViewsTree', () => {
   it('a click on a view keeps the same DOM node', () => {
     const root = buildViewsTree(levels);
     expect(root.label).toBe('Views (all)');
-    expect(root.children!.map((c) => c.label)).toEqual(['3D', 'Floor Plans', 'Elevations']);
-    const [d3, plans, elev] = root.children!;
+    expect(root.children!.map((c) => c.label)).toEqual(['3D', 'Floor Plans', 'Elevations', 'Graph']);
+    const [d3, plans, elev, graph] = root.children!;
     expect(d3.children!.map((c) => c.label)).toEqual(['{3D}']);
     expect(d3.children![0].view).toEqual({ kind: '3d' });
     expect(plans.children!.map((c) => c.label)).toEqual(['Level 0', 'Level 1']);
@@ -24,6 +24,7 @@ describe('buildViewsTree', () => {
       { kind: 'elevation', side: 'front' },
       { kind: 'elevation', side: 'side' },
     ]);
+    expect(graph.children).toEqual([{ label: '{Files}', view: { kind: 'graph' } }]);
   });
 
   it('it only shows views: the model tree and its search live in the Stage', () => {
@@ -40,6 +41,7 @@ describe('viewLabel', () => {
     expect(viewLabel({ kind: 'plan', level: levels[1] })).toBe('Floor Plan: Level 1');
     expect(viewLabel({ kind: 'elevation', side: 'front' })).toBe('Elevation: Front');
     expect(viewLabel({ kind: 'elevation', side: 'side' })).toBe('Elevation: Side');
+    expect(viewLabel({ kind: 'graph' })).toBe('{Files}');
   });
 });
 

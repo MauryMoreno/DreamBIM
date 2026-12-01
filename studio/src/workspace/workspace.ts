@@ -19,6 +19,7 @@ import { mountSelection } from './selection';
 import { mountViewbar } from './viewbar';
 import { mountPanels } from './panels';
 import { mountViews } from './views';
+import { mountFileGraph } from './filegraph';
 import { mountDrop } from './drop';
 import { mountWallTool } from './tools/wall';
 import { mountFloorSketch } from './tools/floor-sketch';
@@ -154,11 +155,13 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
   };
 
   // --- Views ------------------------------------------------------------------------
+  const filegraph = mountFileGraph(ctx, layout.graphHost);
   const views = mountViews(ctx, {
     tabs, select: (path, from) => selection.select(path, from), showStyleIcon: (style) => showStyleIcon(style),
     refreshGizmo: () => refreshGizmo(), floorActive: () => floor.active(), stopFloor: () => floor.stop(),
     wallActive: () => wall.active(), wallRestart: () => wall.restart(), wallStop: () => wall.stop(),
     pathOfId: (id) => pathOfId(id), temporaryChanged: () => temporary.viewChanged(),
+    graphShown: () => filegraph.shown(), graphHidden: () => filegraph.hidden(),
   });
   const { openPlan, renderTabs, show3D } = views;
 

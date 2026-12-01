@@ -19,14 +19,16 @@ export interface FileGraphView {
   dispose(): void;
 }
 
-/** Node colors by group (the chrome uses theme tokens; these are the data colors of the graph). */
-const COLOR: Record<FileGroup, string> = {
-  base: '#3584e4', arch: '#e66100', str: '#26a269', mep: '#9141ac', fed: '#e5a50a',
-  ref: '#5e5c64', library: '#9a9996', sidecar: '#ffffff', schemas: '#77767b', other: '#c0bfbc',
+/** Node colors by group (numbers like the viewer's; the chrome uses theme tokens, these are data colors). */
+const COLOR: Record<FileGroup, number> = {
+  base: 0x3584e4, arch: 0xe66100, str: 0x26a269, mep: 0x9141ac, fed: 0xe5a50a,
+  ref: 0x5e5c64, library: 0x9a9996, sidecar: 0xffffff, schemas: 0x77767b, other: 0xc0bfbc,
 };
-const MISSING = '#e01b24';
+const MISSING = 0xe01b24;
 const FADE = 0.15;
 const CLICK_SLOP = 4; // px between down and up that still counts as a click
+
+const cssColor = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -76,6 +78,7 @@ export function mountFileGraphView(cb: { open(path: string): void }): FileGraphV
 
   const setGraph = (g: FileGraph | null) => {
     graph = g;
+    building = null; // the finished graph replaces any progress text
     highlight = null;
     layout?.stop();
     layout = g ? createLayout(g) : null;
@@ -103,9 +106,9 @@ export function mountFileGraphView(cb: { open(path: string): void }): FileGraphV
     ctx.clearRect(0, 0, w, h);
     if (!graph || !layout) return;
     const css = getComputedStyle(document.documentElement);
-    const border = css.getPropertyValue('--border').trim() || '#8888';
-    const accent = css.getPropertyValue('--accent').trim() || '#3584e4';
-    const textColor = css.getPropertyValue('--text').trim() || '#000';
+    const border = css.getPropertyValue('--border').trim() || cssColor(0x888888);
+    const accent = css.getPropertyValue('--accent').trim() || cssColor(0x3584e4);
+    const textColor = css.getPropertyValue('--text').trim() || cssColor(0x000000);
     const sx = (n: LaidNode) => n.x * xf.k + xf.x;
     const sy = (n: LaidNode) => n.y * xf.k + xf.y;
     const onEdge = (a: LaidNode, b: LaidNode) => !!highlight && highlight.has(a.key) && highlight.has(b.key);
@@ -128,14 +131,14 @@ export function mountFileGraphView(cb: { open(path: string): void }): FileGraphV
       ctx.globalAlpha = highlight && !highlight.has(n.key) ? FADE : 1;
       ctx.beginPath();
       ctx.arc(sx(n), sy(n), Math.max(r, 1.5), 0, Math.PI * 2);
-      ctx.fillStyle = COLOR[n.group];
+      ctx.fillStyle = cssColor(COLOR[n.group]);
       ctx.fill();
       if (n.group === 'sidecar' || n.group === 'library') {
         ctx.strokeStyle = border;
         ctx.stroke();
       }
       if (n.missing !== undefined) {
-        ctx.strokeStyle = MISSING;
+        ctx.strokeStyle = cssColor(MISSING);
         ctx.stroke();
       }
       if (showLabel(n, graph.root, xf.k)) {

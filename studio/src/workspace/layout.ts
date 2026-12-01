@@ -25,6 +25,7 @@ export interface WorkspaceLayout {
   readonly tabbar: HTMLElement;
   readonly view: HTMLElement;
   readonly canvasHost: HTMLElement;
+  readonly graphHost: HTMLElement;
   readonly noView: HTMLElement;
   readonly levelOverlay: HTMLElement;
   readonly viewbar: HTMLElement;
@@ -100,9 +101,10 @@ export function buildLayout(host: HTMLElement, opts: LayoutOptions = {}): Worksp
   tabbar.setAttribute('aria-label', 'Open views');
   const view = el('div', 'ws-view');
   const canvasHost = el('div', 'ws-canvas');
+  const graphHost = el('div', 'ws-graph');
   const noView = el('div', 'ws-noview', 'No view is open. Open one from the Project Browser.');
   const levelOverlay = el('div', 'ws-level-overlay');
-  view.append(canvasHost, noView, levelOverlay);
+  view.append(canvasHost, graphHost, noView, levelOverlay);
   const viewbar = el('div', 'ws-viewbar');
   // Library panel under the view (like Omniverse's Content), with its splitter
   const splitLib = el('div');
@@ -237,7 +239,7 @@ export function buildLayout(host: HTMLElement, opts: LayoutOptions = {}): Worksp
   });
 
   return {
-    root, ribbonHost, main, left, props, browser, splitH, splitV, center, tabbar, view, canvasHost, noView,
+    root, ribbonHost, main, left, props, browser, splitH, splitV, center, tabbar, view, canvasHost, graphHost, noView,
     levelOverlay, viewbar, splitLib, libHost, stack, upper, right, ctabs, stageHost, layerHost, refsHost,
     moveHost, splitMove, splitR, assistantHost, splitA, leftPane, rightPane, bottomPane, assistantPane,
     statusEl, ctabButtons, showComposerTab,

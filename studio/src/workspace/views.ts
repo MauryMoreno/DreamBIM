@@ -34,6 +34,9 @@ export interface ViewsDeps {
   pathOfId(id: string): string | null;
   /** The active view changed: its temporary hide/isolate goes to the viewer. */
   temporaryChanged(): void;
+  /** The Graph tab became the active view / was left (the file graph controller lives there). */
+  graphShown(): void;
+  graphHidden(): void;
 }
 
 export interface ViewsController {
@@ -147,6 +150,7 @@ export function mountViews(ctx: WorkspaceContext, deps: ViewsDeps): ViewsControl
     view.classList.toggle('no-view', !a);
     deps.temporaryChanged();
     if (!a) {
+      deps.graphHidden();
       applyViewRange(undefined);
       status.setLevel('');
       setDocumentTitle(titleName(), null);
@@ -155,6 +159,16 @@ export function mountViews(ctx: WorkspaceContext, deps: ViewsDeps): ViewsControl
     }
     if (viewer.walking) viewer.exitWalk();
     const v = a.view;
+    if (v.kind === 'graph') {
+      // not a camera view: the graph host replaces the 3D canvas (see .graph-view in the css)
+      view.classList.add('graph-view');
+      deps.graphShown();
+      status.setLevel('');
+      setDocumentTitle(titleName(), viewLabel(v));
+      return;
+    }
+    view.classList.remove('graph-view');
+    deps.graphHidden();
     viewer.setProjection(v.kind === '3d' ? 'perspective' : 'orthographic');
     viewer.setSectionAt(v.kind === 'plan', planCut(v));
     applyViewRange(v);

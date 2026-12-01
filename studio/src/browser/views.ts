@@ -4,7 +4,8 @@ import type { LevelInfo } from '../render/levels';
 export type ViewRef =
   | { kind: '3d' }
   | { kind: 'plan'; level: LevelInfo }
-  | { kind: 'elevation'; side: 'front' | 'side' };
+  | { kind: 'elevation'; side: 'front' | 'side' }
+  | { kind: 'graph' };
 
 export interface BrowserNode {
   label: string;
@@ -24,6 +25,8 @@ export function viewLabel(v: ViewRef): string {
       return `Floor Plan: ${v.level.name}`;
     case 'elevation':
       return `Elevation: ${SIDE_LABEL[v.side]}`;
+    case 'graph':
+      return '{Files}';
   }
 }
 
@@ -44,6 +47,7 @@ export function buildViewsTree(levels: LevelInfo[]): BrowserNode {
           { label: 'Side', view: { kind: 'elevation', side: 'side' } },
         ],
       },
+      { label: 'Graph', children: [{ label: '{Files}', view: { kind: 'graph' } }] },
     ],
   };
 }

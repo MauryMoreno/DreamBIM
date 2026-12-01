@@ -31,9 +31,11 @@ function nodeIcon(n: BrowserNode, isRoot: boolean): StudioIcon {
   if (n.view?.kind === '3d') return 'cube3d';
   if (n.view?.kind === 'plan') return 'plan';
   if (n.view?.kind === 'elevation') return 'elevation';
+  if (n.view?.kind === 'graph') return 'link';
   if (n.label === '3D') return 'cube3d';
   if (n.label === 'Floor Plans') return 'plan';
   if (n.label === 'Elevations') return 'elevation';
+  if (n.label === 'Graph') return 'link';
   return 'folder';
 }
 
