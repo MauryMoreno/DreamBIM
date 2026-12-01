@@ -23,6 +23,7 @@ import type { ScheduleState } from '../schedule/state';
 import type { ColorsState } from '../colors/state';
 import type { ElementColor } from '../render/coloroverride';
 import { tableOf } from '../classification/assign';
+import { ForeignSession } from '../modeling/foreign';
 import type { Vec2 } from '../modeling/footprint';
 import type { EditSession, FloorPatch, WallPatch } from '../modeling/session';
 import { createDocumentContext, type DocumentContext } from './context';
@@ -61,6 +62,23 @@ export class DocumentController {
   /** Linked layers of the open document, from weakest to strongest. */
   get composerLayers(): readonly ComposerLayer[] {
     return this.ctx.state.layers;
+  }
+
+  /**
+   * The open document as the file graph walks it: its own nodes and everything it imports, linked layers
+   * included. A foreign file gives its source (the layer the viewer paints only imports the schemas).
+   */
+  fileGraphSource(): IfcxFile | null {
+    const st = this.ctx.state;
+    const s = st.current;
+    const file = s instanceof ForeignSession ? s.source : st.base?.layer?.file;
+    if (!st.open || !file) return null;
+    const uris = [
+      ...(file.imports ?? []).map((i) => i.uri),
+      ...this.ctx.libraryFiles.importedUris(),
+      ...st.layers.map((l) => l.uri),
+    ];
+    return { ...file, imports: [...new Set(uris)].map((uri) => ({ uri })) };
   }
 
   /** File read from a layer; null if the layer does not exist or its file was not found. */
@@ -122,7 +140,18 @@ export class DocumentController {
     return this.ctx.libraryFiles.changeImportedFile(location, label, change);
   }
 
+  /** Is the open document itself the costs file: a foreign IFCx whose own data defines a cost system? */
+  isBudget(): boolean {
+    return this.ctx.budget.isBudget();
+  }
+
+  /** A history step on the file of the open foreign IFCx; Save writes it. */
+  changeDocumentFile(label: string, change: (file: IfcxFile) => IfcxFile | string): Promise<boolean> {
+    return this.ctx.budget.changeDocumentFile(label, change);
+  }
+
   changeCostAssignment(label: string, change: (file: IfcxFile, result: ComposeResult) => IfcxFile | string): Promise<boolean> {
+    if (this.ctx.budget.isBudget()) return this.ctx.budget.changeCostAssignment(label, change);
     return this.ctx.materials.changeCostAssignment(label, change);
   }
 
