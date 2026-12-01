@@ -23,7 +23,7 @@ describe('definition of modes', () => {
   });
   it('Costs has its buttons: item, codes, assignment and Color By', () => {
     const buttons = MODES[2].ribbon.flatMap((t) => t.groups.flatMap((g) => g.buttons));
-    expect(buttons.map((b) => b.action)).toEqual(['costEdit', 'costEditSystem', 'costAssign', 'costClearAssign', 'costColor']);
+    expect(buttons.map((b) => b.action)).toEqual(['costEdit', 'costNewBudget', 'costEditSystem', 'costAssign', 'costClearAssign', 'costColor']);
     expect(buttons.find((b) => b.action === 'costColor')!.menu!.map((o) => o.value)).toEqual(['off', 'item', 'cost']);
   });
   it('Materials tiene New Material, Assign to Selection, Assign by Rule y Material Colors', () => {
