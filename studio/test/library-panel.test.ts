@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { draggedAsset, LIBRARY_MIME, mountLibraryPanel, type LibraryEntry } from '../src/library/librarypanel';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { draggedAsset, LIBRARY_MIME, mountLibraryPanel, type LibraryCallbacks, type LibraryEntry } from '../src/library/librarypanel';
 
 const ROOT = 'C:\\lib';
 const DISK: Record<string, LibraryEntry[]> = {
@@ -12,7 +12,7 @@ const DISK: Record<string, LibraryEntry[]> = {
   'C:\\vacia': [],
 };
 
-function setup(chosen: string | null = ROOT) {
+function setup(chosen: string | null = ROOT, extra: Partial<LibraryCallbacks> = {}) {
   document.body.innerHTML = '';
   const host = document.createElement('div');
   document.body.append(host);
@@ -25,6 +25,7 @@ function setup(chosen: string | null = ROOT) {
     }),
     onFolderChange: vi.fn(),
     onActivate: vi.fn(),
+    ...extra,
   };
   const panel = mountLibraryPanel(host, cb);
   return { host, cb, panel };
@@ -100,7 +101,8 @@ describe('Library panel', () => {
     panel.setEnabled(true);
     fire('dblclick', tiles(host)[1]);
     fire('keydown', tiles(host)[2], { key: 'Enter' });
-    expect(cb.onActivate.mock.calls).toEqual([['C:\\lib\\Puerta.ifcx'], ['C:\\lib\\Ventana.ifcx']]);
+    const onActivate = cb.onActivate as ReturnType<typeof vi.fn>;
+    expect(onActivate.mock.calls).toEqual([['C:\\lib\\Puerta.ifcx'], ['C:\\lib\\Ventana.ifcx']]);
   });
 
   it('dragging a file publishes its path until the drag ends; folders do not drag', async () => {
@@ -218,5 +220,123 @@ describe('estructura tipo Content de Omniverse', () => {
     zoom.value = '120';
     fire('input', zoom);
     expect(host.querySelector<HTMLElement>('.lib-main')!.style.getPropertyValue('--lib-tile')).toBe('120px');
+  });
+});
+
+describe('Library panel with catalog', () => {
+  const file = (path: string): LibraryEntry => ({ name: path.split('\\').at(-1)!, path, isDir: false, mtime: 1 });
+  const dir = (path: string): LibraryEntry => ({ name: path.split('\\').at(-1)!, path, isDir: true, mtime: 1 });
+
+  function fakeCatalog(files: LibraryEntry[], records = new Map<string, unknown>()) {
+    const events: { onCard?(p: string, r: unknown): void; onFiles?(): void } = {};
+    const thumb = vi.fn(async (_p: string): Promise<string | null> => 'data:t');
+    const catalog = {
+      files: () => files,
+      record: (p: string) => records.get(p),
+      subscribe: (e: { onCard?(p: string, r: unknown): void; onFiles?(): void }) => {
+        Object.assign(events, e);
+        return () => {};
+      },
+      thumb,
+    };
+    return { catalog, events, records, thumb };
+  }
+
+  const rec = (ifcClass: string | null) => ({ info: { ifcClass, meshes: 1 } });
+  const chipNames = (host: HTMLElement) => [...host.querySelectorAll('.lib-chip')].map((b) => b.textContent);
+  const chip = (host: HTMLElement, label: string) => [...host.querySelectorAll<HTMLButtonElement>('.lib-chip')].find((b) => b.textContent === label)!;
+
+  beforeEach(() => vi.stubGlobal('IntersectionObserver', undefined));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a single-file folder shows as its file: name, cube until the thumbnail, then an img', async () => {
+    DISK['C:\\uno'] = [dir('C:\\uno\\Mesa')];
+    DISK['C:\\uno\\Mesa'] = [file('C:\\uno\\Mesa\\Mesa.ifcx')];
+    const f = fakeCatalog(DISK['C:\\uno\\Mesa']);
+    let release!: (u: string) => void;
+    const pending = new Promise<string>((r) => (release = r));
+    f.thumb.mockImplementation((p) => (p.endsWith('Mesa.ifcx') ? pending : Promise.resolve('data:t')));
+    const { host, panel } = setup('C:\\uno', { catalog: f.catalog as never });
+    await panel.setFolder('C:\\uno');
+    const first = tiles(host)[0];
+    expect(first.classList.contains('lib-file')).toBe(true);
+    expect(first.querySelector('.lib-name')!.textContent).toBe('Mesa');
+    expect(first.querySelector('img')).toBeNull();
+    release('data:t');
+    await flush();
+    expect(first.querySelector<HTMLImageElement>('img')!.src).toBe('data:t');
+  });
+
+  it('a multi-file folder shows a count badge, "<n> sizes" and its first file thumbnail; double click enters it', async () => {
+    DISK['C:\\multi'] = [dir('C:\\multi\\Pipes')];
+    DISK['C:\\multi\\Pipes'] = [file('C:\\multi\\Pipes\\B.ifcx'), file('C:\\multi\\Pipes\\A.ifcx')];
+    const f = fakeCatalog(DISK['C:\\multi\\Pipes']);
+    const { host, panel } = setup('C:\\multi', { catalog: f.catalog as never });
+    await panel.setFolder('C:\\multi');
+    await flush();
+    const folder = tiles(host)[0];
+    expect(folder.classList.contains('lib-dir')).toBe(true);
+    expect(folder.querySelector('.lib-badge')!.textContent).toBe('2');
+    expect(folder.querySelector('.lib-sub')!.textContent).toBe('2 sizes');
+    expect(folder.querySelector<HTMLImageElement>('img')!.src).toBe('data:t');
+    fire('dblclick', folder);
+    await flush();
+    expect(names(host)).toEqual(['B', 'A']);
+  });
+
+  it('chips list "All" plus the classes present; clicking a chip filters tiles; it combines with search', async () => {
+    const paths = ['C:\\chips\\Mesa.ifcx', 'C:\\chips\\Luz.ifcx', 'C:\\chips\\Silla.ifcx'];
+    DISK['C:\\chips'] = paths.map(file);
+    const records = new Map<string, unknown>([
+      [paths[0], rec('IfcFurniture')],
+      [paths[1], rec('IfcLightFixture')],
+      [paths[2], rec('IfcFurniture')],
+    ]);
+    const f = fakeCatalog(DISK['C:\\chips'], records);
+    const { host, panel } = setup('C:\\chips', { catalog: f.catalog as never });
+    await panel.setFolder('C:\\chips');
+    expect(chipNames(host)).toEqual(['All', 'Furniture', 'Lighting']);
+    chip(host, 'Lighting').click();
+    expect(names(host)).toEqual(['Luz']);
+    expect(chip(host, 'Lighting').getAttribute('aria-pressed')).toBe('true');
+    const search = host.querySelector<HTMLInputElement>('.lib-search')!;
+    search.value = 'luz';
+    fire('input', search);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(names(host)).toEqual(['Luz']);
+    search.value = 'zzz';
+    fire('input', search);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(emptyText(host)).toBe('No results');
+    expect(chip(host, 'Lighting').getAttribute('aria-pressed')).toBe('true');
+    search.value = '';
+    fire('input', search);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(names(host)).toEqual(['Luz']);
+  });
+
+  it('chips update when a record arrives through subscribe', async () => {
+    const path = 'C:\\uno\\Mesa.ifcx';
+    DISK['C:\\uno2'] = [file(path)];
+    const f = fakeCatalog(DISK['C:\\uno2']);
+    const { host, panel } = setup('C:\\uno2', { catalog: f.catalog as never });
+    await panel.setFolder('C:\\uno2');
+    expect(host.querySelector('.lib-chips')!.hasAttribute('hidden')).toBe(true);
+    f.records.set(path, rec('IfcLightFixture'));
+    f.events.onCard!(path, rec('IfcLightFixture'));
+    await flush();
+    expect(chipNames(host)).toEqual(['All', 'Lighting']);
+  });
+
+  it('a record with an error keeps the cube', async () => {
+    const path = 'C:\\uno\\Mesa.ifcx';
+    DISK['C:\\uno3'] = [file(path)];
+    const f = fakeCatalog(DISK['C:\\uno3']);
+    f.thumb.mockResolvedValue(null);
+    const { host, panel } = setup('C:\\uno3', { catalog: f.catalog as never });
+    await panel.setFolder('C:\\uno3');
+    await flush();
+    expect(tiles(host)[0].querySelector('img')).toBeNull();
+    expect(tiles(host)[0].querySelector('svg')).not.toBeNull();
   });
 });

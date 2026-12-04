@@ -112,6 +112,46 @@
   padding-left: 24px;
 }
 
+/* type chips: All plus one per IFC class present in the folder */
+.lib-chips {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 45%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lib-chips[hidden] {
+  display: none;
+}
+
+.lib-chip {
+  flex: none;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85em;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.lib-chip:hover {
+  color: var(--text);
+  background: var(--hover-bg);
+}
+
+.lib-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--selection);
+  color: var(--text);
+}
+
 /* body: tree | cards | details */
 .lib-body {
   flex: 1 1 auto;
@@ -211,7 +251,7 @@
 
 /* detalles de la ficha elegida */
 .lib-details {
-  flex: 0 0 200px;
+  flex: 0 0 220px;
   min-width: 0;
   overflow: auto;
   border-left: 1px solid var(--border);
@@ -297,6 +337,7 @@
 }
 
 .lib-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: calc(var(--lib-tile, 84px) * 0.52);
@@ -305,12 +346,90 @@
   border-radius: var(--radius);
   background: var(--card-bg);
   color: var(--text-muted);
+  overflow: hidden;
 }
 
 .lib-icon svg {
   width: 64%;
   height: 64%;
 }
+
+.lib-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.lib-badge {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--panel-bg);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.lib-sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+/* live preview of the chosen file */
+.lib-preview {
+  position: relative;
+  height: 140px;
+  margin: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, var(--hover-bg), var(--card-bg));
+  color: var(--text-muted);
+}
+
+.lib-preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lib-preview-msg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  text-align: center;
+}
+
+.lib-place {
+  display: block;
+  width: calc(100% - 16px);
+  height: 24px;
+  margin: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--selection);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.lib-place:disabled {
+  opacity: 0.5;
+}
+
 
 .lib-dir .lib-icon {
   border-color: transparent;

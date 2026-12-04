@@ -5,6 +5,9 @@
 import { svgIcon } from '../shell/icons';
 import { LibraryEntry, LibraryCallbacks, LibraryPanel } from './panel/types';
 import { SEARCH_DEBOUNCE_MS, TILE_MIN, TILE_MAX, TILE_DEFAULT, el, button, stem, parts, sep } from './panel/helpers';
+import { classLabel, classesOf, groupFolder, itemHasClass, itemName, type PanelItem } from './panel/grouping';
+import { compose } from '../ifcx/compose';
+import type { IfcxFile } from '../ifcx/types';
 export type { LibraryEntry, LibraryCallbacks, LibraryPanel } from './panel/types';
 export { stem, parts, sep } from './panel/helpers';
 
@@ -33,6 +36,10 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   up.setAttribute('aria-label', 'Up one folder');
   const crumbs = el('nav', 'lib-crumbs');
   crumbs.setAttribute('aria-label', 'Folder');
+  const chips = el('div', 'lib-chips');
+  chips.setAttribute('role', 'group');
+  chips.setAttribute('aria-label', 'Type');
+  chips.hidden = true;
   const searchBox = el('label', 'lib-searchbox');
   const search = el('input', 'pb-search lib-search');
   search.type = 'search';
@@ -41,7 +48,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   searchBox.append(svgIcon('search', 13), search);
   const reload = button('lib-btn', '⟳', 'Refresh', () => void load());
   reload.setAttribute('aria-label', 'Refresh');
-  bar.append(pick, back, forward, up, crumbs, searchBox, reload);
+  bar.append(pick, back, forward, up, crumbs, chips, searchBox, reload);
   if (cb.onOpenCollection) {
     const open = cb.onOpenCollection;
     bar.append(button('lib-btn lib-cards', 'Cards', 'Show the library as cards', () => open()));
@@ -74,9 +81,12 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   let root: string | null = null;
   let cwd: string | null = null;
   let entries: LibraryEntry[] = [];
+  let items: PanelItem[] = [];
   let error: string | null = null;
   let enabled = false;
   let query = '';
+  /** Active type chip ('' = All). */
+  let activeClass = '';
   /** Ficha elegida (ruta); sus datos salen en el panel de detalles. */
   let selected: string | null = null;
   /** Visited folders (the last one is the current) and position in them, for Back and Forward. */
@@ -87,6 +97,14 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   const expanded = new Set<string>();
   /** Each read invalidates the previous ones (a slow folder does not override the next one). */
   let ticket = 0;
+
+  /** File viewer of the details column (created on the first selection). */
+  let previewViewer: ReturnType<NonNullable<LibraryCallbacks['preview']>['createViewer']> | null = null;
+  let previewHost: HTMLElement | null = null;
+  let previewTicket = 0;
+
+  const catalogAll = (): LibraryEntry[] => cb.catalog?.files() ?? [];
+  const classOf = (path: string): string | null => cb.catalog?.record(path)?.info?.ifcClass ?? null;
 
   const parentOf = (p: string): string => {
     const s = sep(p);
@@ -118,6 +136,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     cwd = dir;
     search.value = '';
     query = '';
+    activeClass = '';
     selected = null;
     if (record) {
       trail = [...trail.slice(0, at + 1), dir];
@@ -230,17 +249,78 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   const formatDate = (ms: number): string =>
     new Date(ms).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
 
+  const itemPath = (item: PanelItem): string => (item.kind === 'file' ? item.path : item.entry.path);
+
+  const itemFor = (path: string): PanelItem | undefined => items.find((i) => itemPath(i) === path);
+
+  const previewFile = (item: PanelItem | undefined): string | null => {
+    if (!item) return null;
+    return item.kind === 'file' ? item.path : item.first;
+  };
+
   const renderDetails = (): void => {
     details.replaceChildren();
-    const e = selected ? entries.find((x) => x.path === selected) : undefined;
-    details.append(el('div', 'lib-details-head', e ? (e.isDir ? e.name : stem(e.name)) : 'No files selected'));
-    if (!e) return;
+    const item = selected ? itemFor(selected) : undefined;
+    if (!item) {
+      details.append(el('div', 'lib-details-head', 'No files selected'));
+      return;
+    }
+    const entry = item.entry;
+    const head = item.kind === 'file' ? stem(parts(item.path).at(-1) ?? item.path) : entry.name;
+    details.append(el('div', 'lib-details-head', head));
+
+    const filePath = previewFile(item);
+    const info = filePath ? cb.catalog?.record(filePath)?.info : undefined;
     const list = el('dl', 'lib-props');
     const row = (k: string, v: string) => list.append(el('dt', '', k), el('dd', '', v));
-    row('Type', e.isDir ? 'Folder' : 'IFCx file');
-    row('Date Modified', e.mtime ? formatDate(e.mtime) : '—');
-    row('Location', parentOf(e.path));
+    row('Type', item.kind === 'folder' ? 'Folder' : 'IFCx file');
+    if (item.kind === 'folder') row('Sizes', `${item.count} sizes`);
+    if (info?.ifcClass) row('Class', classLabel(info.ifcClass));
+    const dims = info ? (['width', 'depth', 'height'] as const).flatMap((k) => (info.dims[k] !== undefined ? [Math.round(info.dims[k]! * 1000)] : [])) : [];
+    if (dims.length) row('Size', `${dims.join(' × ')} mm`);
+    if (info?.description) row('Description', info.description);
+    row('Date Modified', entry.mtime ? formatDate(entry.mtime) : '—');
+    const location = item.kind === 'file' ? parentOf(item.path) : parentOf(entry.path);
+    row('Location', location);
     details.append(list);
+
+    const preview = cb.preview;
+    const path = previewFile(item);
+    if (preview && path) {
+      previewHost ??= el('div', 'lib-preview');
+      details.append(previewHost);
+      previewViewer ??= preview.createViewer(previewHost);
+      const t = ++previewTicket;
+      const rec = cb.catalog?.record(path);
+      if (rec?.info && rec.info.meshes === 0) {
+        previewHost.append(el('div', 'lib-preview-msg', 'Nothing to preview'));
+      } else {
+        void preview.load(path).then(
+          (file: IfcxFile) => {
+            if (t !== previewTicket || !previewViewer) return;
+            previewViewer.disposeModel();
+            previewViewer.setModel(compose([file]).root);
+            previewViewer.fit();
+          },
+          (e: unknown) => {
+            if (t !== previewTicket || !previewHost) return;
+            previewHost.append(el('div', 'lib-preview-msg', e instanceof Error ? e.message : String(e)));
+          },
+        );
+      }
+    } else if (preview) {
+      previewHost ??= el('div', 'lib-preview');
+      details.append(previewHost);
+    }
+
+    const placeButton = el('button', 'lib-place', 'Place');
+    placeButton.type = 'button';
+    placeButton.disabled = !enabled;
+    placeButton.title = enabled ? 'Link this file to the open model' : 'Open a model to place this';
+    placeButton.addEventListener('click', () => {
+      if (path) cb.onActivate(path);
+    });
+    details.append(placeButton);
   };
 
   const select = (path: string | null): void => {
@@ -249,22 +329,67 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     renderDetails();
   };
 
-  const tile = (e: LibraryEntry): HTMLElement => {
-    const li = el('li', `lib-tile ${e.isDir ? 'lib-dir' : 'lib-file'}`);
+  const paintThumb = (li: HTMLElement, url: string): void => {
+    const icon = li.querySelector('.lib-icon');
+    if (!icon || icon.querySelector('img')) return;
+    icon.querySelector('svg')?.remove();
+    const img = el('img', 'lib-thumb');
+    img.src = url;
+    img.alt = '';
+    img.draggable = false;
+    icon.prepend(img);
+  };
+
+  const requestThumb = (li: HTMLElement): void => {
+    const path = li.dataset.thumbPath;
+    const catalog = cb.catalog;
+    if (!path || !catalog || li.querySelector('img')) return;
+    const cached = catalog.record(path)?.thumb;
+    if (cached) return paintThumb(li, cached);
+    void catalog
+      .thumb(path, () => li.isConnected)
+      .then((url) => {
+        if (url && li.isConnected) paintThumb(li, url);
+      })
+      .catch(() => {});
+  };
+
+  const observer =
+    typeof IntersectionObserver === 'undefined'
+      ? null
+      : new IntersectionObserver((list) => {
+          for (const o of list) {
+            if (!o.isIntersecting) continue;
+            observer?.unobserve(o.target);
+            requestThumb(o.target as HTMLElement);
+          }
+        });
+
+  const tile = (item: PanelItem): HTMLElement => {
+    const isFolder = item.kind === 'folder';
+    const path = itemPath(item);
+    const li = el('li', `lib-tile ${isFolder ? 'lib-dir' : 'lib-file'}`);
     li.tabIndex = 0;
-    li.title = e.path;
-    li.dataset.path = e.path;
-    li.classList.toggle('selected', e.path === selected);
+    li.title = path;
+    li.dataset.path = path;
+    li.classList.toggle('selected', path === selected);
+    const thumbPath = item.kind === 'file' ? item.path : item.first;
+    if (thumbPath) li.dataset.thumbPath = thumbPath;
     const icon = el('span', 'lib-icon');
-    icon.append(svgIcon(e.isDir ? 'folder' : 'cube3d', 28));
-    li.append(icon, el('span', 'lib-name', e.isDir ? e.name : stem(e.name)));
+    icon.append(svgIcon(isFolder ? 'folder' : 'cube3d', 28));
+    li.append(icon, el('span', 'lib-name', itemName(item)));
+    if (isFolder) {
+      if (item.count >= 2) icon.append(el('span', 'lib-badge', String(item.count)));
+      if (cb.catalog) li.append(el('span', 'lib-sub', `${item.count} sizes`));
+    }
     const activate = () => {
-      if (e.isDir) void go(e.path);
-      else if (enabled) cb.onActivate(e.path);
+      if (isFolder) return void go(item.entry.path);
+      if (cb.openLarge) return cb.openLarge(item.path, enabled);
+      if (enabled) cb.onActivate(item.path);
     };
     li.addEventListener('click', (c) => {
       c.stopPropagation();
-      select(e.path);
+      select(path);
     });
     li.addEventListener('dblclick', activate);
     li.addEventListener('keydown', (k) => {
@@ -272,15 +397,15 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
       k.preventDefault();
       activate();
     });
-    li.draggable = !e.isDir && enabled;
-    if (!e.isDir) {
+    li.draggable = !isFolder && enabled;
+    if (!isFolder) {
       li.classList.toggle('disabled', !enabled);
       li.addEventListener('dragstart', (d) => {
         if (!enabled) return d.preventDefault();
-        dragging = e.path;
+        dragging = item.path;
         if (d.dataTransfer) {
-          d.dataTransfer.setData(LIBRARY_MIME, e.path);
-          d.dataTransfer.setData('text/plain', e.path);
+          d.dataTransfer.setData(LIBRARY_MIME, item.path);
+          d.dataTransfer.setData('text/plain', item.path);
           d.dataTransfer.effectAllowed = 'copy';
         }
         li.classList.add('dragging');
@@ -293,18 +418,51 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     return li;
   };
 
+  const renderChips = (): void => {
+    const all = catalogAll();
+    const classes = classesOf(items, all, classOf);
+    chips.replaceChildren();
+    chips.hidden = !classes.length;
+    if (!classes.length) return;
+    const chip = (value: string, label: string): HTMLButtonElement => {
+      const b = el('button', 'lib-chip', label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(activeClass === value));
+      b.addEventListener('click', () => {
+        activeClass = value;
+        render();
+      });
+      return b;
+    };
+    chips.append(chip('', 'All'), ...classes.map((c) => chip(c, classLabel(c))));
+  };
+
   const render = (): void => {
     renderCrumbs();
     renderTree();
-    if (selected && !entries.some((x) => x.path === selected)) selected = null;
+    items = groupFolder(entries, catalogAll());
+    if (activeClass && !classesOf(items, catalogAll(), classOf).includes(activeClass)) activeClass = '';
+    if (selected && !items.some((i) => itemPath(i) === selected)) selected = null;
+    renderChips();
     renderDetails();
     up.disabled = !cwd || cwd === root;
     back.disabled = at <= 0;
     forward.disabled = at >= trail.length - 1;
     reload.disabled = !cwd;
     search.disabled = !cwd;
-    const shown = query ? entries.filter((e) => e.name.toLowerCase().includes(query)) : entries;
+    const all = catalogAll();
+    const shown = items.filter((item) => {
+      if (activeClass && !itemHasClass(item, all, classOf, activeClass)) return false;
+      return !query || itemName(item).toLowerCase().includes(query);
+    });
+    observer?.disconnect();
     grid.replaceChildren(...shown.map(tile));
+    for (const li of grid.children) {
+      const thumbPath = (li as HTMLElement).dataset.thumbPath;
+      if (!thumbPath || !cb.catalog) continue;
+      if (observer) observer.observe(li);
+      else requestThumb(li as HTMLElement);
+    }
     const msg =
       !root ? 'Choose a folder with .ifcx files to use as the library'
       : error ? error
@@ -328,6 +486,28 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     }, SEARCH_DEBOUNCE_MS);
   });
 
+  /** A record arrived: refresh the chips and the thumbnail of the affected tiles. */
+  const onCard = (path: string): void => {
+    renderChips();
+    for (const li of grid.children) {
+      const t = li as HTMLElement;
+      if (t.dataset.thumbPath !== path) continue;
+      const thumb = cb.catalog?.record(path)?.thumb;
+      if (thumb) paintThumb(t, thumb);
+    }
+    if (selected) {
+      const item = itemFor(selected);
+      if (item && previewFile(item) === path) renderDetails();
+    }
+  };
+
+  if (cb.catalog) {
+    cb.catalog.subscribe({
+      onCard,
+      onFiles: () => render(),
+    });
+  }
+
   const panel: LibraryPanel = {
     async setFolder(dir) {
       root = dir;
@@ -335,6 +515,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
       trail = [];
       at = -1;
       selected = null;
+      activeClass = '';
       subdirs.clear();
       expanded.clear();
       if (dir) await go(dir);
