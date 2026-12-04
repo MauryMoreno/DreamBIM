@@ -60,7 +60,7 @@ export interface ScheduleState {
 export const DEFAULT_CALENDAR: Calendar = { workdays: [1, 2, 3, 4, 5], holidays: [] };
 export const EMPTY_SCHEDULE: ScheduleState = { calendar: DEFAULT_CALENDAR, tasks: [] };
 
-export const K_TASK = 'studio::schedule::task';
+export const K_SIDECAR_TASK = 'studio::schedule::task';
 export const K_SCHEDULE_SETTINGS = 'studio::schedule::settings';
 
 export const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -130,14 +130,14 @@ const sameCalendar = (a: Calendar, b: Calendar) => JSON.stringify(a) === JSON.st
 function toFile(state: ScheduleState, docName: string): IfcxFile {
   const data: IfcxNode[] = [
     { path: 'studio-schedule', attributes: { [K_SCHEDULE_SETTINGS]: { calendar: state.calendar } } },
-    ...state.tasks.map((t) => ({ path: `studio-task-${t.id}`, attributes: { [K_TASK]: { ...t } } })),
+    ...state.tasks.map((t) => ({ path: `studio-task-${t.id}`, attributes: { [K_SIDECAR_TASK]: { ...t } } })),
   ];
   return {
     header: { id: `studio-schedule/${docName}`, ifcxVersion: '', dataVersion: '', author: '', timestamp: '' },
     imports: [],
     schemas: {
       [K_SCHEDULE_SETTINGS]: { value: { dataType: 'Object' } },
-      [K_TASK]: { value: { dataType: 'Object' } },
+      [K_SIDECAR_TASK]: { value: { dataType: 'Object' } },
     },
     data,
   };
@@ -152,7 +152,7 @@ function fromFile(file: IfcxFile): ScheduleState {
       calendar = asCalendar(settings.calendar);
       continue;
     }
-    const t = asTask(n.attributes?.[K_TASK]);
+    const t = asTask(n.attributes?.[K_SIDECAR_TASK]);
     if (t) tasks.push(t);
   }
   const ids = new Set(tasks.map((t) => t.id));

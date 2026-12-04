@@ -1,17 +1,14 @@
 import { hostedOrigin, wallAngle, type WallHost } from '../hosting';
-import { composeRows } from '../../composer/xform';
+import { composeRows, translation } from '../../composer/xform';
 import { WallParams, Placement, ComposerMeta, StudioDoc } from './types';
 import { levelById } from './levels';
 import { K_CLASS, K_NAME, K_WALL, K_FLOOR, CONTAINER_PREFIX } from './keys';
 import { isObj, isNum, isStr } from './read';
 
-/** 4x4 matrix by rows with the translation in the last row (format of `usd::xformop`). */
-export const translation = (x: number, y: number, z: number) => [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [x, y, z, 1]];
-
 /** xformop of the container of a placement: its offset (plus `baseZ`), rotation and scale. */
 export function placementTransform(p: Placement, baseZ = 0): number[][] {
   const t: [number, number, number] = [p.offset[0], p.offset[1], p.offset[2] + baseZ];
-  return p.rotation || p.scale ? composeRows(t, p.rotation ?? [0, 0, 0], p.scale ?? [1, 1, 1]) : translation(...t);
+  return p.rotation || p.scale ? composeRows(t, p.rotation ?? [0, 0, 0], p.scale ?? [1, 1, 1]) : translation(t);
 }
 
 /** xformop of the container of a hosted piece: on the axis of the wall, rotated with it. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_SCHEDULE, fs, K_TASK, nextTaskId, SCHEDULE_KIND, type ScheduleState, type Task } from '../src/schedule/state';
+import { EMPTY_SCHEDULE, fs, K_SIDECAR_TASK, nextTaskId, SCHEDULE_KIND, type ScheduleState, type Task } from '../src/schedule/state';
 
 const T = (id: string, over: Partial<Task> = {}): Task => ({
   id, name: `Task ${id}`, phase: 'Structure', start: '2026-11-05', duration: 5, deps: [], rule: { storey: 'Level 1' }, elements: [], ...over,
@@ -21,8 +21,8 @@ describe('archivo del cronograma', () => {
 
   it('it ignores invalid dates, fixes the duration and removes dependencies on tasks that do not exist', () => {
     const f = SCHEDULE_KIND.toFile({ ...STATE, tasks: [T('tk-1', { deps: [fs('tk-9'), fs('tk-1')] })] }, 'casa');
-    f.data.push({ path: 'x', attributes: { [K_TASK]: { ...T('tk-2'), start: '3/11/2026' } } });
-    f.data.push({ path: 'y', attributes: { [K_TASK]: { ...T('tk-4'), duration: 2.5 } } });
+    f.data.push({ path: 'x', attributes: { [K_SIDECAR_TASK]: { ...T('tk-2'), start: '3/11/2026' } } });
+    f.data.push({ path: 'y', attributes: { [K_SIDECAR_TASK]: { ...T('tk-4'), duration: 2.5 } } });
     const s = SCHEDULE_KIND.fromFile(f);
     expect(s.tasks.map((t) => t.id)).toEqual(['tk-1', 'tk-4']);
     expect(s.tasks[0].deps).toEqual([]);
@@ -31,7 +31,7 @@ describe('archivo del cronograma', () => {
 
   it('it reads the dependencies of phase 4 (ids only) as FS+0 and the 0-day milestones', () => {
     const f = SCHEDULE_KIND.toFile({ ...STATE, tasks: [T('tk-1'), T('tk-3')] }, 'casa');
-    f.data.push({ path: 'z', attributes: { [K_TASK]: { ...T('tk-2'), deps: ['tk-1', { task: 'tk-3', type: 'XX', lag: 1.6 }], duration: 0 } } });
+    f.data.push({ path: 'z', attributes: { [K_SIDECAR_TASK]: { ...T('tk-2'), deps: ['tk-1', { task: 'tk-3', type: 'XX', lag: 1.6 }], duration: 0 } } });
     const t = SCHEDULE_KIND.fromFile(f).tasks.find((x) => x.id === 'tk-2')!;
     expect(t.deps).toEqual([fs('tk-1'), { task: 'tk-3', type: 'FS', lag: 2 }]);
     expect(t.duration).toBe(0);
