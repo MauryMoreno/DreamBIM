@@ -288,6 +288,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     const path = previewFile(item);
     if (preview && path) {
       previewHost ??= el('div', 'lib-preview');
+      previewHost.querySelector('.lib-preview-msg')?.remove();
       details.append(previewHost);
       previewViewer ??= preview.createViewer(previewHost);
       const t = ++previewTicket;
