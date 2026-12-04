@@ -181,6 +181,15 @@ describe('createCatalog: thumbnails', () => {
     expect(s.indexer.load).not.toHaveBeenCalled();
   });
 
+  it('a failed cache read does not break later thumbnails', async () => {
+    const s = setup();
+    await s.catalog.setRoot('/lib');
+    const get = s.store.get.bind(s.store);
+    s.store.get = vi.fn().mockRejectedValueOnce(new Error('quota')).mockImplementation(get);
+    expect(await s.catalog.thumb(ALL[0])).toBe('data:t');
+    expect(await s.catalog.thumb(ALL[1])).toBe('data:t');
+  });
+
   it('load goes to the indexer', async () => {
     const s = setup();
     expect(await s.catalog.load(ALL[0])).toBe(ifcx);

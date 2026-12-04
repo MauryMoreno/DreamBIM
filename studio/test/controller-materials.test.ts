@@ -609,6 +609,21 @@ describe('library materials without linking', () => {
     expect(t.attrs('A')[K_DIFFUSE]).toEqual([1, 0, 0]);
   });
 
+  it('editing the colour of a material also changes the parts with their own colour that use it', async () => {
+    const t = await open();
+    await t.ctrl.loadLibraryMaterials();
+    await t.ctrl.assignMaterial([mesh(t, 'A')], 'Hormigon');
+    const def = t.ctrl.materialNodes.find((n) => n.def.code === 'Hormigon')!.def;
+    expect(await t.ctrl.setMaterial('Hormigon', { ...def, color: GREEN_HEX })).toBe(true);
+    expect(t.attrs('A')[K_DIFFUSE]).toEqual(hexToRgb(GREEN_HEX));
+  });
+
+  it('two loads at once list each library material once', async () => {
+    const t = await open();
+    await Promise.all([t.ctrl.loadLibraryMaterials(), t.ctrl.loadLibraryMaterials()]);
+    expect(t.ctrl.materialNodes.map((n) => n.def.code)).toEqual(['Glass', 'Hormigon']);
+  });
+
   it('a second assignment does not add the import again', async () => {
     const t = await open();
     await t.ctrl.loadLibraryMaterials();

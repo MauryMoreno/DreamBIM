@@ -253,7 +253,8 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     }
     const activate = () => {
       if (isFolder) return void go(item.entry.path);
-      if (cb.openLarge) return cb.openLarge(item.path, enabled);
+      // the large view needs the indexed record; until it arrives (or if indexing failed) the gesture places
+      if (cb.openLarge && cb.catalog?.record(item.path)?.info) return cb.openLarge(item.path, enabled);
       if (enabled) cb.onActivate(item.path);
     };
     li.addEventListener('click', (c) => {

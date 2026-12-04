@@ -27,19 +27,22 @@ export function createDetails(deps: DetailsDeps): DetailsView {
   let previewViewer: ReturnType<NonNullable<LibraryCallbacks['preview']>['createViewer']> | null = null;
   let previewHost: HTMLElement | null = null;
   let previewTicket = 0;
+  /** The file the preview shows (or is loading): renders for the same file keep the model and the camera. */
+  let shown: string | null | undefined;
 
   const preview = (filePath: string | null): void => {
     const opt = deps.preview;
     if (!opt) return;
     previewHost ??= el('div', 'lib-preview');
-    if (!filePath) {
-      details.append(previewHost);
-      return;
-    }
-    previewHost.querySelector('.lib-preview-msg')?.remove();
     details.append(previewHost);
-    previewViewer ??= opt.createViewer(previewHost);
+    if (filePath === shown) return;
+    shown = filePath;
+    // every change of selection invalidates the pending load and clears what the previous one drew
     const t = ++previewTicket;
+    previewHost.querySelector('.lib-preview-msg')?.remove();
+    previewViewer?.disposeModel();
+    if (!filePath) return;
+    previewViewer ??= opt.createViewer(previewHost);
     const rec = deps.catalog?.record(filePath);
     if (rec?.info && rec.info.meshes === 0) {
       previewHost.append(el('div', 'lib-preview-msg', 'Nothing to preview'));

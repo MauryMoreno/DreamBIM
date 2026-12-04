@@ -19,6 +19,8 @@ export class LibraryMaterials {
   private location: string | null = null;
   private nodes_: (MaterialNode & { overridden: string[] })[] = [];
   private missing = false;
+  /** Each load bumps it: a load that an earlier or later one overtook does not publish its result. */
+  private ticket = 0;
 
   /** The materials of the file, as nodes the model may not compose yet. */
   get nodes(): readonly (MaterialNode & { overridden: string[] })[] {
@@ -30,6 +32,7 @@ export class LibraryMaterials {
    * linking anything. A host without the dependency has no library file and reports nothing missing.
    */
   async load(): Promise<void> {
+    const t = ++this.ticket;
     const location = this.ctx.d.materialsLibrary?.();
     this.location = null;
     this.nodes_ = [];
@@ -42,10 +45,12 @@ export class LibraryMaterials {
     this.location = location;
     try {
       if (this.ctx.d.exists && !(await this.ctx.d.exists(location))) {
-        this.missing = true;
+        if (t === this.ticket) this.missing = true;
         return;
       }
       const lib = await this.ctx.libraryFiles.ensureLib(location);
+      if (t !== this.ticket) return;
+      const nodes: (MaterialNode & { overridden: string[] })[] = [];
       const source: ProvenanceSource = { role: 'import', name: baseName(location), uri: location, location };
       const seen = new Set<string>();
       for (const n of lib.data) {
@@ -54,9 +59,11 @@ export class LibraryMaterials {
         const def = attrsToDef(attrs);
         if (!def || seen.has(def.code)) continue;
         seen.add(def.code);
-        this.nodes_.push({ path: n.path, def, source, site: 'library', overridden: [] });
+        nodes.push({ path: n.path, def, source, site: 'library', overridden: [] });
       }
+      this.nodes_ = nodes;
     } catch {
+      if (t !== this.ticket) return;
       this.missing = true;
       this.nodes_ = [];
     }

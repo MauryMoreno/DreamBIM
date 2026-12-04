@@ -110,4 +110,20 @@ export function syncPresentation(list: IfcxNode[], path: string, def: MaterialDe
   return out;
 }
 
+/**
+ * After a material changes from `before` to `next`: its `users` (edit path, element) that carry their own colour or
+ * opacity got the material's copied on assignment (`syncPresentation`); this keeps those copies in step.
+ */
+export function resyncPresentation(list: IfcxNode[], users: [string, ComposedNode][], result: ComposeResult, before: MaterialDef, next: MaterialDef): IfcxNode[] {
+  const color = next.color !== before.color;
+  const opacity = next.opacity !== before.opacity;
+  if (!color && !opacity) return list;
+  let out = list;
+  for (const [ep, n] of users) {
+    const why = result.provenance.explain(n);
+    out = syncPresentation(out, ep, next, { diffuse: color && why[K_DIFFUSE]?.kind === 'local', opacity: opacity && why[K_OPACITY]?.kind === 'local' });
+  }
+  return out;
+}
+
 const materialValue = (t: AssignTarget) => (t.uri ? { code: t.code, uri: t.uri } : { code: t.code });

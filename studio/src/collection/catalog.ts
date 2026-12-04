@@ -138,10 +138,11 @@ export function createCatalog(deps: CatalogDeps): LibraryCatalog {
       if (rec?.info && rec.info.meshes === 0) return null;
       const t = ticket;
       let result: string | null = null;
+      // .catch: one failed read must not leave the shared queue rejected for every later thumbnail
       queue = queue.then(async () => {
         if (t !== ticket) return;
         if (wanted && !wanted()) return;
-        const cached = await deps.store.get(cardKey(entry));
+        const cached = await deps.store.get(cardKey(entry)).catch(() => undefined);
         if (t !== ticket) return;
         if (cached?.thumb) {
           result = cached.thumb;
@@ -160,7 +161,7 @@ export function createCatalog(deps: CatalogDeps): LibraryCatalog {
         } catch {
           /* without a thumbnail: the tile keeps the cube */
         }
-      });
+      }).catch(() => {});
       await queue;
       return result;
     },

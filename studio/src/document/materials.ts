@@ -7,7 +7,7 @@ import { NOT_EDITABLE } from '../ribbon/filemenu';
 import { BASE_URI, ForeignSession, importsFor } from '../modeling/foreign';
 import type { MaterialDef } from '../materials/state';
 import { K_DENSITY, K_DIFFUSE, K_OPACITY, materialNodes, modelColor, type MaterialNode } from '../materials/nodes';
-import { assignTo, checkDef, clearKeys, defChanges, elementMaterial, newMaterialNode, OVERRIDABLE_KEYS, syncPresentation, writeAttrs, type AssignTarget } from '../materials/overs';
+import { assignTo, checkDef, clearKeys, defChanges, elementMaterial, newMaterialNode, OVERRIDABLE_KEYS, resyncPresentation, syncPresentation, writeAttrs, type AssignTarget } from '../materials/overs';
 import { assignmentUri, emptyAssignment } from '../costs/assign';
 import type { EditSession } from '../modeling/session';
 import type { DocumentContext } from './context';
@@ -272,7 +272,7 @@ export class MaterialsService {
       if (nodes.some((n) => n.def.code === next.code && n.def.code !== code)) return `A material with code ${next.code} already exists`;
       if (code === null) return this.placeInLibrary(newMaterialNode(next), overs, result);
       const node = nodes.find((n) => n.def.code === code);
-      if (node) return writeAttrs(overs, node.path, defChanges(node.def, next));
+      if (node) return resyncPresentation(writeAttrs(overs, node.path, defChanges(node.def, next)), this.usersOf(result, node, code), result, node.def, next);
       // a material the model only carries as a code: its node is created and the elements inherit it
       const fresh = newMaterialNode(next);
       const placed = await this.placeInLibrary(fresh, overs, result);

@@ -437,6 +437,36 @@ describe('Library panel preview and full view', () => {
     expect(p.viewers[0].setModel).toHaveBeenCalledTimes(2);
   });
 
+  it('a re-render of the same selection keeps the preview: no reload, no re-fit', async () => {
+    const path = 'C:\prev2b\Mesa.ifcx';
+    DISK['C:\prev2b'] = [file(path)];
+    const f = fakeCatalog(DISK['C:\prev2b'], new Map([[path, recInfo()]]));
+    const p = previewStub();
+    const { host, panel } = setup('C:\prev2b', { catalog: f.catalog as never, preview: p.preview as never });
+    await panel.setFolder('C:\prev2b');
+    tiles(host)[0].click();
+    await flush();
+    f.events.onCard?.(path, recInfo());
+    await flush();
+    expect(p.load).toHaveBeenCalledTimes(1);
+    expect(p.viewers[0].fit).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('.lib-details .lib-preview')).not.toBeNull();
+  });
+
+  it('selecting a file with no mesh drops the previous model and its pending load', async () => {
+    const paths = ['C:\prev2c\Mesa.ifcx', 'C:\prev2c\Hoja.ifcx'];
+    DISK['C:\prev2c'] = paths.map(file);
+    const f = fakeCatalog(DISK['C:\prev2c'], new Map([[paths[0], recInfo()], [paths[1], recInfo({ meshes: 0 })]]));
+    const p = previewStub();
+    const { host, panel } = setup('C:\prev2c', { catalog: f.catalog as never, preview: p.preview as never });
+    await panel.setFolder('C:\prev2c');
+    tiles(host)[0].click(); // its load is still pending
+    tiles(host)[1].click();
+    await flush();
+    expect(p.viewers[0].setModel).not.toHaveBeenCalled();
+    expect(p.viewers[0].disposeModel).toHaveBeenCalled();
+  });
+
   it('a multi-file folder previews its first file and shows "<n> sizes"', async () => {
     DISK['C:\\prev3'] = [dir('C:\\prev3\\Pipes')];
     DISK['C:\\prev3\\Pipes'] = [file('C:\\prev3\\Pipes\\B.ifcx'), file('C:\\prev3\\Pipes\\A.ifcx')];
@@ -481,9 +511,9 @@ describe('Library panel preview and full view', () => {
     expect(p.viewers[0].setModel).not.toHaveBeenCalled();
   });
 
-  it('double click or Enter on a file calls openLarge(path, enabled) when given; onActivate is not called', async () => {
+  it('double click or Enter on an indexed file calls openLarge(path, enabled) when given; onActivate is not called', async () => {
     DISK['C:\\prev6'] = [file('C:\\prev6\\Mesa.ifcx')];
-    const f = fakeCatalog(DISK['C:\\prev6']);
+    const f = fakeCatalog(DISK['C:\\prev6'], new Map([['C:\\prev6\\Mesa.ifcx', recInfo()]]));
     const openLarge = vi.fn();
     const { host, panel, cb } = setup('C:\\prev6', { catalog: f.catalog as never, openLarge });
     await panel.setFolder('C:\\prev6');
@@ -494,6 +524,18 @@ describe('Library panel preview and full view', () => {
       ['C:\\prev6\\Mesa.ifcx', false],
     ]);
     expect(cb.onActivate).not.toHaveBeenCalled();
+  });
+
+  it('double click on a file not indexed yet places it instead of opening the large view', async () => {
+    DISK['C:\\prev6b'] = [file('C:\\prev6b\\Mesa.ifcx')];
+    const f = fakeCatalog(DISK['C:\\prev6b']);
+    const openLarge = vi.fn();
+    const { host, panel, cb } = setup('C:\\prev6b', { catalog: f.catalog as never, openLarge });
+    await panel.setFolder('C:\\prev6b');
+    panel.setEnabled(true);
+    fire('dblclick', tiles(host)[0]);
+    expect(openLarge).not.toHaveBeenCalled();
+    expect(cb.onActivate).toHaveBeenCalledWith('C:\\prev6b\\Mesa.ifcx');
   });
 
   it('Place in details calls onActivate(path); disabled with the title without a document', async () => {
