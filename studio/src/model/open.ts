@@ -1,8 +1,10 @@
 // Opening models from disk: dialog, reading and loading.
 import { files } from '../platform/files';
-import { loadModel, parseLayer, type LoadedModel } from './load';
+import { loadModel, type LoadedModel } from './load';
+import { readIfcx } from './read-ifcx';
+import { unpackMeshes } from '../ifcx/packed';
 import { K_DOC } from '../modeling/document';
-import { perfSpan, perfSpanAsync } from '../render/perf';
+import { perfSpanAsync } from '../render/perf';
 import { documentModel, sessionFromFile, type EditSession } from '../modeling/session';
 
 /** Último componente de una ruta de Windows o POSIX. */
@@ -30,8 +32,15 @@ export function errorMessage(e: unknown): string {
 }
 
 /** Open dialog filtered to .ifcx. Returns the path, or null if the user cancels. */
-export async function pickPath(): Promise<string | null> {
-  return files().pickOpen([{ name: 'IFCx Model', extensions: ['ifcx'] }], { multiple: true });
+export async function pickPath(opts: { ifc?: boolean } = {}): Promise<string | null> {
+  const filters = [{ name: 'IFCx Model', extensions: ['ifcx'] }];
+  if (opts.ifc) filters.push({ name: 'IFC Model', extensions: ['ifc'] });
+  return files().pickOpen(filters, { multiple: true });
+}
+
+/** Open dialog for one .ifc (Import IFC…). */
+export async function pickIfcPath(): Promise<string | null> {
+  return files().pickOpen([{ name: 'IFC Model', extensions: ['ifc'] }]);
 }
 
 /** Save dialog filtered to .ifcx. Returns the path (with .ifcx added if missing), or null if cancelled. */
@@ -72,17 +81,21 @@ export async function readTextFile(path: string): Promise<string> {
 
 /** Lee el archivo y lo carga. Lanza si la lectura o la carga fallan. */
 export async function openPath(path: string): Promise<OpenedModel> {
-  const text = await readTextFile(path);
   const name = fileName(path);
-  // parseLayer valida el texto (lanza InvalidModelError) antes de leerlo como documento de Studio.
-  const file = perfSpan('studio.parse', () => parseLayer('1', name, text)).file;
+  // read and parsed off the main thread when the app installed the worker (it rejects with InvalidModelError)
+  const { file, indent } = await perfSpanAsync('studio.read', () => readIfcx(path).catch((e) => {
+    throw e instanceof Error ? e : new Error(errorMessage(e));
+  }));
+  const isStudio = file.data.some((n) => n.attributes?.[K_DOC] !== undefined);
+  // a Studio document is small, and its history deep-clones it without JSON: plain arrays again
+  if (isStudio) unpackMeshes(file);
   const studio = sessionFromFile(file, path);
   // a Studio file that could not be read is opened read-only: editing it as a foreign one would spoil it
-  const studioUnreadable = !studio && file.data.some((n) => n.attributes?.[K_DOC] !== undefined);
-  if (studioUnreadable) return { model: await loadModel(name, path, text), session: null, studioUnreadable };
+  const studioUnreadable = !studio && isStudio;
+  if (studioUnreadable) return { model: await loadModel(name, path, await readTextFile(path)), session: null, studioUnreadable };
   // De los dos, los archivos enlazados (y la base de uno ajeno) los compone el controlador al abrirlo.
   // deferred import: foreign extends EditSession, and session already imports this module
-  const session = studio ?? (await import('../modeling/foreign')).foreignFromFile(file, path, text);
+  const session = studio ?? (await import('../modeling/foreign')).foreignFromFile(file, path, indent);
   const model = await documentModel(name, path, await session.modelText(), session.doc.composer.layers.map((l) => l.uri));
   return { model, session, studioUnreadable };
 }

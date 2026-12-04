@@ -17,17 +17,21 @@ export function edgesOf(g: THREE.BufferGeometry): THREE.BufferGeometry {
 
 /**
  * Fuses the edges of every mesh into one segment geometry, in world coordinates (uses `matrixWorld`,
- * which the caller must keep up to date). With no meshes it returns an empty geometry.
+ * which the caller must keep up to date). With no meshes it returns an empty geometry. `geometryOf` gives
+ * the geometry drawn for each mesh (its level of detail); by default, its own.
  */
-export function mergeEdges(items: Iterable<THREE.Mesh>): THREE.BufferGeometry {
+export function mergeEdges(
+  items: Iterable<THREE.Mesh>,
+  geometryOf: (m: THREE.Mesh) => THREE.BufferGeometry = (m) => m.geometry,
+): THREE.BufferGeometry {
   const meshes = Array.isArray(items) ? (items as THREE.Mesh[]) : [...items];
   let total = 0;
-  for (const m of meshes) total += edgesOf(m.geometry).getAttribute('position').count;
+  for (const m of meshes) total += edgesOf(geometryOf(m)).getAttribute('position').count;
   const out = new Float32Array(total * 3);
   const v = new THREE.Vector3();
   let o = 0;
   for (const m of meshes) {
-    const pos = edgesOf(m.geometry).getAttribute('position');
+    const pos = edgesOf(geometryOf(m)).getAttribute('position');
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
       out[o++] = v.x;

@@ -133,14 +133,20 @@ describe('mountStagePanel', () => {
 
   describe('cost system', () => {
     /** A model with an imported classification table: its root carries `system` and hangs 50 items. */
-    function withCostSystem() {
+    function withCostSystem(legacy = false) {
       const m = model();
-      node(m.root, 'costos', 'costos', { 'prj::costos::sistema': { id: 'costos', name: 'C', attribute: 'prj::costos::codigo', currency: 'USD' } });
-      for (let i = 0; i < 5; i++) node(m.root, `costcode${i}`, `costcode${i}`, { 'prj::costos::codigo': { code: `0${i}`, name: `Code ${i}` } });
+      const root = legacy
+        ? { 'prj::costos::sistema': { id: 'costos', name: 'C', attribute: 'prj::costos::codigo', currency: 'USD' } }
+        : { 'prj::costs::system': { id: 'costos', name: 'C', attribute: 'prj::costs::code', currency: 'USD' } };
+      const code = (c: string) => (legacy ? { 'prj::costos::codigo': { code: c, name: `Code ${c}` } } : { 'prj::costs::code': { code: c, name: `Code ${c}` } });
+      node(m.root, 'costos', 'costos', root);
+      for (let i = 0; i < 5; i++) node(m.root, `costcode${i}`, `costcode${i}`, code(`0${i}`));
       node(m.root, 'costapu', 'costapu', { 'studio::cost::price': { code: 'APU', description: 'x', unit: 'm', price: 1 } });
-      node(m.root, 'costins', 'costins', { 'prj::apu::insumo': { codigo: 'I', descripcion: 'x', unidad: 'u', tipo: 'material', precio: 1 } });
+      node(m.root, 'costins', 'costins', legacy
+        ? { 'prj::apu::insumo': { codigo: 'I', descripcion: 'x', unidad: 'u', tipo: 'material', precio: 1 } }
+        : { 'prj::upa::input': { code: 'I', description: 'x', unit: 'u', type: 'material', price: 1 } });
       // markSelected marks several rows and survives repainting the tree
-      node(m.root, 'slab', 'slab', { 'bsi::ifc::class': { code: 'IfcSlab' }, 'prj::costos::codigo': { code: '01' } });
+      node(m.root, 'slab', 'slab', { 'bsi::ifc::class': { code: 'IfcSlab' }, ...code('01') });
       return m;
     }
 
@@ -150,6 +156,13 @@ describe('mountStagePanel', () => {
       for (const o of ['costos', 'costcode0', 'costcode4', 'costapu', 'costins']) expect(row(host, o)).toBeNull();
       expect(row(host, 'slab')).not.toBeNull();
       expect(row(host, 'proj')).not.toBeNull();
+    });
+
+    it('the Spanish format is hidden just the same', () => {
+      const { host, stage } = setup();
+      stage.setStage(data(withCostSystem(true)));
+      for (const o of ['costos', 'costcode0', 'costcode4', 'costapu', 'costins']) expect(row(host, o)).toBeNull();
+      expect(row(host, 'slab')).not.toBeNull();
     });
   });
 

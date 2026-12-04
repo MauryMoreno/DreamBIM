@@ -164,7 +164,12 @@ export function mountPartsPanel(host: HTMLElement, h: PartsPanelHandlers): Parts
       b.addEventListener('click', () => h.onChooseLibrary?.());
       footer.append(b);
     }
-    if (focusSearch && searchBox) (searchBox as HTMLInputElement).focus();
+    if (focusSearch && searchBox) {
+      const box = searchBox as HTMLInputElement;
+      box.focus();
+      // the picker opens in the list, below its row: it is scrolled into view so it is not lost at the bottom
+      box.closest('.mat-part-pop')?.scrollIntoView?.({ block: 'nearest' });
+    }
     focusSearch = false;
   }
   render();

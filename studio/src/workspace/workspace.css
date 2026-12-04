@@ -937,3 +937,54 @@
   outline: 1px solid var(--accent-fg);
   outline-offset: 1px;
 }
+
+/* Pegman: in the view bar; drag it onto a floor of the view to walk there */
+.ws-vb-btn.pegman {
+  color: var(--pegman);
+  cursor: grab;
+  touch-action: none;
+}
+
+.pegman svg {
+  fill: currentColor;
+  stroke: var(--pegman-line);
+}
+
+.ws-vb-btn.pegman.dragging {
+  cursor: grabbing;
+  opacity: 0.4;
+}
+
+.ws-vb-btn.pegman[hidden] {
+  display: none;
+}
+
+/* The figure that follows the pointer: tilted while it has no floor below, upright over one */
+.pegman-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  margin: -34px 0 0 -15px; /* the feet on the pointer */
+  color: var(--pegman);
+  pointer-events: none;
+  opacity: 0.6;
+  rotate: -18deg;
+  transition: rotate 0.12s, opacity 0.12s;
+}
+
+.pegman-ghost svg {
+  fill: currentColor;
+  stroke: var(--pegman-line);
+  filter: var(--pegman-shadow);
+}
+
+.pegman-ghost.ok {
+  opacity: 1;
+  rotate: 0deg;
+}
+
+body.pegman-dragging,
+body.pegman-dragging * {
+  cursor: grabbing !important;
+}

@@ -93,8 +93,11 @@ class FakeViewer implements WorkspaceViewer {
   pickOut: string | null = null;
   pick(_e: MouseEvent) { return this.pickOut; }
   setVisualStyle(st: string) { this.log('setVisualStyle', st); }
-  enterWalk() {
-    this.log('enterWalk');
+  floorOut: THREE.Vector3 | null = null;
+  walkFloorAt(x: number, y: number) { this.log('walkFloorAt', x, y); return this.floorOut; }
+  setWalkMarker(at: THREE.Vector3 | null) { this.log('setWalkMarker', at && [at.x, at.y, at.z]); }
+  enterWalk(at?: THREE.Vector3) {
+    this.log('enterWalk', ...(at ? [[at.x, at.y, at.z]] : []));
     this.walking = true;
     this.onWalkChange();
     return true;
@@ -144,8 +147,10 @@ function mount(extra: Partial<WorkspaceOptions<FakeViewer>> = {}) {
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const action = (a: string) => $<HTMLButtonElement>(`button[data-action="${a}"]`);
+/** Button of the view bar, by its label. */
+const vb = (label: string) => $<HTMLButtonElement>(`.ws-viewbar button[aria-label="${label}"]`);
 const pickRender = (name: string) => {
-  action('render').click();
+  vb('Render').click();
   [...document.querySelectorAll<HTMLElement>('.ribbon-menu [role="menuitemradio"]')].find((i) => i.textContent === name)!.click();
 };
 const tabLabels = () => [...document.querySelectorAll('.ws-tab .ws-tab-label')].map((t) => t.textContent);
@@ -183,9 +188,11 @@ describe('mountWorkspace: layout', () => {
     expect($('.ws-view .viewcube')).toBeTruthy();
     expect($('.ws-viewbar').textContent).toContain('1 : 100');
     expect($('.ws-status-msg').textContent).toBe(STATUS_HINT);
-    // solo Sombras funciona en la barra de control de vista
+    // the working buttons of the view bar
     const vb = [...document.querySelectorAll<HTMLButtonElement>('.ws-viewbar button')];
-    expect(vb.filter((b) => !b.disabled).map((b) => b.getAttribute('aria-label'))).toEqual(['Visual Style', 'Shadows', 'Temporary Hide/Isolate']);
+    expect(vb.filter((b) => !b.disabled).map((b) => b.getAttribute('aria-label'))).toEqual(
+      ['Visual Style', 'Shadows', 'Detail Level', 'Render', 'Walk: drag onto a floor', 'Temporary Hide/Isolate'],
+    );
   });
 
   it('it activates the empty-document grid and marks it pressed in the ribbon', () => {
@@ -324,11 +331,11 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
     fake.reset();
     const items = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitemradio"]')]
       .filter((i) => /^(Refined|Original|LOD \d)$/.test(i.textContent ?? ''));
-    action('lod').click();
+    vb('Detail Level').click();
     expect(items().find((i) => i.getAttribute('aria-checked') === 'true')?.textContent).toBe('Original');
     items().find((i) => i.textContent === 'LOD 2')!.click();
     expect(fake.calls).toEqual([['setLod', { enabled: true, force: 2 }]]);
-    action('lod').click();
+    vb('Detail Level').click();
     expect(items().find((i) => i.getAttribute('aria-checked') === 'true')?.textContent).toBe('LOD 2');
   });
 
@@ -360,6 +367,47 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
     expect(fake.named('screenshot')).toHaveLength(1);
   });
 
+  it('the pegman walks only when dropped on a floor, and hides while walking', async () => {
+    const { fake } = mount();
+    const peg = $<HTMLButtonElement>('.ws-viewbar .pegman');
+    peg.setPointerCapture = () => {};
+    peg.hasPointerCapture = () => false;
+    const ptr = (type: string, x: number, y: number) =>
+      peg.dispatchEvent(new PointerEvent(type, { button: 0, pointerId: 1, clientX: x, clientY: y, bubbles: true }));
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
+
+    // dropped where there is no floor (a wall, the sky): nothing happens
+    ptr('pointerdown', 10, 10);
+    ptr('pointermove', 100, 100);
+    expect($('.pegman-ghost')).toBeTruthy();
+    await frame();
+    expect($('.pegman-ghost').classList.contains('ok')).toBe(false);
+    ptr('pointerup', 100, 100);
+    expect(document.querySelector('.pegman-ghost')).toBeNull();
+    expect(fake.walking).toBe(false);
+    expect(fake.last('setWalkMarker')).toEqual(['setWalkMarker', null]);
+
+    // dropped on a floor: walks standing there
+    fake.floorOut = new THREE.Vector3(3, 4, 2.8);
+    ptr('pointerdown', 10, 10);
+    ptr('pointermove', 200, 150);
+    await frame();
+    expect($('.pegman-ghost').classList.contains('ok')).toBe(true);
+    expect(fake.last('setWalkMarker')).toEqual(['setWalkMarker', [3, 4, 2.8]]);
+    ptr('pointerup', 200, 150);
+    expect(fake.last('enterWalk')).toEqual(['enterWalk', [3, 4, 2.8]]);
+    expect(fake.walking).toBe(true);
+    expect(peg.hidden).toBe(true);
+    expect(action('walk').getAttribute('aria-pressed')).toBe('true');
+    action('walk').click();
+    expect(peg.hidden).toBe(false);
+
+    // a plain click walks from the centre of the view, like the Walk button
+    ptr('pointerdown', 10, 10);
+    ptr('pointerup', 11, 10);
+    expect(fake.last('enterWalk')).toEqual(['enterWalk']);
+  });
+
   it('Render without a model shows a notice and does not open the panel', () => {
     mount();
     pickRender('Day — Clear Sky');
@@ -386,10 +434,10 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
       const { ws } = mount();
       ws.setModel(wall);
       // the saved default (night) is the one marked in the menu
-      action('render').click();
+      vb('Render').click();
       const checked = document.querySelector('.ribbon-menu [role="menuitemradio"][aria-checked="true"]');
       expect(checked?.textContent).toBe('Night — Lights On');
-      action('render').click(); // closes the menu
+      vb('Render').click(); // closes the menu
       pickRender('Blue Hour — Lights On');
       await vi.waitFor(() => expect(document.querySelector('.ws-view .render-overlay-image')).not.toBeNull());
       expect(document.querySelector('.render-panel')).toBeNull();
@@ -411,7 +459,7 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
     localStorage.setItem('ifcx.render.byteplus.v1', JSON.stringify({ apiKey: 'k', model: 'm', prompt: '' }));
     const { ws } = mount();
     ws.setModel(wall);
-    action('renderSettings').click();
+    pickRender('Render Settings…');
     await vi.waitFor(() => expect(document.querySelector('.render-panel')).not.toBeNull());
     document.querySelector('.modal-scrim')?.remove();
     localStorage.clear();

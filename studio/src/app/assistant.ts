@@ -3,7 +3,7 @@
 import { connectStudio } from '../assistant/builtbot/studio-link';
 import { createExecutor, type StudioExecutor } from '../assistant/studio/executor';
 import { createLiveHost } from '../assistant/studio/live-host';
-import { scaleDataUrl } from '../assistant/studio/scale';
+import { scaleDataUrl } from '../platform/image-size';
 import { cardKey, type CardStore } from '../collection/store';
 import { samePath } from '../home/recents';
 import { searchLibrary } from '../library/disk';

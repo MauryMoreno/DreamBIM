@@ -423,3 +423,25 @@ describe('modo Materials: partes', () => {
     expect(t.actions.assignMaterial).toHaveBeenCalledWith([key(p1)], 'C30');
   });
 });
+
+describe('modo Materials: Parts and Material share the right column', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('a horizontal splitter sits between Parts and Material', () => {
+    const t = setup([row(p1)]);
+    const col = t.mode.panel(1)!;
+    const kids = [...col.children] as HTMLElement[];
+    expect(kids.map((k) => k.className)).toEqual(['mat-parts-host', 'splitter splitter-h', 'mat-host']);
+    expect(kids[1].getAttribute('role')).toBe('separator');
+  });
+
+  it('resizing the splitter remembers the height of Parts', () => {
+    const t = setup([row(p1)]);
+    const handle = t.mode.panel(1)!.querySelector<HTMLElement>('.splitter')!;
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    const saved = localStorage.getItem('studio.materials.partsHeight');
+    expect(saved).not.toBeNull();
+    const again = setup([row(p1)]);
+    expect((again.mode.panel(1)!.querySelector('.mat-parts-host') as HTMLElement).style.flex).toBe(`0 0 ${saved}px`);
+  });
+});

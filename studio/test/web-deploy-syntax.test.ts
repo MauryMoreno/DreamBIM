@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 // deploy.ts does real work when imported (AWS, git), so it is not imported: it is checked that it parses.
 describe('scripts de despliegue de la demo web', () => {
-  for (const file of ['deploy.ts', 'upload-plan.ts', 'builtbot-guard.ts', 'addin.ts', 'make-addin.ts']) {
+  for (const file of ['deploy.ts', 'deploy-converter.ts', 'upload-plan.ts', 'builtbot-guard.ts', 'addin.ts', 'make-addin.ts']) {
     it(`${file} no tiene errores de sintaxis`, () => {
       const src = readFileSync(new URL(`../scripts/web/${file}`, import.meta.url), 'utf8');
       const out = ts.transpileModule(src, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ES2022 } });
@@ -30,7 +30,7 @@ ${' '.repeat(indent)}${name}:
     return next < 0 ? body : body.slice(0, next);
   };
   const resource = (name: string): string => block(name, 2);
-  const csp = (name: string): string => /ContentSecurityPolicy: "([^"]*)"/.exec(resource(name))?.[1] ?? '';
+  const csp = (name: string): string => /ContentSecurityPolicy: (?:!Sub )?"([^"]*)"/.exec(resource(name))?.[1] ?? '';
   const directive = (policy: string, name: string): string => policy.split(';').map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) ?? '';
 
   it('it defines two header policies: that of the app and that of BuiltBot', () => {
@@ -39,9 +39,10 @@ ${' '.repeat(indent)}${name}:
     expect(csp('BuiltBotHeaders')).not.toBe('');
   });
 
-  it('the CSP of the app allows only the three AI providers and no inline script', () => {
+  it('the CSP of the app allows only the three AI providers, the IFC converter and no inline script', () => {
     const policy = csp('AppHeaders');
-    expect(directive(policy, 'connect-src')).toBe("connect-src 'self' https://api.anthropic.com https://api.deepseek.com https://api.openai.com");
+    expect(directive(policy, 'connect-src')).toBe("connect-src 'self' https://api.anthropic.com https://api.deepseek.com https://api.openai.com ${ConverterOrigins}");
+    expect(directive(csp('BuiltBotHeaders'), 'connect-src')).toBe(directive(policy, 'connect-src'));
     expect(directive(policy, 'script-src')).not.toContain("'unsafe-inline'");
     expect(directive(policy, 'object-src')).toBe("object-src 'none'");
   });
@@ -62,5 +63,22 @@ ${' '.repeat(indent)}${name}:
       expect(text).toContain('ContentTypeOptions');
       expect(text).toMatch(/ReferrerPolicy:\n\s+ReferrerPolicy: no-referrer/);
     }
+  });
+
+  it('api/v3/* is forwarded to BytePlus with Authorization, uncached and with a 60 s timeout (Render panel)', () => {
+    const behaviors = /\n        CacheBehaviors:\n([\s\S]*?)(?=\n        [A-Za-z]+:|\n\S|$)/.exec(template)?.[1] ?? '';
+    const route = behaviors.slice(behaviors.indexOf("PathPattern: 'api/v3/*'"));
+    expect(behaviors).toContain("PathPattern: 'api/v3/*'");
+    expect(route).toContain('TargetOriginId: byteplus');
+    expect(route).toContain('POST');
+    expect(route).toContain('CachePolicyId: !Ref BytePlusCachePolicy');
+    expect(route).toContain('OriginRequestPolicyId: !Ref BytePlusOriginPolicy');
+    const origins = /\n        Origins:\n([\s\S]*?)(?=\n        [A-Za-z]+:|\n\S|$)/.exec(template)?.[1] ?? '';
+    expect(origins).toContain('Id: byteplus');
+    expect(origins).toContain('DomainName: ark.ap-southeast.bytepluses.com');
+    expect(origins).toContain('OriginReadTimeout: 60');
+    const cache = resource('BytePlusCachePolicy');
+    expect(cache).toContain('Authorization');
+    expect(cache).toContain('DefaultTTL: 0');
   });
 });

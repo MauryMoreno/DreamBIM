@@ -61,6 +61,10 @@ export function workspaceOptions(w: WorkspaceWiring): WorkspaceOptions<Viewer> {
       confirm: askConfirm,
       importFile: pickScheduleFile,
       exportFile: saveScheduleFile,
+      isScheduleDoc: () => doc().isScheduleDoc(),
+      existsFile: (p) => files().exists(p),
+      writeFile: (p, text) => files().writeText(p, text),
+      openDocument: (p) => w.flow.openFile(p),
     },
     costs: {
       materials: () => doc().materialNodes.map((n) => n.def),

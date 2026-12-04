@@ -43,6 +43,8 @@ export interface LibFile {
   location: string;
   uri: string;
   root: string;
+  /** The file is the open document itself (a schedule): its edits go to the document, not to an import. */
+  own?: true;
 }
 
 /**
@@ -65,8 +67,8 @@ export interface LibKind<T> {
 }
 
 export const SCHEDULE_LIB: LibKind<ScheduleState> = {
-  noun: 'schedule', marker: K_WORK_SCHEDULE, suffix: '.cronograma.ifcx', legacy: SCHEDULE_KIND,
-  read: scheduleFromFile, write: scheduleToFile, unsaved: 'Save the model before planning',
+  noun: 'schedule', marker: K_WORK_SCHEDULE, suffix: '.work-schedule.ifcx', legacy: SCHEDULE_KIND,
+  read: scheduleFromFile, write: scheduleToFile, unsaved: 'Create the schedule with New Schedule',
 };
 
 export interface LibSlot<T> {

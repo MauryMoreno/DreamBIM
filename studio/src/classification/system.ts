@@ -15,11 +15,11 @@ export interface ClassEntry {
   title: string;
   level: number;
   medicion?: Medicion;
-  /** Price per unit of its measurement (`prj::precio`): the one for the lines without APU of what hangs from it. */
+  /** Price per unit of its measurement (`prj::price`): the one for the lines without UPA of what hangs from it. */
   price?: number;
-  /** Free reference of the code (`prj::referencia`): a code of a price base, of a supplier… */
+  /** Free reference of the code (`prj::reference`): a code of a price base, of a supplier… */
   reference?: string;
-  /** Where the price was chosen from (`prj::origen`): the document and its cell. */
+  /** Where the price was chosen from (`prj::source`): the document and its cell. */
   origin?: PriceOrigin;
 }
 
@@ -66,39 +66,65 @@ export interface ClassSystem {
 export const K_CLASS_SYSTEM = 'studio::classification::system';
 /** Previous format of an item (hierarchical, with title): only read. */
 export const K_CLASS_ITEM = 'studio::classification::item';
-export const K_MEDICION = 'prj::medicion';
+/** Measurement of a code of a table. */
+export const K_MEASUREMENT = 'prj::measurement';
 /** Price per unit of the measurement of a code of a table. */
-export const K_PRECIO = 'prj::precio';
+export const K_PRICE = 'prj::price';
 /** Free reference of a code of a table. */
-export const K_REFERENCIA = 'prj::referencia';
-/** Where the price of a code was chosen from: `{ documento, celda }`. */
-export const K_ORIGEN = 'prj::origen';
+export const K_REFERENCE = 'prj::reference';
+/** Where the price of a code was chosen from: `{ document, cell }`. */
+export const K_SOURCE = 'prj::source';
+
+/** New value key → key of the Spanish format: Studio still reads it, but never writes it. */
+export const LEGACY_VALUE_KEYS: Record<string, string> = {
+  [K_MEASUREMENT]: 'prj::medicion',
+  [K_PRICE]: 'prj::precio',
+  [K_REFERENCE]: 'prj::referencia',
+  [K_SOURCE]: 'prj::origen',
+};
+
+/** The value of `key`: the new key wins, falling back to its legacy name. */
+export function valueOf(attrs: Record<string, unknown> | undefined, key: string): unknown {
+  const v = attrs?.[key];
+  return v !== undefined ? v : attrs?.[LEGACY_VALUE_KEYS[key]];
+}
+
+/** The origin in either format: `{ document, cell }` or `{ documento, celda }`. null if it is not one. */
+export function sourceOf(v: unknown): PriceOrigin | null {
+  if (!isObject(v)) return null;
+  const doc = v.document ?? v.documento;
+  const cell = v.cell ?? v.celda;
+  return typeof doc === 'string' && typeof cell === 'string' ? { doc, cell } : null;
+}
+
+/** The origin as it is written in the file. */
+export const sourceAttr = (o: PriceOrigin): { document: string; cell: string } => ({ document: o.doc, cell: o.cell });
 
 /** Schemas of the value attributes of a code (measurement, price, reference and origin). */
 export const CODE_VALUE_SCHEMAS: Record<string, IfcxSchema> = {
-  [K_MEDICION]: { value: { dataType: 'Object' } },
-  [K_PRECIO]: { value: { dataType: 'Real' } },
-  [K_REFERENCIA]: { value: { dataType: 'String' } },
-  [K_ORIGEN]: { value: { dataType: 'Object', objectRestrictions: { values: { documento: { dataType: 'String' }, celda: { dataType: 'String' } } } } },
+  [K_MEASUREMENT]: { value: { dataType: 'Object' } },
+  [K_PRICE]: { value: { dataType: 'Real' } },
+  [K_REFERENCE]: { value: { dataType: 'String' } },
+  [K_SOURCE]: { value: { dataType: 'Object', objectRestrictions: { values: { document: { dataType: 'String' }, cell: { dataType: 'String' } } } } },
 };
 
 /** The optional fields of a code (measurement, price and reference) as attributes of its node. */
 const extrasOf = (e: { medicion?: Medicion; price?: number; reference?: string; origin?: PriceOrigin }) => ({
-  ...(e.medicion ? { [K_MEDICION]: e.medicion } : {}),
-  ...(e.price !== undefined && Number.isFinite(e.price) ? { [K_PRECIO]: e.price } : {}),
-  ...(e.reference ? { [K_REFERENCIA]: e.reference } : {}),
-  ...(e.origin ? { [K_ORIGEN]: { documento: e.origin.doc, celda: e.origin.cell } } : {}),
+  ...(e.medicion ? { [K_MEASUREMENT]: e.medicion } : {}),
+  ...(e.price !== undefined && Number.isFinite(e.price) ? { [K_PRICE]: e.price } : {}),
+  ...(e.reference ? { [K_REFERENCE]: e.reference } : {}),
+  ...(e.origin ? { [K_SOURCE]: sourceAttr(e.origin) } : {}),
 });
 
-/** Price and reference read from the attributes of a table node. */
+/** Price and reference read from the attributes of a table node, in either format. */
 export function priceRefOf(attrs: Record<string, unknown> | undefined): { price?: number; reference?: string; origin?: PriceOrigin } {
-  const p = attrs?.[K_PRECIO];
-  const r = attrs?.[K_REFERENCIA];
-  const o = attrs?.[K_ORIGEN] as { documento?: unknown; celda?: unknown } | undefined;
+  const p = valueOf(attrs, K_PRICE);
+  const r = valueOf(attrs, K_REFERENCE);
+  const origin = sourceOf(valueOf(attrs, K_SOURCE));
   return {
     ...(typeof p === 'number' && Number.isFinite(p) ? { price: p } : {}),
     ...(typeof r === 'string' && r.trim() ? { reference: r.trim() } : {}),
-    ...(o && typeof o.documento === 'string' && typeof o.celda === 'string' ? { origin: { doc: o.documento, cell: o.celda } } : {}),
+    ...(origin ? { origin } : {}),
   };
 }
 
@@ -224,7 +250,7 @@ export function systemFromFile(file: IfcxFile, path?: string): ClassSystem | nul
   for (const n of file.data ?? []) {
     const v = n.attributes?.[key];
     if (isObject(v) && typeof v.code === 'string' && levelOf(v.code) > 0) {
-      const medicion = medicionOf(n.attributes?.[K_MEDICION]);
+      const medicion = medicionOf(valueOf(n.attributes, K_MEASUREMENT));
       byCodeRead.set(v.code, {
         code: v.code, title: typeof v.name === 'string' ? v.name : '', level: levelOf(v.code), ...(medicion ? { medicion } : {}), ...priceRefOf(n.attributes),
       });

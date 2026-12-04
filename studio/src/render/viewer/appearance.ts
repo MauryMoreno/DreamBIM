@@ -86,6 +86,11 @@ export class ViewerAppearance {
 
   get selectedPath() { return this.selected; }
 
+  /** Every selected path: the element or the set (empty with nothing selected). */
+  get selectedPaths(): string[] {
+    return this.selected ? [this.selected] : [...(this.selectedSet ?? [])];
+  }
+
   hasHighlight(o: THREE.Object3D) {
     return this.highlights.has(o);
   }

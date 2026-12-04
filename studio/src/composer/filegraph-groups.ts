@@ -7,7 +7,7 @@ export type FileGroup = 'base' | 'arch' | 'str' | 'mep' | 'fed' | 'ref' | 'libra
 export const SIDECAR_SUFFIXES = ['.colors.ifcx', '.materials.ifcx', '.classification.ifcx', '.schedule.ifcx'];
 
 /** Suffixes of every sibling file that holds Studio data, not only the ones it searches for. */
-const SIDECAR_NAME = /\.(colors|materials|classification|schedule|cronograma|cost-system|cost-assignment|costs)\.ifcx$/i;
+const SIDECAR_NAME = /\.(colors|materials|classification|work-schedule|schedule|cronograma|cost-system|cost-assignment|costs)\.ifcx$/i;
 
 /** Discipline code of a project model near the end of its name: `-A-0001`, `-F-0001.test2`… */
 const CODE = /-([AMSPEZF])-(\d{4})(?=[._-]|$)/i;
@@ -21,7 +21,7 @@ export function fileGroup(path: string): FileGroup {
   if (path === 'schemas') return 'schemas';
   const p = norm(path);
   if (SIDECAR_NAME.test(p)) return 'sidecar';
-  const library = /(?:^|\/)library\/([^/]+)/i.exec(p);
+  const library = /(?:^|\/)(?:06_)?library\/([^/]+)/i.exec(p);
   if (library) return LIBRARY_REFS.test(library[1]) ? 'ref' : 'library';
   if (/(?:^|\/)05_references\//i.test(p) || /(?:^|\/)00_management\/prices\//i.test(p)) return 'ref';
   const code = CODE.exec(p.split('/').pop() ?? p);

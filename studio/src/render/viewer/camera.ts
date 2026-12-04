@@ -15,6 +15,8 @@ interface CameraPeers {
   readonly objects: Map<string, THREE.Object3D>;
   /** Selected path, reframed on orient. */
   selected(): string | null;
+  /** Every selected path (one element or a set): the orbit turns around their centre. */
+  selectedPaths(): string[];
   /** Logical model tree, used to frame the whole model. */
   modelRoot(): THREE.Object3D;
   explodeAmount(): number;
@@ -39,10 +41,62 @@ export class ViewerCamera {
   private proj: 'perspective' | 'orthographic' = 'perspective';
   private anim: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; start: number } | null = null;
   private raycaster = new THREE.Raycaster();
+  /** Ring that previews the pegman drop point. */
+  private marker: THREE.Group | null = null;
   /** Distance to the target at the last clip update, to skip recomputing it on every frame. */
   private clipDistance: number | null = null;
 
-  constructor(private core: ViewerCore, private peers: CameraPeers) {}
+  /**
+   * Point the orbit turns around while a gesture (or its damping) lasts: the centre of the selection,
+   * taken when the gesture starts. null: OrbitControls turns around its target as usual.
+   */
+  private pivot: THREE.Vector3 | null = null;
+  /** A mouse or touch gesture of OrbitControls is under way (between its 'start' and 'end'). */
+  private gestureLive = false;
+
+  constructor(private core: ViewerCore, private peers: CameraPeers) {
+    core.controls.addEventListener('start', () => {
+      this.gestureLive = true;
+      this.pivot = this.selectionCenter();
+    });
+    core.controls.addEventListener('end', () => { this.gestureLive = false; });
+  }
+
+  /** Centre of the box of the selected elements, or null with nothing selected. */
+  private selectionCenter(): THREE.Vector3 | null {
+    const box = new THREE.Box3();
+    for (const p of this.peers.selectedPaths()) {
+      const o = this.peers.objects.get(p);
+      if (o) box.expandByObject(o);
+    }
+    return box.isEmpty() ? null : box.getCenter(new THREE.Vector3());
+  }
+
+  /**
+   * Runs OrbitControls and, if there is a pivot, moves camera and target together so the turn it just
+   * applied happens around the pivot instead of the target, as in Revit: the view does not jump to
+   * the selection, the selection stays put on screen while everything turns around it. Pan and zoom
+   * do not turn the camera, so they are left as they are.
+   */
+  private updateControls(animated: boolean): boolean {
+    const cam = this.core.camera;
+    const before = cam.quaternion.clone();
+    const moved = this.core.controls.update();
+    // a framing animation turns the camera itself: that turn is not the orbit's
+    if (this.pivot && !animated) {
+      const turn = cam.quaternion.clone().multiply(before.invert());
+      if (Math.abs(turn.w) < 1 - 1e-12) {
+        const target = this.core.controls.target;
+        const arm = target.clone().sub(this.pivot);
+        const shift = arm.clone().applyQuaternion(turn).sub(arm);
+        target.add(shift);
+        cam.position.add(shift);
+      }
+    }
+    // the pivot lasts until the damping of the released gesture dies out
+    if (!moved && !this.gestureLive) this.pivot = null;
+    return moved;
+  }
 
   /** Frames a node (or the whole model) with a short animation, from `from` if given (else from where it looks). */
   fit(path?: string | string[] | null, animate = true, from?: THREE.Vector3) {
@@ -171,8 +225,11 @@ export class ViewerCamera {
   get walkLocked() { return this.walk?.locked ?? false; }
   get walkFlying() { return this.walk?.fly ?? false; }
 
-  /** Enters the walk, on foot over the floor being looked at (or the lowest one under the centre). */
-  enterWalk(): boolean {
+  /**
+   * Enters the walk on foot. With `at` (a floor point, from walkFloorAt) the walker stands there looking
+   * the way the camera looks; without it, over the floor being looked at (or the lowest one under the centre).
+   */
+  enterWalk(at?: THREE.Vector3): boolean {
     if (this.walk || this.peers.bbox.isEmpty()) return false;
     if (this.proj === 'orthographic') this.setProjection('perspective'); // walking is always perspective
     if (this.peers.explodeAmount()) this.peers.resetExplode(); // walk over the assembled model
@@ -192,7 +249,8 @@ export class ViewerCamera {
     });
     this.walk = walk;
     const colliders = this.peers.colliders();
-    const floor = this.floorUnderView(colliders) ?? this.lowestFloor(colliders, this.core.controls.target);
+    const floor = at?.clone() ?? this.floorUnderView(colliders) ?? this.lowestFloor(colliders, this.core.controls.target);
+    this.setWalkMarker(null);
     const dir = this.core.controls.target.clone().sub(this.core.camera.position);
     this.core.camera.fov = 70;
     this.core.camera.near = 0.05;
@@ -219,6 +277,40 @@ export class ViewerCamera {
     this.peers.requestRender();
   }
 
+  /**
+   * Floor under a screen point: the first visible opaque surface there, only if it faces up (a slab, a
+   * stair tread, the ground). Walls, ceilings seen from below and empty sky give null.
+   */
+  walkFloorAt(clientX: number, clientY: number): THREE.Vector3 | null {
+    if (this.walk || this.peers.bbox.isEmpty()) return null;
+    const r = this.core.renderer.domElement.getBoundingClientRect();
+    if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.core.camera);
+    this.raycaster.far = Infinity;
+    const hit = this.raycaster.intersectObjects(this.peers.colliders(), false)[0];
+    return hit && upward(hit) > 0.7 ? hit.point.clone() : null;
+  }
+
+  /** Shows where the walker would stand (a ring on the floor) while dragging the pegman; null hides it. */
+  setWalkMarker(at: THREE.Vector3 | null): void {
+    if (!at) {
+      if (this.marker) {
+        this.marker.visible = false;
+        this.peers.requestRender();
+      }
+      return;
+    }
+    if (!this.marker) this.marker = walkMarker();
+    if (!this.marker.parent) this.core.scene.add(this.marker);
+    // the ring keeps a readable size on screen from far away, but never smaller than a person
+    const d = this.core.camera.position.distanceTo(at);
+    this.marker.scale.setScalar(Math.max(1, d * 0.03));
+    this.marker.position.set(at.x, at.y, at.z + 0.02);
+    this.marker.visible = true;
+    this.peers.requestRender();
+  }
+
   /** Recomputes the walk colliders (after hiding elements, changing classes, etc.). */
   refreshWalk() {
     this.walk?.refresh();
@@ -227,6 +319,7 @@ export class ViewerCamera {
   /** Advances walking, camera animation and orbit damping; true when the view moved. */
   advance(dt: number): boolean {
     let moved = false;
+    const animated = this.anim !== null;
     if (this.walk) {
       if (this.walk.update(dt)) moved = true;
     } else if (this.anim) {
@@ -237,7 +330,7 @@ export class ViewerCamera {
       if (t >= 1) this.anim = null;
       moved = true;
     }
-    if (!this.walk && this.core.controls.update()) moved = true;
+    if (!this.walk && this.updateControls(animated)) moved = true;
     if (!this.walk) this.updateClip();
     return moved;
   }
@@ -267,6 +360,26 @@ export class ViewerCamera {
     const z = floors.length ? floors[floors.length - 1].point.z : this.peers.bbox.min.z;
     return new THREE.Vector3(at.x, at.y, z);
   }
+}
+
+/** Drop marker: a translucent disc with a ring, 0.4 m radius at scale 1, drawn over the floor. */
+function walkMarker(): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'walk-marker';
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.4, 40),
+    new THREE.MeshBasicMaterial({ color: 0xf4b400, transparent: true, opacity: 0.35, depthWrite: false }),
+  );
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.36, 0.42, 40),
+    new THREE.MeshBasicMaterial({ color: 0xf4b400, transparent: true, opacity: 0.95, depthWrite: false }),
+  );
+  for (const m of [disc, ring]) {
+    m.renderOrder = 10;
+    m.raycast = () => {}; // never picked
+    g.add(m);
+  }
+  return g;
 }
 
 /** Z component of the hit face normal, in world coordinates. */

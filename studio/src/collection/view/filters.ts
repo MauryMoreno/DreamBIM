@@ -1,11 +1,16 @@
-import { SEARCH_DEBOUNCE_MS, RENDER_INTERVAL_MS, fillSelect } from './helpers';
+import { SEARCH_DEBOUNCE_MS, RENDER_INTERVAL_MS, fillSelect, syncChildren } from './helpers';
 import { DISCIPLINES, disciplineLabel } from '../card';
 import type { CardInfo } from '../cardinfo';
 import type { CollectionContext } from './context';
 
 export function installFilters(ctx: CollectionContext): void {
   // --- filtros y pintado -----------------------------------------------------------------------
-  const infos = (): CardInfo[] => [...ctx.records.values()].flatMap((r) => (r.info ? [r.info] : []));
+  /**
+   * A file with nothing to place (no mesh: a type sheet, a materials file, an empty document) has no card: it is
+   * neither shown, nor counted, nor offered in the filters.
+   */
+  const placeable = (i: CardInfo): boolean => i.meshes > 0;
+  const infos = (): CardInfo[] => [...ctx.records.values()].flatMap((r) => (r.info && placeable(r.info) ? [r.info] : []));
 
   /** Largest measurement of the indexed library on each axis: the bars of the big card are measured against it. */
   const statMax = (): CardInfo['dims'] => {
@@ -21,6 +26,7 @@ export function installFilters(ctx: CollectionContext): void {
   ctx.statMax = statMax;
 
   const matches = (i: CardInfo): boolean =>
+    placeable(i) &&
     (!ctx.disc.value || i.discipline === ctx.disc.value) &&
     (!ctx.cls.value || i.ifcClass === ctx.cls.value) &&
     (!ctx.query || [i.name, i.reference, i.description].some((t) => t?.toLowerCase().includes(ctx.query)));
@@ -46,11 +52,14 @@ export function installFilters(ctx: CollectionContext): void {
     ctx.page = Math.min(ctx.page, pages - 1);
     const from = ctx.page * ctx.pageSize;
     const slice = matched.slice(from, from + ctx.pageSize);
-    ctx.grid.replaceChildren(...slice.flatMap((f) => ctx.cardFor(f.path) ?? []));
+    syncChildren(ctx.grid, slice.flatMap((f) => ctx.cardFor(f.path) ?? []));
     ctx.pageText.textContent = `${(from + 1).toLocaleString('en-US')}–${(from + slice.length).toLocaleString('en-US')} of ${matched.length.toLocaleString('en-US')}`;
     ctx.prev.disabled = ctx.page === 0;
     ctx.next.disabled = ctx.page >= pages - 1;
-    const indexed = ctx.files.filter((f) => ctx.records.has(f.path)).length;
+    const indexed = ctx.files.filter((f) => {
+      const rec = ctx.records.get(f.path);
+      return rec && (!rec.info || placeable(rec.info));
+    }).length;
     ctx.count.textContent = !ctx.files.length ? '' : matched.length === indexed ? `${indexed.toLocaleString('en-US')} items` : `${matched.length.toLocaleString('en-US')} of ${indexed.toLocaleString('en-US')}`;
 
     const msg =
@@ -116,6 +125,10 @@ export function installFilters(ctx: CollectionContext): void {
   };
 
   ctx.disc.addEventListener('change', firstPage);
+
+  // a select is not refilled while it has the focus (see fillSelect): it catches up when it loses it
+  ctx.disc.addEventListener('blur', () => scheduleRender());
+  ctx.cls.addEventListener('blur', () => scheduleRender());
 
   ctx.cls.addEventListener('change', firstPage);
 

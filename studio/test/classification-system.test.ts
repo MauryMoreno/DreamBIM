@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildSystem, isPrefix, itemPath, K_MEDICION, levelOf, significant, systemFromFile, tableKey,
+  buildSystem, isPrefix, itemPath, K_MEASUREMENT, levelOf, priceRefOf, significant, systemFromFile, tableKey,
   type ClassSystemInfo,
 } from '../src/classification/system';
 import type { IfcxFile } from '../src/ifcx/types';
@@ -63,7 +63,7 @@ describe('buildSystem', () => {
     }
     expect(items[1].attributes![tableKey('22')]).toEqual({ code: '22-03 30 00', name: 'Cast-in-Place Concrete' });
     expect(Object.keys(file.schemas!).sort()).toEqual(
-      ['omniclass::Table22', 'prj::medicion', 'prj::origen', 'prj::precio', 'prj::referencia', 'studio::classification::system'].sort(),
+      ['omniclass::Table22', 'prj::measurement', 'prj::price', 'prj::reference', 'prj::source', 'studio::classification::system'].sort(),
     );
   });
 
@@ -71,7 +71,7 @@ describe('buildSystem', () => {
     const medicion = { unit: 'm', measure: 'length', quantity: ['Depth'] };
     const file = buildSystem(INFO, [{ code: '22-03 00 00', title: 'Concrete', medicion }]);
     const item = file.data.find((n) => n.path === itemPath(INFO.id, '22-03 00 00'))!;
-    expect(item.attributes![K_MEDICION]).toEqual(medicion);
+    expect(item.attributes![K_MEASUREMENT]).toEqual(medicion);
     expect(systemFromFile(file)!.entries[0].medicion).toEqual(medicion);
   });
 
@@ -101,6 +101,40 @@ describe('buildSystem', () => {
     expect(sys.flat).toBe(true);
     expect(sys.path).toBe('C:/t/omniclass-22.ifcx');
     expect(systemFromFile(buildSystem(INFO, entries))!.path).toBeUndefined();
+  });
+});
+
+describe('English value keys: written new, read old or new', () => {
+  it('the table writer emits only the new keys', () => {
+    const file = buildSystem(INFO, [{
+      code: '22-03 00 00', title: 'Concrete',
+      medicion: { unit: 'm', measure: 'length', quantity: [] },
+      price: 10, reference: 'REF-1', origin: { doc: 'a.pdf', cell: 'B1' },
+    }]);
+    const item = file.data.find((n) => n.path === itemPath(INFO.id, '22-03 00 00'))!;
+    expect(Object.keys(item.attributes!).sort()).toEqual([K_MEASUREMENT, 'prj::price', 'prj::reference', 'prj::source', tableKey('22')].sort());
+    expect(item.attributes!['prj::source']).toEqual({ document: 'a.pdf', cell: 'B1' });
+  });
+
+  it('priceRefOf reads the legacy keys', () => {
+    expect(priceRefOf({ 'prj::precio': 3, 'prj::origen': { documento: 'a', celda: 'B1' } })).toEqual({ price: 3, origin: { doc: 'a', cell: 'B1' } });
+    expect(priceRefOf({ 'prj::referencia': 'R', 'prj::medicion': { unit: 'm', measure: 'length' } })).toEqual({ reference: 'R' });
+  });
+
+  it('with both the old and the new key the new one wins', () => {
+    expect(priceRefOf({ 'prj::price': 5, 'prj::precio': 3, 'prj::source': { document: 'n', cell: 'A1' }, 'prj::origen': { documento: 'o', celda: 'B1' } })).toEqual({ price: 5, origin: { doc: 'n', cell: 'A1' } });
+  });
+
+  it('systemFromFile reads a table file written in the old format', () => {
+    const file = buildSystem(INFO, [{ code: '22-03 00 00', title: 'Concrete', medicion: { unit: 'm', measure: 'length', quantity: [] }, price: 10 }]);
+    for (const n of file.data) {
+      if (!n.attributes) continue;
+      if ('prj::measurement' in n.attributes) n.attributes['prj::medicion'] = n.attributes['prj::measurement'];
+      if ('prj::price' in n.attributes) n.attributes['prj::precio'] = n.attributes['prj::price'];
+    }
+    const sys = systemFromFile(file)!;
+    expect(sys.entries[0].medicion).toEqual({ unit: 'm', measure: 'length', quantity: [] });
+    expect(sys.entries[0].price).toBe(10);
   });
 });
 

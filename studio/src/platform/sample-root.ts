@@ -6,4 +6,4 @@ export const SAMPLE_DIR = 'Snowdon Towers Example';
 export const SAMPLE_ROOT = `/${SAMPLE_DIR}`;
 
 /** Library of the example project: the only folder the web Library shows (not the whole project). */
-export const SAMPLE_LIBRARY = `${SAMPLE_ROOT}/library`;
+export const SAMPLE_LIBRARY = `${SAMPLE_ROOT}/06_LIBRARY`;

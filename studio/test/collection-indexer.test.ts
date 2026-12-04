@@ -80,4 +80,57 @@ describe('createIndexer', () => {
     await settle();
     expect([...s.cards.keys()]).toEqual(['/lib/hvac/z.ifcx']);
   });
+
+  it('delivers everything cached at once, before reading any file', async () => {
+    const s = setup();
+    const files = [entry('a'), entry('b'), entry('c')];
+    await s.store.put(cardKey(files[2]), { info: { name: 'c guardada' } as never });
+    const order: string[] = [];
+    s.readText.mockImplementation(async (p: string) => {
+      order.push(`read ${p}`);
+      return p;
+    });
+    const getMany = vi.spyOn(s.store, 'getMany');
+    const get = vi.spyOn(s.store, 'get');
+    const indexer = createIndexer({
+      store: s.store,
+      readText: s.readText,
+      parse: s.parse,
+      onCard: (p) => order.push(`card ${p}`),
+      onProgress: () => {},
+    });
+    indexer.run(files, '/lib');
+    await settle();
+    expect(getMany).toHaveBeenCalledTimes(1);
+    expect(get).not.toHaveBeenCalled();
+    expect(order[0]).toBe(`card ${files[2].path}`);
+    expect(order.filter((o) => o.startsWith('read'))).toHaveLength(2);
+  });
+
+  it('load reuses the file the pass just parsed', async () => {
+    const s = setup();
+    const e = entry('a');
+    s.indexer.run([e], '/lib');
+    await settle();
+    expect(s.parse).toHaveBeenCalledTimes(1);
+    const f = await s.indexer.load(e.path);
+    expect((f.data[0].attributes as Record<string, unknown>)['bsi::ifc::prop::Name']).toBe('a');
+    expect(s.readText).toHaveBeenCalledTimes(1);
+    expect(s.parse).toHaveBeenCalledTimes(1);
+  });
+
+  it('the pass waits while a load is pending', async () => {
+    const s = setup();
+    let release!: (t: string) => void;
+    s.readText.mockImplementation((p: string) => (p.includes('big') ? new Promise<string>((r) => (release = r)) : Promise.resolve(p)));
+    const big = s.indexer.load('/lib/hvac/big.ifcx');
+    s.indexer.run([entry('a'), entry('b')], '/lib');
+    await settle();
+    expect(s.cards.size).toBe(0);
+    release('/lib/hvac/big.ifcx');
+    await big;
+    await settle();
+    await settle();
+    expect(s.cards.size).toBe(2);
+  });
 });

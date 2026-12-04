@@ -29,7 +29,6 @@ import { mountTemporary } from './temporary';
 import { mountAssistantPane } from './assistant-pane';
 import { mountModesHost } from './modes-host';
 import { mountModelBinding } from './model-binding';
-import { loadRenderPrefs } from '../photoreal/prefs';
 
 export * from './types';
 export * from './constants';
@@ -73,8 +72,6 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
   });
   ribbon.setPressed('grid', state.toggles.grid);
   ribbon.setMenuValue('levels', state.levelsStyle);
-  ribbon.setMenuValue('lod', '0');
-  ribbon.setMenuValue('render', loadRenderPrefs().preset);
   ribbon.setEnabled('wall', false, NOT_EDITABLE);
   ribbon.setEnabled('floor', false, NOT_EDITABLE);
   ribbon.setEnabled('level', false, NOT_EDITABLE);
@@ -86,7 +83,13 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
   ctx.dispose.add(() => ribbon.dispose());
 
   // --- View control bar ------------------------------------------------------------
-  const viewbarControls = mountViewbar(ctx, { tabs, planCut: (v) => views.planCut(v) });
+  const viewbarControls = mountViewbar(ctx, {
+    tabs,
+    planCut: (v) => views.planCut(v),
+    action: (a, value) => viewActions.action(a, false, value),
+    toggleWalk: () => viewActions.toggleWalk(),
+    walkAt: (at) => viewActions.walkAt(at),
+  });
   const { setToggle, showStyleIcon } = viewbarControls;
 
   // --- Panels ---------------------------------------------------------------------
@@ -145,6 +148,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
 
   viewer.onWalkChange = () => {
     ribbon.setPressed('walk', viewer.walking);
+    viewbarControls.syncWalk();
     refreshGizmo(); // no arrows while walking
     if (!viewer.walking) status.setMessage(null);
     else if (viewer.walkLocked) {
@@ -238,6 +242,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
     wall,
     modes,
     isBudget: () => opts.costs?.isBudget?.() === true,
+    isScheduleDoc: () => opts.schedule?.isScheduleDoc?.() === true,
     syncCostsRibbon: viewActions.syncCostsRibbon,
     setToggle,
   });

@@ -11,9 +11,9 @@ export class StyleMaterials {
   /** Hidden Line faces: the view background colour (white in the light theme). */
   private hiddenColor = 0xffffff;
 
-  /** Does the style draw the element edges? (like Revit: all but Textures) */
+  /** Does the style draw the element edges? (all but Shaded and Textures: they read by their faces) */
   static showsEdges(style: VisualStyle): boolean {
-    return style !== 'textures';
+    return style !== 'textures' && style !== 'shaded';
   }
 
   /** Material `base` is drawn with in `style` (`base` itself when no other is needed). */

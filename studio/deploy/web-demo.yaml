@@ -14,6 +14,10 @@ Parameters:
     Type: String
     Default: ''
     Description: Zona de Route 53 que contiene DomainName (valida el certificado y crea los registros DNS).
+  ConverterOrigins:
+    Type: String
+    Default: ''
+    Description: Hosts of the IFC conversion service for connect-src (output ConnectOrigins of converter.yaml). Empty = no service.
 
 Conditions:
   HasDomain: !Not [!Equals [!Ref DomainName, '']]
@@ -56,10 +60,10 @@ Resources:
     Properties:
       ResponseHeadersPolicyConfig:
         Name: !Sub '${AWS::StackName}-app'
-        Comment: Strict CSP for the app: no inline scripts; the AI providers are the only external connections.
+        Comment: "Strict CSP for the app: no inline scripts; the AI providers and the IFC converter are the only external connections."
         SecurityHeadersConfig:
           ContentSecurityPolicy:
-            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://api.anthropic.com https://api.deepseek.com https://api.openai.com; frame-src 'self'; object-src 'none'; base-uri 'self'"
+            ContentSecurityPolicy: !Sub "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://api.anthropic.com https://api.deepseek.com https://api.openai.com ${ConverterOrigins}; frame-src 'self'; object-src 'none'; base-uri 'self'"
             Override: true
           StrictTransportSecurity:
             AccessControlMaxAgeSec: 31536000
@@ -79,10 +83,10 @@ Resources:
     Properties:
       ResponseHeadersPolicyConfig:
         Name: !Sub '${AWS::StackName}-builtbot'
-        Comment: Only for /builtbot/*: the Next.js static build embeds inline scripts. Tighten with hashes if it ever needs to be stricter.
+        Comment: "Only for /builtbot/*: the Next.js static build embeds inline scripts. Tighten with hashes if it ever needs to be stricter."
         SecurityHeadersConfig:
           ContentSecurityPolicy:
-            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://api.anthropic.com https://api.deepseek.com https://api.openai.com; frame-src 'self'; object-src 'none'; base-uri 'self'"
+            ContentSecurityPolicy: !Sub "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://api.anthropic.com https://api.deepseek.com https://api.openai.com ${ConverterOrigins}; frame-src 'self'; object-src 'none'; base-uri 'self'"
             Override: true
           StrictTransportSecurity:
             AccessControlMaxAgeSec: 31536000
@@ -96,6 +100,41 @@ Resources:
           FrameOptions:
             FrameOption: SAMEORIGIN
             Override: true
+
+  # Render panel (src/photoreal): BytePlus does not allow `Authorization` in its CORS preflight, so the browser calls
+  # this origin and api/v3/* is forwarded to BytePlus as is. CloudFront only forwards `Authorization` when it is in
+  # the cache policy, and it does not let a policy with every TTL at 0 hold headers: hence MaxTTL 1. POSTs are never cached.
+  BytePlusCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub '${AWS::StackName}-byteplus'
+        MinTTL: 0
+        DefaultTTL: 0
+        MaxTTL: 1
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: false
+          EnableAcceptEncodingBrotli: false
+          HeadersConfig:
+            HeaderBehavior: whitelist
+            Headers: [Authorization]
+          CookiesConfig:
+            CookieBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: none
+
+  BytePlusOriginPolicy:
+    Type: AWS::CloudFront::OriginRequestPolicy
+    Properties:
+      OriginRequestPolicyConfig:
+        Name: !Sub '${AWS::StackName}-byteplus'
+        HeadersConfig:
+          HeaderBehavior: whitelist
+          Headers: [Content-Type, Accept]
+        CookiesConfig:
+          CookieBehavior: none
+        QueryStringsConfig:
+          QueryStringBehavior: none
 
   Distribution:
     Type: AWS::CloudFront::Distribution
@@ -119,6 +158,12 @@ Resources:
             OriginAccessControlId: !GetAtt OriginAccess.Id
             S3OriginConfig:
               OriginAccessIdentity: ''
+          - Id: byteplus
+            DomainName: ark.ap-southeast.bytepluses.com
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginReadTimeout: 60
         DefaultCacheBehavior:
           TargetOriginId: site
           ViewerProtocolPolicy: redirect-to-https
@@ -128,6 +173,15 @@ Resources:
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
           ResponseHeadersPolicyId: !Ref AppHeaders
         CacheBehaviors:
+          - PathPattern: 'api/v3/*'
+            TargetOriginId: byteplus
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: !Ref BytePlusCachePolicy
+            OriginRequestPolicyId: !Ref BytePlusOriginPolicy
+            ResponseHeadersPolicyId: !Ref AppHeaders
           - PathPattern: 'builtbot/*'
             TargetOriginId: site
             ViewerProtocolPolicy: redirect-to-https

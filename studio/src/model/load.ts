@@ -3,6 +3,7 @@ import { parseIfcx, type Fetcher, type Layer } from '../ifcx/layers';
 import type { ComposeResult } from '../ifcx/compose';
 import { composeStack, type ComposerLayer, type LinkedFiles } from '../composer/stack';
 import { offlineFetcher } from './schemas';
+import { InvalidModelError } from './read-ifcx';
 
 import type { ElementColor } from '../render/coloroverride';
 
@@ -17,7 +18,7 @@ export interface LoadedModel {
   savedColors?: ReadonlyMap<string, ElementColor>;
 }
 
-export class InvalidModelError extends Error {}
+export { InvalidModelError } from './read-ifcx';
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

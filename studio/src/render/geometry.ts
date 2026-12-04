@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { PCDLoader } from 'three/addons/loaders/PCDLoader.js';
 import type { ComposedNode } from '../ifcx/types';
 import { applyNoTile, noTileStep } from './notile';
+import { loadTexture, registerTextures, texUri, textureId, texturesSettled } from './textures';
 
 type Attrs = Record<string, any>;
 
@@ -45,46 +46,16 @@ function lookup(node: ComposedNode, test: (a: Attrs) => boolean): Attrs | null {
   return null;
 }
 
-// --- Textures ---------------------------------------------------------------
-// Textures arrive as a URL or data URI in gltf::material. They load asynchronously; the viewer
-// registers in onTextureLoad to redraw when they finish.
-
-let onTextureLoad: () => void = () => {};
-export function setTextureListener(fn: () => void) { onTextureLoad = fn; }
-
-const textureCache = new Map<string, THREE.Texture>();
-const textureIds = new Map<string, number>();
-const textureId = (uri: string | undefined) => {
-  if (!uri) return 0;
-  let id = textureIds.get(uri);
-  if (!id) textureIds.set(uri, id = textureIds.size + 1);
-  return id;
-};
-
-function loadTexture(uri: string, srgb: boolean, repeat: [number, number]): THREE.Texture {
-  let base = textureCache.get(uri);
-  if (!base) {
-    base = new THREE.TextureLoader().load(uri, () => onTextureLoad(), undefined,
-      () => console.warn('[ifcx] could not load texture', uri.slice(0, 80)));
-    textureCache.set(uri, base);
-  }
-  const t = base.clone(); // shares the image; each material can have its own scale
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
-  t.repeat.set(repeat[0], repeat[1]);
-  return t;
-}
-
-const texUri = (t: unknown): string | undefined =>
-  typeof t === 'string' ? t : typeof (t as any)?.texture === 'string' ? (t as any).texture : undefined;
-
 /**
  * Material of a mesh: that of the nearest node (itself or an ancestor) defining a glTF material or
  * colour, like the USD binding. Thus a piece with its own colour does not take the material of what
  * it hangs from (a piece of furniture hanging from a wall). In one node, glTF wins over colour.
+ *
+ * `deferTextures`: a textured material whose images have not arrived yet is replaced by a flat
+ * stand-in (`userData.standIn`) with its IFC colour, which needs no UVs, no image and no extra
+ * shader; `surfaceMaterial(node)` gives the real one later (see ViewerModel's progressive load).
  */
-export function surfaceMaterial(node: ComposedNode): THREE.Material {
+export function surfaceMaterial(node: ComposedNode, opts: { deferTextures?: boolean } = {}): THREE.Material {
   const own = lookup(node, a => !!a['gltf::material'] || Array.isArray(a['bsi::ifc::presentation::diffuseColor']));
   const gltf = own?.['gltf::material'];
   if (gltf) {
@@ -102,6 +73,9 @@ export function surfaceMaterial(node: ComposedNode): THREE.Material {
     const key = `pbr:${c}:${pbr.metallicFactor}:${pbr.roughnessFactor}:${gltf.doubleSided}` +
       `:t${textureId(colorTex)}:n${textureId(normalTex)}:${repeat}:s${shadeColor ?? ''}:r${tileStep ?? ''}`;
     let m = materialCache.get(key);
+    if (opts.deferTextures && (colorTex || normalTex) && !(m && texturesSettled(m))) {
+      return standIn(key, c, pbr, gltf.doubleSided, gltf.alphaMode, shadeColor);
+    }
     if (!m) {
       // defaults per the glTF 2.0 specification
       const transparent = (c[3] ?? 1) < 1 || gltf.alphaMode === 'BLEND';
@@ -122,6 +96,7 @@ export function surfaceMaterial(node: ComposedNode): THREE.Material {
       }
       // IFCX meshes carry no texture coordinates: they have to be generated (see texturedGeometry)
       mat.userData.needsUV = !!(colorTex || normalTex);
+      registerTextures(mat, [colorTex, normalTex]);
       if (tileStep) applyNoTile(mat, tileStep); // a repeated tile on a large wall shows the grid
       if (shadeColor) mat.userData.shadeColor = shadeColor; // sRGB, like every IFC diffuseColor
       materialCache.set(key, m = mat);
@@ -145,6 +120,34 @@ export function surfaceMaterial(node: ComposedNode): THREE.Material {
     m.userData.srgbColor = true; // IFC diffuseColor: sRGB (Shaded and Consistent Colors reinterpret it)
     materialCache.set(key, m);
   }
+  return m;
+}
+
+/**
+ * Flat stand-in of a textured glTF material: its IFC colour (or its base colour) without images,
+ * so it draws at once. Same transparency, sides and roughness as the real one.
+ */
+function standIn(key: string, c: number[], pbr: Attrs, doubleSided: unknown, alphaMode: unknown, shade: number[] | undefined): THREE.Material {
+  const k = `${key}:standin`;
+  let m = materialCache.get(k);
+  if (m) return m;
+  const transparent = (c[3] ?? 1) < 1 || alphaMode === 'BLEND';
+  const rgb = shade ?? c;
+  m = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(rgb[0], rgb[1], rgb[2]),
+    metalness: pbr.metallicFactor ?? 1,
+    roughness: pbr.roughnessFactor ?? 1,
+    opacity: c[3] ?? 1,
+    transparent,
+    depthWrite: !transparent,
+    side: doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+  });
+  m.userData.standIn = true;
+  if (shade) {
+    m.userData.shadeColor = shade; // the colour styles paint the same as with the real material
+    m.userData.srgbColor = true;
+  }
+  materialCache.set(k, m);
   return m;
 }
 
@@ -172,6 +175,7 @@ function meshGeometry(mesh: Attrs): THREE.BufferGeometry {
   const pts = mesh.points as ArrayLike<any>;
   let pos: Float32Array;
   if (pts instanceof Float32Array) pos = pts;
+  else if (pts instanceof Float64Array) pos = new Float32Array(pts); // losslessly packed (a document that is saved)
   else {
     pos = new Float32Array(pts.length * 3);
     for (let i = 0, o = 0; i < pts.length; i++) {
@@ -245,7 +249,8 @@ export function texturedGeometry(g: THREE.BufferGeometry): THREE.BufferGeometry 
     }
   }
   t.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  t.computeVertexNormals();
+  // keep the source normals: recomputing them on the unindexed copy would facet every curved surface
+  if (!t.attributes.normal) t.computeVertexNormals();
   t.computeBoundingSphere();
   texturedCache.set(g, t);
   return t;
@@ -310,10 +315,10 @@ export function meshGeometryOf(node: ComposedNode, material: THREE.Material, lev
   return material.userData.needsUV ? texturedGeometry(g) : g;
 }
 
-export function buildObject(node: ComposedNode, kind: GeometryKind, level = 0): THREE.Object3D | null {
+export function buildObject(node: ComposedNode, kind: GeometryKind, level = 0, opts: { deferTextures?: boolean } = {}): THREE.Object3D | null {
   const a = node.attributes as Attrs;
   if (kind === 'mesh') {
-    const material = surfaceMaterial(node);
+    const material = surfaceMaterial(node, opts);
     return new THREE.Mesh(meshGeometryOf(node, material, level), material);
   }
   if (kind === 'curve') {
@@ -342,9 +347,9 @@ export function buildObject(node: ComposedNode, kind: GeometryKind, level = 0): 
 }
 
 /** `buildObject`, or null after a warning when the node's geometry is unusable. */
-export function tryBuildObject(node: ComposedNode, kind: GeometryKind, level = 0): THREE.Object3D | null {
+export function tryBuildObject(node: ComposedNode, kind: GeometryKind, level = 0, opts: { deferTextures?: boolean } = {}): THREE.Object3D | null {
   try {
-    return buildObject(node, kind, level);
+    return buildObject(node, kind, level, opts);
   } catch (e) {
     console.warn('[ifcx] could not draw', node.path, e instanceof Error ? e.message : String(e));
     return null;

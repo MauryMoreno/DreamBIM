@@ -8,9 +8,19 @@ import * as THREE from 'three';
 export class Highlights {
   readonly root = new THREE.Group();
   private items = new Map<THREE.Mesh, THREE.Mesh>();
+  private geometryOf: (m: THREE.Mesh) => THREE.BufferGeometry = (m) => m.geometry;
 
   constructor() {
     this.root.name = 'highlights';
+  }
+
+  /**
+   * Geometry the copies draw for each mesh (its level of detail; by default, its own). The current
+   * copies take it at once.
+   */
+  setGeometryOf(fn: (m: THREE.Mesh) => THREE.BufferGeometry): void {
+    this.geometryOf = fn;
+    for (const [m, c] of this.items) c.geometry = fn(m);
   }
 
   /** Highlights the mesh with `mat`, or removes its highlight (null). true if anything changed. */
@@ -28,7 +38,7 @@ export class Highlights {
       cur.castShadow = castsShadow(mat);
       return true;
     }
-    const c = new THREE.Mesh(m.geometry, mat);
+    const c = new THREE.Mesh(this.geometryOf(m), mat);
     c.matrixAutoUpdate = false;
     c.raycast = () => {}; // the model mesh is selected, not the copy
     c.castShadow = castsShadow(mat);

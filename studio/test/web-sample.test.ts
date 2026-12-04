@@ -94,9 +94,16 @@ describe('buildSample', () => {
     const composer = { layers: [{ uri: '../B/capa.ifcx' }], placements: [] };
     put('A/m.ifcx', ifcx([], [{ path: 'p', attributes: { 'ifcx-studio::composer': composer } }]));
     put('B/capa.ifcx', ifcx());
-    put('A/m.costos-asignacion.ifcx', ifcx());
+    put('A/m.cost-assignment.ifcx', ifcx());
     const r = buildSample(cfg(['A/m.ifcx']), src, out);
-    expect(r.files).toEqual(['A/m.costos-asignacion.ifcx', 'A/m.ifcx', 'B/capa.ifcx']);
+    expect(r.files).toEqual(['A/m.cost-assignment.ifcx', 'A/m.ifcx', 'B/capa.ifcx']);
+  });
+
+  it('the sample copies a work-schedule sibling of the model', () => {
+    put('A/m.ifcx', ifcx());
+    put('A/m.work-schedule.ifcx', ifcx(['./m.ifcx']));
+    const r = buildSample(cfg(['A/m.ifcx']), src, out);
+    expect(r.files).toEqual(['A/m.ifcx', 'A/m.work-schedule.ifcx']);
   });
 
   it('a .test2 model of the list carries its own siblings (schedule, costs), not those of another version or the copies', () => {
@@ -148,5 +155,21 @@ describe('buildSample', () => {
     const r = buildSample(cfg(['A/grande.ifcx'], 1), src, out);
     expect(r.tooBig).toEqual(['A/grande.ifcx']);
     expect(r.files).toEqual(['A/grande.ifcx']);
+  });
+
+  it('cards.json has the data of each library card under the key of the Collection cache', () => {
+    const shelf = ifcx([], [{ path: 'r', attributes: { 'bsi::ifc::class': { code: 'IfcFurniture' }, 'bsi::ifc::prop::Name': 'Shelf' } }]);
+    put('06_LIBRARY/ARCH/Shelf/shelf.ifcx', shelf);
+    put('06_LIBRARY/ARCH/Shelf/broken.ifcx', '{"header":{}}');
+    put('A/m.ifcx', ifcx());
+    const r = buildSample({ ...cfg(['A/m.ifcx']), fullFolders: ['06_LIBRARY'] }, src, out);
+    expect(r.cards).toBe(2);
+    const idx = JSON.parse(readFileSync(join(out, 'index.json'), 'utf8'));
+    const cards = JSON.parse(readFileSync(join(out, 'cards.json'), 'utf8'));
+    const shelfEntry = idx.entries.find((e: { path: string }) => e.path.endsWith('/shelf.ifcx'));
+    const rec = cards[`${shelfEntry.path}|${shelfEntry.mtime}`];
+    expect(rec.info).toMatchObject({ name: 'Shelf', ifcClass: 'IfcFurniture', discipline: 'ARCH', typeFolder: 'ARCH/Shelf' });
+    expect(Object.values(cards).some((c) => (c as { error?: string }).error?.startsWith('Not a valid IFCX file: '))).toBe(true);
+    expect(Object.keys(cards).some((k) => k.includes('/A/m.ifcx'))).toBe(false);
   });
 });

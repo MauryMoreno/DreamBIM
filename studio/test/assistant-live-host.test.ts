@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ComposedNode } from '../src/ifcx/types';
-import { createLiveHost, pngSize, type LiveHostDeps } from '../src/assistant/studio/live-host';
+import { createLiveHost, type LiveHostDeps } from '../src/assistant/studio/live-host';
+import { pngSize } from '../src/platform/image-size';
 
 const root = { path: '/p', name: 'p', origin: 'p', attributes: {}, children: [], parent: null } as ComposedNode;
 

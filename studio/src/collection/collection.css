@@ -121,11 +121,12 @@
 }
 .card-art { position: relative; overflow: hidden; background: var(--dex-stage); }
 /* halo of the discipline behind the model */
-.card-d-arquitectura .card-art { background: radial-gradient(55% 50% at 50% 50%, color-mix(in srgb, var(--disc-arquitectura) 26%, transparent), transparent 70%), var(--dex-stage); }
-.card-d-electrico .card-art { background: radial-gradient(55% 50% at 50% 50%, color-mix(in srgb, var(--disc-electrico) 26%, transparent), transparent 70%), var(--dex-stage); }
-.card-d-fontaneria .card-art { background: radial-gradient(55% 50% at 50% 50%, color-mix(in srgb, var(--disc-fontaneria) 26%, transparent), transparent 70%), var(--dex-stage); }
-.card-d-hvac .card-art { background: radial-gradient(55% 50% at 50% 50%, color-mix(in srgb, var(--disc-hvac) 26%, transparent), transparent 70%), var(--dex-stage); }
-.card-d-mobiliario .card-art { background: radial-gradient(55% 50% at 50% 50%, color-mix(in srgb, var(--disc-mobiliario) 26%, transparent), transparent 70%), var(--dex-stage); }
+.card-d-arch .card-art, .card-d-str .card-art, .card-d-mep .card-art, .card-d-fed .card-art { background: radial-gradient(55% 50% at 50% 50%, color-mix(in srgb, var(--disc) 26%, transparent), transparent 70%), var(--dex-stage); }
+.card-d-arch { --disc: var(--disc-arch); }
+.card-d-str { --disc: var(--disc-str); }
+.card-d-mep { --disc: var(--disc-mep); }
+.card-d-fed { --disc: var(--disc-fed); }
+.card-d-other { --disc: var(--disc-other); }
 .card-thumb { display: block; width: 100%; height: 100%; object-fit: contain; padding: 10%; box-sizing: border-box; }
 .card-num { color: var(--dex-number); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .card-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -146,12 +147,7 @@
   white-space: nowrap;
 }
 .card-pill-disc { flex: none; color: var(--text); }
-.card-swatch { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--disc-other); }
-.card-d-arquitectura .card-swatch { background: var(--disc-arquitectura); }
-.card-d-electrico .card-swatch { background: var(--disc-electrico); }
-.card-d-fontaneria .card-swatch { background: var(--disc-fontaneria); }
-.card-d-hvac .card-swatch { background: var(--disc-hvac); }
-.card-d-mobiliario .card-swatch { background: var(--disc-mobiliario); }
+.card-swatch { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--disc, var(--disc-other)); }
 .card-class { min-width: 0; }
 
 /* --- Grid entry ---------------------------------------------------------------- */
@@ -219,12 +215,7 @@
 .card-dims { display: flex; flex-direction: column; gap: 9px; font-variant-numeric: tabular-nums; }
 .card-dim { display: grid; grid-template-columns: 52px 1fr 72px; align-items: center; gap: 12px; }
 .card-bar { height: 6px; overflow: hidden; border-radius: 3px; background: var(--dex-track); }
-.card-bar-fill { display: block; height: 100%; border-radius: 3px; background: var(--disc-other); }
-.card-d-arquitectura .card-bar-fill { background: var(--disc-arquitectura); }
-.card-d-electrico .card-bar-fill { background: var(--disc-electrico); }
-.card-d-fontaneria .card-bar-fill { background: var(--disc-fontaneria); }
-.card-d-hvac .card-bar-fill { background: var(--disc-hvac); }
-.card-d-mobiliario .card-bar-fill { background: var(--disc-mobiliario); }
+.card-bar-fill { display: block; height: 100%; border-radius: 3px; background: var(--disc, var(--disc-other)); }
 .card-row-label { color: var(--text-muted); }
 .card-dim .card-row-value { font-weight: 600; text-align: right; }
 

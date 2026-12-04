@@ -9,6 +9,7 @@ import type { LoadedModel } from '../model/load';
 import { errorMessage, fileMtime, fileName, openPath, pathExists } from '../model/open';
 import { isWeb } from '../platform/env';
 import { files } from '../platform/files';
+import { convertIfc, ifcxPathOf, loadConverter, stageText, type ConverterInfo } from '../platform/ifc-convert';
 import { isSchemaWarning } from '../model/validate';
 import { createFileWatcher } from '../model/watch';
 import type { DocumentController } from '../document/controller';
@@ -18,7 +19,7 @@ import { setDocumentTitle, type Screen } from '../shell/screens';
 import { toast } from '../shell/toast';
 import type { Workspace } from '../workspace/workspace';
 import { importWarningToast } from './load-warnings';
-import { pickModelOrWarn } from './pickers';
+import { pickIfcOrWarn, pickModelOrWarn } from './pickers';
 
 export interface DocumentFlowDeps {
   /** The controller is created later (it needs `saved`): it is queried when used. */
@@ -34,6 +35,10 @@ export interface DocumentFlowDeps {
 export interface DocumentFlow {
   openFile(path: string): Promise<void>;
   openDialog(): Promise<void>;
+  /** Import IFC…: converts an .ifc to .ifcx with the web service, keeps it next to the .ifc and opens it (web demo). */
+  importIfcDialog(): Promise<void>;
+  /** Whether Import IFC… is offered (only the web demo has the conversion service). */
+  canImportIfc(): boolean;
   /** New…: documento de Studio con Level 1, editable y con su planta abierta. */
   newModel(): Promise<void>;
   /** Home: with unsaved changes it asks first (the document stays open behind). */
@@ -64,6 +69,7 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
     return {
       onOpen: () => void openDialog(),
       onNew: () => void newModel(),
+      ...(isWeb() ? { onImportIfc: () => void importIfcDialog() } : {}),
       onOpenRecent: (e: { path: string }) => void openFile(e.path),
       onRemoveRecent: (path: string) => void removeRecent(path),
       onOpenExample: (e: ExampleEntry) => void openFile(e.path),
@@ -166,7 +172,56 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
     },
   });
 
-  async function openFile(path: string): Promise<void> {
+  /** The conversion service (web demo); a failed read is retried on the next import. */
+  let converter: Promise<ConverterInfo | null> | null = null;
+  const converterInfo = (): Promise<ConverterInfo | null> =>
+    (converter ??= loadConverter(import.meta.env.BASE_URL, fetch, import.meta.env.VITE_IFC_CONVERTER_URL as string | undefined).then((c) => {
+      if (!c) converter = null;
+      return c;
+    }));
+
+  async function importIfcDialog(): Promise<void> {
+    const path = await pickIfcOrWarn();
+    if (path) await importIfc(path);
+  }
+
+  async function importIfc(path: string): Promise<void> {
+    if (busy) {
+      toast('A model is already opening', 'info');
+      return;
+    }
+    const name = fileName(path);
+    const svc = isWeb() ? await converterInfo() : null;
+    if (!svc) {
+      toast(`Could not open ${name}: IFC conversion is not available right now`, 'error');
+      return;
+    }
+    if (!(await d.doc().confirmDiscard())) return;
+    busy = true;
+    let converted: string | null = null;
+    try {
+      showLoading(`Uploading ${name}…`);
+      await nextPaint();
+      const bytes = await files().readBinary(path);
+      const r = await convertIfc(svc, { name, bytes }, (s) => setLoadingText(stageText(name, s)));
+      converted = ifcxPathOf(path);
+      const store = files();
+      await (store.keep ? store.keep(converted, r.text) : store.writeText(converted, r.text));
+      const warned = r.status.warningCount ?? 0;
+      for (const w of r.status.warnings ?? []) console.warn(`${name}: ${w}`);
+      if (warned) toast(`${name}: ${warned} ${warned === 1 ? 'warning' : 'warnings'} during the conversion (see console)`, 'info');
+    } catch (e) {
+      toast(`Could not convert ${name}: ${errorMessage(e)}`, 'error');
+    } finally {
+      hideLoading();
+      busy = false;
+    }
+    // the open document was already discarded above: it is not asked again
+    if (converted) await openFile(converted, { confirmed: true });
+  }
+
+  async function openFile(path: string, opts: { confirmed?: boolean } = {}): Promise<void> {
+    if (/\.ifc$/i.test(path)) return importIfc(path);
     if (busy) {
       toast('A model is already opening', 'info');
       return;
@@ -174,7 +229,7 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
     busy = true;
     const name = fileName(path);
     try {
-      if (!(await d.doc().confirmDiscard())) return;
+      if (!opts.confirmed && !(await d.doc().confirmDiscard())) return;
       showLoading(`Opening ${name}…`);
       await nextPaint(); // so that the notice is painted before the synchronous work
       const { model, session, studioUnreadable } = await openPath(path);
@@ -197,7 +252,7 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
   }
 
   async function openDialog(): Promise<void> {
-    const path = await pickModelOrWarn();
+    const path = await pickModelOrWarn({ ifc: isWeb() });
     if (path) await openFile(path);
   }
 
@@ -219,8 +274,10 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
   }
 
   return {
-    openFile,
+    openFile: (path) => openFile(path),
     openDialog,
+    importIfcDialog,
+    canImportIfc: () => isWeb(),
     newModel,
     goHome: async () => {
       if (await d.doc().confirmDiscard()) showHome();

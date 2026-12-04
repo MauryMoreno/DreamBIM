@@ -11,9 +11,9 @@ const file = (path: string): LibraryEntry => ({ name: path.split('/').at(-1)!, p
 const dir = (path: string): LibraryEntry => ({ name: path.split('/').at(-1)!, path, isDir: true, mtime: 1 });
 
 const DISK: Record<string, LibraryEntry[]> = {
-  '/lib': [dir('/lib/hvac'), dir('/lib/fontaneria')],
-  '/lib/hvac': [file('/lib/hvac/grille.ifcx'), file('/lib/hvac/duct.ifcx')],
-  '/lib/fontaneria': [file('/lib/fontaneria/elbow.ifcx')],
+  '/lib': [dir('/lib/MEP'), dir('/lib/ARCH')],
+  '/lib/MEP': [file('/lib/MEP/grille.ifcx'), file('/lib/MEP/duct.ifcx')],
+  '/lib/ARCH': [file('/lib/ARCH/elbow.ifcx')],
   '/vacia': [],
 };
 
@@ -81,7 +81,7 @@ function setup(pageSize?: number) {
   return { host, indexer, store, cb, deps, col, viewers, handlers: () => handlers, card, cards, names, empty };
 }
 
-const ALL = ['/lib/hvac/grille.ifcx', '/lib/hvac/duct.ifcx', '/lib/fontaneria/elbow.ifcx'];
+const ALL = ['/lib/MEP/grille.ifcx', '/lib/MEP/duct.ifcx', '/lib/ARCH/elbow.ifcx'];
 
 beforeEach(() => vi.stubGlobal('IntersectionObserver', undefined));
 afterEach(() => vi.unstubAllGlobals());
@@ -92,9 +92,9 @@ describe('one card per indexed file', () => {
     await s.col.setFolder('/lib');
     expect(s.indexer.run).toHaveBeenCalledTimes(1);
     expect(s.indexer.run.mock.calls[0][0].map((e: LibraryEntry) => e.path)).toEqual([
-      '/lib/hvac/grille.ifcx',
-      '/lib/hvac/duct.ifcx',
-      '/lib/fontaneria/elbow.ifcx',
+      '/lib/MEP/grille.ifcx',
+      '/lib/MEP/duct.ifcx',
+      '/lib/ARCH/elbow.ifcx',
     ]);
   });
 
@@ -107,12 +107,36 @@ describe('one card per indexed file', () => {
     expect(s.names()).toEqual(['grille', 'duct', 'elbow']);
   });
 
+  it('with scan it walks the library in one call, without list', async () => {
+    const s = setup();
+    const files = [{ name: 'x.ifcx', path: '/lib/MEP/x.ifcx', isDir: false, mtime: 1 }];
+    const scan = vi.fn(async () => ({ files, errors: [] }));
+    const col = mountCollection(document.createElement('div'), { ...s.cb, scan }, s.deps);
+    await col.setFolder('/lib');
+    expect(scan).toHaveBeenCalledWith('/lib');
+    expect(s.cb.list).not.toHaveBeenCalled();
+    expect(s.indexer.run.mock.calls.at(-1)![0]).toEqual(files);
+  });
+
   it('un archivo con error sale como carta de error', async () => {
     const s = setup();
     await s.col.setFolder('/lib');
     s.card(ALL[0], { error: 'Not a valid IFCX file: boom' });
     await flush();
     expect(s.host.querySelector('.card-error')!.textContent).toContain('Not a valid IFCX file: boom');
+  });
+
+  it('a file with no geometry (a type sheet) has no card, nor counts, nor fills the filters', async () => {
+    const s = setup();
+    await s.col.setFolder('/lib');
+    s.card(ALL[0]);
+    s.card(ALL[1], { info: info(ALL[1], { meshes: 0, ifcClass: 'IfcWallType', lods: [{ level: 0, triangles: 0, error: 0 }] }) });
+    s.card(ALL[2]);
+    await flush();
+    expect(s.names()).toEqual(['grille', 'elbow']);
+    expect(s.host.querySelector('.col-count')!.textContent).toBe('2 items');
+    const classes = [...s.host.querySelectorAll<HTMLOptionElement>('.col-class option')].map((o) => o.value);
+    expect(classes).not.toContain('IfcWallType');
   });
 
   it('muestra el progreso y lo oculta al terminar', async () => {
@@ -145,7 +169,7 @@ describe('Collection: folder', () => {
 
   it('por disciplina', async () => {
     const s = await filled();
-    pick(s, '.col-disc', 'fontaneria');
+    pick(s, '.col-disc', 'ARCH');
     expect(s.names()).toEqual(['Elbow']);
   });
 
@@ -513,7 +537,7 @@ describe('Next and Previous change page', () => {
     const s = await paged();
     s.next().click();
     const disc = s.host.querySelector<HTMLSelectElement>('.col-disc')!;
-    disc.value = 'hvac';
+    disc.value = 'MEP';
     disc.dispatchEvent(new Event('change'));
     expect(s.names()).toEqual(['grille', 'duct']);
     expect(s.pager().hidden).toBe(true); // the pending thumbnails of another page are discarded when changing
@@ -569,5 +593,40 @@ describe('the big card compares the measures with the largest of the library', (
     s.cards()[0].click();
     expect(s.host.querySelector<HTMLElement>('.card-large .card-bar-fill')!.style.width).toBe('25%');
     expect(s.host.querySelector('.card-large .card-num')!.textContent).toBe('#001');
+  });
+});
+
+describe('repainting while the cards arrive does not take the shown ones out of the grid', () => {
+  it('a card already shown stays the same node and in the DOM, so a click in progress is not lost', async () => {
+    const s = setup();
+    await s.col.setFolder('/lib');
+    s.card(ALL[0]);
+    await flush();
+    const first = s.cards()[0];
+    const removed: Node[] = [];
+    new MutationObserver((ms) => ms.forEach((m) => removed.push(...m.removedNodes))).observe(first.parentElement!, { childList: true });
+    s.card(ALL[1]);
+    s.card(ALL[2]);
+    await flush();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.cards()).toHaveLength(3);
+    expect(s.cards()[0]).toBe(first);
+    expect(removed).not.toContain(first);
+  });
+
+  it('a filter that has the focus is not refilled until it loses it', async () => {
+    const s = setup();
+    await s.col.setFolder('/lib');
+    s.card(ALL[0]);
+    await flush();
+    const disc = s.host.querySelector<HTMLSelectElement>('select')!;
+    const before = disc.options.length;
+    disc.focus();
+    s.card(ALL[2]); // another discipline
+    await flush();
+    expect(disc.options.length).toBe(before);
+    disc.blur();
+    await flush();
+    expect(disc.options.length).toBe(before + 1);
   });
 });

@@ -1,0 +1,225 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Dream BIM IFC -> IFCX conversion service for the web demo. The browser uploads the .ifc straight to S3 with a
+  presigned POST, a Lambda converts it with IfcOpenShell (converter/) and the browser downloads the .ifcx. Every
+  file is deleted after one day.
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: ECR image of converter/aws/Dockerfile (npm run deploy:converter pushes it and passes it here).
+  SiteOrigins:
+    Type: CommaDelimitedList
+    Default: 'https://dreambim.maudigitalconstructor.com,http://localhost:1420,http://localhost:4173'
+    Description: Origins allowed by CORS (the web demo and the local dev/preview servers).
+  MemoryMB:
+    Type: Number
+    Default: 3008
+    MinValue: 1024
+    MaxValue: 10240
+    Description: Memory of the conversion function (it also sets its vCPUs). New accounts allow up to 3008 MB; ask AWS support for a quota increase to use up to 10240 MB (6 vCPUs).
+  MaxUploadMB:
+    Type: Number
+    Default: 300
+    Description: Largest .ifc accepted.
+  ConvertConcurrency:
+    Type: Number
+    Default: 0
+    Description: Reserved concurrency of the conversion function (0 = not reserved; the account limit applies).
+
+Conditions:
+  HasConcurrency: !Not [!Equals [!Ref ConvertConcurrency, 0]]
+
+Resources:
+  Jobs:
+    Type: AWS::S3::Bucket
+    DependsOn: S3InvokesConvert
+    Properties:
+      # fixed name: the notification and the permission reference each other otherwise
+      BucketName: !Sub '${AWS::StackName}-jobs-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: delete-after-one-day
+            Status: Enabled
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: !Ref SiteOrigins
+            AllowedMethods: [GET, POST]
+            AllowedHeaders: ['*']
+            MaxAge: 3600
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: 's3:ObjectCreated:*'
+            Function: !GetAtt ConvertFunction.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: uploads/
+                  - Name: suffix
+                    Value: .ifc
+
+  ConvertRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: jobs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:DeleteObject]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}/uploads/*'
+              - Effect: Allow
+                Action: [s3:PutObject]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}/jobs/*'
+
+  SignRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: presign
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # what the presigned URLs allow: upload the .ifc, read the status and the result
+              - Effect: Allow
+                Action: [s3:PutObject]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}/uploads/*'
+              - Effect: Allow
+                Action: [s3:GetObject]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}/jobs/*'
+              # so that a status not written yet answers 404 instead of 403
+              - Effect: Allow
+                Action: [s3:ListBucket]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}'
+
+  ConvertLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-convert'
+      RetentionInDays: 14
+
+  SignLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-sign'
+      RetentionInDays: 14
+
+  ConvertFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: ConvertLogs
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-convert'
+      PackageType: Image
+      Code: { ImageUri: !Ref ImageUri }
+      ImageConfig: { Command: [handler.convert] }
+      Architectures: [x86_64]
+      Role: !GetAtt ConvertRole.Arn
+      MemorySize: !Ref MemoryMB
+      Timeout: 900
+      EphemeralStorage: { Size: 10240 }
+      ReservedConcurrentExecutions: !If [HasConcurrency, !Ref ConvertConcurrency, !Ref AWS::NoValue]
+      Environment:
+        Variables:
+          BUCKET: !Sub '${AWS::StackName}-jobs-${AWS::AccountId}'
+
+  # S3 invokes asynchronously: a failed conversion is not retried (it would fail again) and the status says why
+  ConvertInvokeConfig:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref ConvertFunction
+      Qualifier: $LATEST
+      MaximumRetryAttempts: 0
+      MaximumEventAgeInSeconds: 3600
+
+  S3InvokesConvert:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt ConvertFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}'
+
+  SignFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: SignLogs
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-sign'
+      PackageType: Image
+      Code: { ImageUri: !Ref ImageUri }
+      ImageConfig: { Command: [handler.sign] }
+      Architectures: [x86_64]
+      Role: !GetAtt SignRole.Arn
+      MemorySize: 512
+      Timeout: 15
+      Environment:
+        Variables:
+          BUCKET: !Sub '${AWS::StackName}-jobs-${AWS::AccountId}'
+          MAX_UPLOAD_MB: !Ref MaxUploadMB
+
+  SignUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt SignFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins: !Ref SiteOrigins
+        AllowMethods: [POST]
+        AllowHeaders: [content-type]
+        MaxAge: 3600
+
+  SignUrlPublic:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SignFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  SignUrlInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SignFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  SignUrl:
+    Description: Endpoint the web demo calls (converter.json).
+    Value: !GetAtt SignUrl.FunctionUrl
+  ConnectOrigins:
+    Description: Hosts the web CSP must allow in connect-src (passed to web-demo.yaml as ConverterOrigins).
+    Value: !Sub
+      - 'https://${Host} https://${AWS::StackName}-jobs-${AWS::AccountId}.s3.${AWS::Region}.amazonaws.com'
+      - Host: !Select [2, !Split ['/', !GetAtt SignUrl.FunctionUrl]]

@@ -39,6 +39,7 @@ export const ICONS = {
   xray: '<rect x="4" y="4" width="11" height="11"/><rect x="9" y="9" width="11" height="11" stroke-dasharray="2 2"/>',
   section: '<path d="M3 12h18" stroke-dasharray="3 2"/><path d="M12 3v6M12 15v6"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  pegman: '<circle cx="12" cy="5" r="2.6"/><path d="M8.5 21v-6H7v-4.5a2.5 2.5 0 0 1 2.5-2.5h5a2.5 2.5 0 0 1 2.5 2.5V15h-1.5v6z"/>',
   walk: '<circle cx="13" cy="5" r="1.8"/><path d="M13 8l-2 5 3 3v5M11 13l-3 2M13 9l3 3 3 1M14 16l3 4"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   plan: '<rect x="4" y="4" width="16" height="16"/><path d="M4 12h8V4M12 12v8M16 12h4"/>',

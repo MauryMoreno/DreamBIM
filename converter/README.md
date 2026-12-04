@@ -26,6 +26,12 @@ python -m venv .venv
 
 The result opens in Dream BIM (`../studio`) and in the official buildingSMART viewer.
 
+## Web service
+
+`aws/` packages this converter as an AWS Lambda container image for **Import IFC…** in the Dream BIM web demo
+(`aws/handler.py`, `aws/Dockerfile`). The stack and its deployment are in
+[`studio/deploy/README.md`](../studio/deploy/README.md#import-ifc-conversion-service).
+
 ## What is translated
 
 The rules are the same as those of the official buildingSMART examples:

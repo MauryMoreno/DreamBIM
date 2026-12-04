@@ -51,6 +51,10 @@ function setup(initial: ScheduleState = AB(), editable = true, extra: { model?: 
     confirm: vi.fn(async () => true),
     importFile: vi.fn(async (): Promise<{ name: string; text: string } | null> => null),
     exportFile: vi.fn(async (name: string, _text: string): Promise<string | null> => name),
+    isScheduleDoc: vi.fn(() => false),
+    existsFile: vi.fn(async () => false),
+    writeFile: vi.fn(async () => {}),
+    openDocument: vi.fn(async () => {}),
   } satisfies ScheduleActions;
   const rows = extra.rows ?? [row(p1, 'Level 0'), row(p2, 'Level 1', 3), row(p3, 'No storey')];
   const viewer = { quantities: vi.fn(() => rows), setColorOverride: vi.fn(), selectMany: vi.fn() };
@@ -159,6 +163,26 @@ describe('modo Schedule: Play', () => {
     expect(t.host.querySelector<HTMLElement>('.sch-datebar')!.hidden).toBe(true);
     t.mode.enter();
     expect(t.mode.day).toBe('2026-11-06');
+  });
+});
+
+describe('modo Schedule: New Schedule', () => {
+  it('creates the work-schedule next to the model and opens it', async () => {
+    const t = setup();
+    await t.mode.newSchedule();
+    expect(t.actions.writeFile).toHaveBeenCalledWith(expect.stringContaining('hello-wall.work-schedule.ifcx'), expect.stringContaining('prj::ifc::WorkSchedule'));
+    expect(t.actions.openDocument).toHaveBeenCalledWith(expect.stringContaining('hello-wall.work-schedule.ifcx'));
+    expect(t.toast).toHaveBeenCalledWith('Schedule created', 'info');
+  });
+
+  it('does nothing with an unsaved model or when the document is already a schedule', async () => {
+    const unsaved = setup(AB(), true, { model: { ...model, path: null } });
+    await unsaved.mode.newSchedule();
+    expect(unsaved.actions.writeFile).not.toHaveBeenCalled();
+    const own = setup();
+    vi.mocked(own.actions.isScheduleDoc!).mockReturnValue(true);
+    await own.mode.newSchedule();
+    expect(own.actions.writeFile).not.toHaveBeenCalled();
   });
 });
 
@@ -520,17 +544,17 @@ describe('modo Schedule: como Primavera, Project y Bexel', () => {
 });
 
 describe('modo Schedule: 5D con el sistema de costos', () => {
-  const ATTR = 'prj::costos::codigo';
+  const ATTR = 'prj::costs::code';
   const file = (id: string, data: IfcxFile['data']): IfcxFile => ({ header: { id, ifcxVersion: '', dataVersion: '', author: '', timestamp: '' }, imports: [], schemas: {}, data });
   const src = (name: string): ProvenanceSource => ({ role: 'import', name, uri: name, location: `C:/t/${name}` });
   const docSrc: ProvenanceSource = { role: 'layer', name: 'doc', uri: null, layerId: 'document' };
   const costs = file('costos', [
     { path: 'root', attributes: { [K_COST_SYSTEM]: { id: 'c', name: 'C', attribute: ATTR, currency: 'EUR' } } },
-    { path: 'code-A', attributes: { [ATTR]: { code: 'A', name: 'Slabs' }, 'prj::medicion': { unit: 'm³', measure: 'volume' }, 'prj::precio': 100 } },
+    { path: 'code-A', attributes: { [ATTR]: { code: 'A', name: 'Slabs' }, 'prj::measurement': { unit: 'm³', measure: 'volume' }, 'prj::price': 100 } },
   ]);
   const els = file('m', [
-    { path: 'E1', inherits: { costos: 'code-A' }, attributes: { 'bsi::ifc::class': { code: 'IfcSlab' } } },
-    { path: 'E2', inherits: { costos: 'code-A' }, attributes: { 'bsi::ifc::class': { code: 'IfcSlab' } } },
+    { path: 'E1', inherits: { costs: 'code-A' }, attributes: { 'bsi::ifc::class': { code: 'IfcSlab' } } },
+    { path: 'E2', inherits: { costs: 'code-A' }, attributes: { 'bsi::ifc::class': { code: 'IfcSlab' } } },
   ]);
   const costModel = (): LoadedModel => ({ name: 'm', path: null, result: compose([costs, els], { sources: [src('costos.ifcx'), docSrc] }), warnings: [] });
   const slab = (m: LoadedModel, o: string, volume: number): QuantityRow => ({

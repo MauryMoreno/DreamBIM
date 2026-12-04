@@ -92,7 +92,7 @@ describe('platform/web-files: proyecto de ejemplo y memoria', () => {
   });
 
   it('the default library is only the library folder of the example project; Documents starts at its root', () => {
-    expect(net().files.defaultLibraryFolder()).toBe(`${SAMPLE_ROOT}/library`);
+    expect(net().files.defaultLibraryFolder()).toBe(`${SAMPLE_ROOT}/06_LIBRARY`);
     expect(net().files.defaultProjectFolder()).toBe(SAMPLE_ROOT);
     expect(SAMPLE_ROOT).toBe('/Snowdon Towers Example');
   });
@@ -106,3 +106,16 @@ describe('platform/web-files: proyecto de ejemplo y memoria', () => {
   });
 });
 
+
+describe('libraryCards', () => {
+  it('reads the cards computed at deploy time', async () => {
+    const cards = { '/Snowdon Towers Example/06_LIBRARY/a.ifcx|1': { error: 'x' } };
+    const { files } = net({ [`${BASE}Snowdon%20Towers%20Example/cards.json`]: JSON.stringify(cards) });
+    expect(await files.libraryCards!()).toEqual(cards);
+  });
+
+  it('without cards.json it gives none, so the library is indexed as on desktop', async () => {
+    const { files } = net();
+    expect(await files.libraryCards!()).toEqual({});
+  });
+});

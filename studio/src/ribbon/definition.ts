@@ -1,4 +1,3 @@
-import { RENDER_PRESETS } from '../photoreal/presets';
 import type { StudioIcon } from '../shell/icons';
 
 export const SOON = 'Coming soon';
@@ -35,6 +34,7 @@ export type ViewAction =
   | 'costClearAssign'
   | 'costColor'
   // modo Schedule
+  | 'schNewSchedule'
   | 'schNew'
   | 'schEdit'
   | 'schDelete'
@@ -243,11 +243,6 @@ export const RIBBON: RibbonTab[] = [
             menu: [{ value: 'off', label: 'Off' }, { value: 'outline', label: 'Outline' }, { value: 'plane', label: 'Plane' },
               { value: 'selected', label: 'Selected' }],
           },
-          {
-            id: 'vis-detalle', label: 'Detail', icon: 'detail', action: 'lod',
-            menu: [{ value: '-1', label: 'Refined' }, { value: '0', label: 'Original' }, { value: '1', label: 'LOD 1' },
-              { value: '2', label: 'LOD 2' }],
-          },
         ],
       },
       {
@@ -256,11 +251,6 @@ export const RIBBON: RibbonTab[] = [
           { id: 'vis-encuadrar', label: 'Fit to View', icon: 'fit', action: 'fit' },
           { id: 'vis-recorrido', label: 'Walk', icon: 'walk', action: 'walk', toggle: true },
           { id: 'vis-captura', label: 'Screenshot', icon: 'camera', action: 'screenshot' },
-          {
-            id: 'vis-render', label: 'Render', icon: 'image', action: 'render',
-            menu: RENDER_PRESETS.map((p) => ({ value: p.id, label: p.name })),
-          },
-          { id: 'vis-render-ajustes', label: 'Render Settings', icon: 'settings', action: 'renderSettings' },
         ],
       },
     ],

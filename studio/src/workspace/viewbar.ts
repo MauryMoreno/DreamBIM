@@ -1,4 +1,7 @@
+import type * as THREE from 'three';
 import type { ViewRef } from '../browser/views';
+import { RENDER_PRESETS } from '../photoreal/presets';
+import { loadRenderPrefs } from '../photoreal/prefs';
 import type { VisualStyle } from '../render/styles';
 import { SOON } from '../ribbon/definition';
 import { toggleRadioMenu } from '../shell/radiomenu';
@@ -7,16 +10,36 @@ import type { WorkspaceContext } from './context';
 import { el } from './layout';
 import { svgIcon, type StudioIcon } from '../shell/icons';
 import type { ViewTabs } from './viewtabs';
+import { mountPegman } from './pegman';
+import type { ViewAction } from '../ribbon/definition';
+
+/** Detail ▾: detail levels of the meshes that carry `studio::lod`. */
+const LOD_LEVELS = [
+  { value: '-1', label: 'Refined' },
+  { value: '0', label: 'Original' },
+  { value: '1', label: 'LOD 1' },
+  { value: '2', label: 'LOD 2' },
+];
+/** Last entry of Render ▾: opens the settings instead of rendering. */
+const RENDER_SETTINGS = '__settings';
 
 export interface ViewbarDeps {
   tabs: ViewTabs;
   planCut(v: ViewRef): number;
+  /** Runs a view action (the ones the ribbon also runs): lod, render, renderSettings. */
+  action(a: ViewAction, value?: string): void;
+  /** Walk from the centre of the view (pegman click). */
+  toggleWalk(): void;
+  /** Walk standing on a floor point (pegman drop). */
+  walkAt(at: THREE.Vector3): void;
 }
 
 export interface ViewbarController {
   setToggle(t: Toggle, on: boolean): void;
   /** The Visual Style button carries the icon of the active view's style (like Revit). */
   showStyleIcon(style: VisualStyle): void;
+  /** Hides the pegman while walking. */
+  syncWalk(): void;
 }
 
 export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarController {
@@ -53,13 +76,42 @@ export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarC
   };
   styleBtn.setAttribute('aria-haspopup', 'menu');
   shadowsBtn.setAttribute('aria-pressed', 'false');
+
+  // Detail ▾: the level of detail is the same for every view
+  let lod = '0';
+  const detailBtn = vbButton('detail', 'Detail Level', () => {
+    toggleRadioMenu(detailBtn, LOD_LEVELS, lod, (v) => {
+      lod = v;
+      deps.action('lod', v);
+    }, { above: true });
+  });
+  detailBtn.setAttribute('aria-haspopup', 'menu');
+
+  // Render ▾: choosing a type renders the view with it (and it becomes the default); the last entry opens the settings
+  const renderBtn = vbButton('image', 'Render', () => {
+    const options = [
+      ...RENDER_PRESETS.map((p) => ({ value: p.id, label: p.name })),
+      { value: RENDER_SETTINGS, label: 'Render Settings…' },
+    ];
+    toggleRadioMenu(renderBtn, options, loadRenderPrefs().preset, (v) => {
+      if (v === RENDER_SETTINGS) deps.action('renderSettings');
+      else deps.action('render', v);
+    }, { above: true });
+  });
+  renderBtn.setAttribute('aria-haspopup', 'menu');
+
   layout.viewbar.append(
     scale,
     el('span', 'ws-vb-sep'),
     styleBtn,
     shadowsBtn,
-    vbButton('detail', 'Detail Level'),
+    detailBtn,
+    el('span', 'ws-vb-sep'),
+    renderBtn,
   );
+  // pegman: drag it onto a floor of the view to walk there
+  const pegman = mountPegman(layout.viewbar, viewer, { toggleWalk: () => deps.toggleWalk(), walkAt: (at) => deps.walkAt(at) });
+  layout.viewbar.append(el('span', 'ws-vb-sep'));
 
   function setToggle(t: Toggle, on: boolean): void {
     state.toggles[t] = on;
@@ -77,5 +129,5 @@ export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarC
     }
   }
 
-  return { setToggle, showStyleIcon };
+  return { setToggle, showStyleIcon, syncWalk: () => pegman.sync() };
 }

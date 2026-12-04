@@ -62,4 +62,14 @@ describe('platform/downloads', () => {
     vi.advanceTimersByTime(SAVE_SETTLE_MS);
     expect(saved).toEqual(['Modelo.ifcx']);
   });
+
+  it('keep (an .ifcx converted from an .ifc) stays in memory and is not downloaded', async () => {
+    const saved: string[] = [];
+    const files = webFiles({ base: 'https://demo.test/', save: (name) => saved.push(name) });
+    await files.keep!('/local/Casa.ifcx', '{"header":{}}');
+    vi.advanceTimersByTime(SAVE_SETTLE_MS);
+    expect(saved).toEqual([]);
+    expect(await files.readText('/local/Casa.ifcx')).toBe('{"header":{}}');
+    expect((await files.listAll('/local')).map((e) => e.name)).toEqual(['Casa.ifcx']);
+  });
 });

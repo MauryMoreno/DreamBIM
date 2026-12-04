@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import type { IfcxFile } from '../src/ifcx/types';
 import { schemaWarnings } from '../src/model/validate';
 import {
-  daysOfIso, isoDays, K_NAME, K_PRODUCTS, K_SEQUENCE, K_TASK, K_TASK_TIME, K_WORK_CALENDAR, scheduleFromFile, scheduleRoot, scheduleToFile, taskPath,
+  daysOfIso, isoDays, K_BASELINE, K_NAME, K_NOT_BEFORE, K_PRODUCTS, K_RULE, K_SEQUENCE, K_TASK, K_TASK_TIME, K_WORK_CALENDAR,
+  LEGACY_SCHEDULE_KEYS, SCHEDULE_SCHEMAS, scheduleFromFile, scheduleRoot, scheduleToFile, taskPath,
 } from '../src/schedule/nodes';
 import { fs, type ScheduleState, type Task } from '../src/schedule/state';
 
@@ -23,8 +24,28 @@ const STATE: ScheduleState = {
     T('tk-5', { name: 'Estructura terminada', duration: 0, deps: [fs('tk-3')], start: '2026-11-09' }),
   ],
 };
-const file = () => scheduleToFile(STATE, { root: 'ws-1', title: 'S-0001' });
+const file = () => scheduleToFile(STATE, { root: 'ws-1', title: 'Casa' });
 const node = (f: IfcxFile, path: string) => f.data.find((n) => n.path === path)!;
+
+/** The same file with the Spanish keys and copy of previous versions. */
+function spanish(f: IfcxFile): IfcxFile {
+  const keyOf = Object.fromEntries(Object.entries(LEGACY_SCHEDULE_KEYS).map(([k, v]) => [k, v]));
+  return {
+    ...f,
+    data: f.data.map((n) => {
+      const attributes: Record<string, unknown> = { ...n.attributes };
+      for (const [english, spanish] of Object.entries(keyOf)) {
+        if (attributes[english] === undefined) continue;
+        const value = attributes[english];
+        delete attributes[english];
+        attributes[spanish] = english === K_BASELINE
+          ? { inicio: (value as { start: string }).start, fin: (value as { end: string }).end }
+          : value;
+      }
+      return { ...n, attributes };
+    }),
+  };
+}
 
 describe('cronograma como IFCx', () => {
   it('ida y vuelta conserva calendario y tareas', () => {
@@ -37,13 +58,40 @@ describe('cronograma como IFCx', () => {
     expect(scheduleRoot(f)).toBe('ws-1');
     expect(cls('ws-1')).toBe('IfcWorkSchedule');
     expect(node(f, 'ws-1').children).toEqual({
-      Calendario: 'ws-1-calendario', Cimentacion: 'ws-1-fase-Cimentacion', Estructura: 'ws-1-fase-Estructura', 'tk-4': 'ws-1-tk-4', 'tk-5': 'ws-1-tk-5',
+      Calendar: 'ws-1-calendar', Cimentacion: 'ws-1-phase-Cimentacion', Estructura: 'ws-1-phase-Estructura', 'tk-4': 'ws-1-tk-4', 'tk-5': 'ws-1-tk-5',
     });
-    expect(cls('ws-1-calendario')).toBe('IfcWorkCalendar');
-    expect(node(f, 'ws-1-calendario').attributes![K_WORK_CALENDAR]).toEqual({ WorkingDays: [1, 2, 3, 4, 5, 7], Holidays: ['2026-12-25'] });
-    expect(node(f, 'ws-1-fase-Estructura').children).toEqual({ 'tk-2': 'ws-1-tk-2', 'tk-3': 'ws-1-tk-3' });
-    expect(node(f, 'ws-1-fase-Estructura').attributes![K_NAME]).toBe('Estructura');
+    expect(cls('ws-1-calendar')).toBe('IfcWorkCalendar');
+    expect(node(f, 'ws-1-calendar').attributes![K_WORK_CALENDAR]).toEqual({ WorkingDays: [1, 2, 3, 4, 5, 7], Holidays: ['2026-12-25'] });
+    expect(node(f, 'ws-1-phase-Estructura').children).toEqual({ 'tk-2': 'ws-1-tk-2', 'tk-3': 'ws-1-tk-3' });
+    expect(node(f, 'ws-1-phase-Estructura').attributes![K_NAME]).toBe('Estructura');
     expect(cls(taskPath('ws-1', 'tk-1'))).toBe('IfcTask');
+  });
+
+  it('writes the English copy, paths, header and keys', () => {
+    const f = file();
+    expect(node(f, 'ws-1').attributes![K_NAME]).toBe('Casa — Schedule');
+    expect(node(f, 'ws-1-calendar').attributes![K_NAME]).toBe('Work calendar');
+    expect(f.header.id).toBe('Casa.work-schedule');
+    expect(node(f, 'ws-1-tk-1').attributes![K_BASELINE]).toEqual({ start: '2026-11-02', end: '2026-11-06' });
+    expect(node(f, 'ws-1-tk-1').attributes![K_NOT_BEFORE]).toBe('2026-11-02');
+    expect(node(f, 'ws-1-tk-2').attributes![K_RULE]).toEqual({ storey: 'Level 1', cls: 'IfcColumn' });
+    const written = f.data.flatMap((n) => Object.keys(n.attributes ?? {}));
+    expect(written.some((k) => k.startsWith('prj::cronograma::'))).toBe(false);
+    expect(SCHEDULE_SCHEMAS[K_BASELINE]).toBeDefined();
+    expect(SCHEDULE_SCHEMAS[K_RULE]).toBeDefined();
+    expect(SCHEDULE_SCHEMAS[K_NOT_BEFORE]).toBeDefined();
+  });
+
+  it('reads the Spanish keys of previous versions as the same state', () => {
+    const english = file();
+    expect(scheduleFromFile(spanish(english))).toEqual(scheduleFromFile(english));
+  });
+
+  it('a node with both notBefore keys takes the English one', () => {
+    const f = file();
+    const task = node(f, 'ws-1-tk-1');
+    task.attributes![LEGACY_SCHEDULE_KEYS[K_NOT_BEFORE]] = '2026-12-01';
+    expect(scheduleFromFile(f)!.state.tasks[0].start).toBe('2026-11-02');
   });
 
   it('escribe tiempos, secuencia, productos y tipo con los nombres de IFC 4.3', () => {
@@ -64,7 +112,7 @@ describe('cronograma como IFCx', () => {
     expect(schemaWarnings([...std, file()])).toEqual([]);
   });
 
-  it('lee un IfcWorkSchedule de otra herramienta: sin noAntesDe ni Identification, con duraciones en horas', () => {
+  it('lee un IfcWorkSchedule de otra herramienta: sin notBefore ni Identification, con duraciones en horas', () => {
     const f: IfcxFile = {
       header: { id: 'x', ifcxVersion: 'ifcx_alpha', dataVersion: '1', author: '', timestamp: '' },
       imports: [],

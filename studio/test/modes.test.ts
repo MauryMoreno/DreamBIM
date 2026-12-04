@@ -9,10 +9,12 @@ describe('definition of modes', () => {
     expect(MODES.map((m) => m.label)).toEqual(['Model', 'Materials', 'Costs', 'Schedule']);
     expect(MODES[0].ribbon).toBe(RIBBON);
   });
-  it('Schedule has its buttons: tasks, elements, Future, critical path, baseline, exchange and calendar', () => {
+  it('Schedule has its buttons: New Schedule, tasks, elements, Future, critical path, baseline, exchange and calendar', () => {
+    const tab = MODES[3].ribbon[0];
+    expect(tab.groups[0].label).toBe('File');
     const buttons = MODES[3].ribbon.flatMap((t) => t.groups.flatMap((g) => g.buttons));
     expect(buttons.map((b) => b.action)).toEqual([
-      'schNew', 'schEdit', 'schDelete', 'schLink', 'schByLevel', 'schFuture', 'schCritical', 'schBaseline', 'schImport', 'schExport', 'schCalendar',
+      'schNewSchedule', 'schNew', 'schEdit', 'schDelete', 'schLink', 'schByLevel', 'schFuture', 'schCritical', 'schBaseline', 'schImport', 'schExport', 'schCalendar',
     ]);
     expect(buttons.find((b) => b.action === 'schCritical')!.toggle).toBe(true);
     expect(buttons.find((b) => b.action === 'schFuture')!.menu!.map((o) => o.value)).toEqual(['hidden', 'ghost']);

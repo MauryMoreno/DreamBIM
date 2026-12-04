@@ -39,6 +39,22 @@ execSync('npm run build:web', { stdio: 'inherit' });
 execSync('npm run sample:web', { stdio: 'inherit' });
 execSync('npm run addin:web', { stdio: 'inherit' });
 
+// IFC -> IFCX conversion service (deploy/converter.yaml, npm run deploy:converter): Import IFC… reads its endpoint
+// from converter.json. Without the stack the demo still deploys and Import IFC… says the service is not available.
+const CONVERTER_STACK = process.env.CONVERTER_STACK_NAME ?? 'ifcx-converter';
+let signUrl: string | undefined;
+try {
+  signUrl = aws('cloudformation', 'describe-stacks', '--stack-name', CONVERTER_STACK, '--query', "Stacks[0].Outputs[?OutputKey=='SignUrl'].OutputValue", '--output', 'text').trim();
+} catch {
+  /* no stack */
+}
+if (signUrl && signUrl.startsWith('https://')) {
+  writeFileSync(join('dist', 'converter.json'), JSON.stringify({ signUrl }));
+  console.log(`IFC converter ${signUrl}`);
+} else {
+  console.warn(`IFC converter: stack ${CONVERTER_STACK} not found; Import IFC… will not be available (npm run deploy:converter)`);
+}
+
 const files = walk('dist').map((f) => relative('dist', f).split(sep).join('/'));
 const sizes = Object.fromEntries(files.map((f) => [f, statSync(join('dist', f)).size]));
 const { groups, precompress, unknown } = uploadPlan(files, sizes);
@@ -62,5 +78,5 @@ try {
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
-aws('cloudfront', 'create-invalidation', '--distribution-id', distribution, '--paths', '/index.html', `/${encodeURI(SAMPLE_DIR)}/*`, '/descargas/*', '/ocr/*', '/builtbot/*', '/devlog', '/devlog/*');
+aws('cloudfront', 'create-invalidation', '--distribution-id', distribution, '--paths', '/index.html', `/${encodeURI(SAMPLE_DIR)}/*`, '/descargas/*', '/ocr/*', '/builtbot/*', '/devlog', '/devlog/*', '/converter.json');
 console.log(`\nDeployed: ${outputs.SiteUrl ?? `https://${domain}/`}`);

@@ -5,6 +5,7 @@ import { askCalendar } from './calendardialog';
 import { mergeImported, parseScheduleFile, toMspdi } from './exchange';
 import { schedule, tasksByLevel, wouldLoop } from './plan';
 import { nextTaskId, type Task } from './state';
+import { newSchedule as createSchedule } from './newschedule';
 import { askTask } from './taskdialog';
 import { installState } from './mode/state';
 import { installPaths } from './mode/paths';
@@ -45,6 +46,21 @@ export function createScheduleMode(d: ScheduleModeDeps): ScheduleMode {
       ctx.apply4D();
     },
     refresh: ctx.refresh,
+    async newSchedule() {
+      const at = d.model()?.path;
+      if (!ctx.editable || !at || d.actions.isScheduleDoc?.()) return;
+      try {
+        const got = await createSchedule(at, {
+          exists: (p) => d.actions.existsFile?.(p) ?? Promise.resolve(false),
+          write: (p, text) => d.actions.writeFile?.(p, text) ?? Promise.resolve(),
+          open: (p) => d.actions.openDocument?.(p) ?? Promise.resolve(),
+          confirm: d.actions.confirm,
+        });
+        if (got === 'created') d.toast('Schedule created', 'info');
+      } catch (e) {
+        d.toast(`Could not create the schedule: ${e instanceof Error ? e.message : String(e)}`, 'error');
+      }
+    },
     selectionChanged(path) {
       if (!ctx.active) return;
       if (ctx.picking) {

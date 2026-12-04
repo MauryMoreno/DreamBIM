@@ -17,6 +17,7 @@ export function desktopFiles(): Files {
     readText: (path) => call<string>('read_text_file', { path }),
     // the command answers with a raw IPC response, which arrives as an ArrayBuffer (not a JSON array of numbers)
     readBinary: async (path) => new Uint8Array(await call<ArrayBuffer>('read_binary_file', { path })),
+    readIfcxBytes: async (path) => new Uint8Array(await call<ArrayBuffer>('read_ifcx_bytes', { path })),
     writeText: (path, contents) => call<void>('write_text_file', { path, contents }),
     copyFile: (src, dest, root) => call<void>('store_document', { src, dest, root }),
     openExternal: (path) => call<void>('open_document', { path }),
@@ -25,6 +26,7 @@ export function desktopFiles(): Files {
     exists: (path) => call<boolean>('path_exists', { path }),
     mtime: (path) => call<number | null>('file_mtime', { path }),
     listDir: (dir) => call<FileEntry[]>('list_library', { dir }),
+    scanLibrary: (dir) => call<{ files: FileEntry[]; errors: string[] }>('scan_library', { dir }),
     search: (dir, query, limit) => call<FileEntry[]>('search_library', { dir, query, limit }),
     pickOpen: (filters: PickFilter[]) => call<string | null>('pick_open_file', { filters }),
     pickSave: (suggested: string, filters: PickFilter[]) => call<string | null>('pick_save_path', { suggested, filters }),

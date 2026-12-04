@@ -8,6 +8,8 @@ export const NOT_EDITABLE = 'Only models created in Dream BIM can be edited';
 
 export interface FileMenuActions {
   onOpen(): void;
+  /** Import IFC… (web demo); without this the command shows "Coming soon". */
+  onImportIfc?(): void;
   onSave(): void;
   onSaveAs(): void;
   /** Whether Save and Save As… are active (queried when the menu opens). By default, yes. */
@@ -72,7 +74,7 @@ export function mountFileMenu(anchor: HTMLElement, a: FileMenuActions): void {
   commands.append(
     command('Open…', 'open', () => a.onOpen()),
     ...saveItems,
-    command('Import IFC…', 'file'),
+    command('Import IFC…', 'file', a.onImportIfc ? () => a.onImportIfc?.() : undefined),
     command('Close', 'close', () => a.onClose()),
     themeSection,
     spacer,

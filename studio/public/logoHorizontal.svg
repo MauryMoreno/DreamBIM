@@ -44,82 +44,41 @@
      fit-margin-bottom="20" />
   <title
      id="title1">Dream BIM</title>
-  <!-- Luna creciente -->
-  <path
-     d="M 1154.4086,21.748046 C 1040.2232,11.523027 926.84378,48.059497 842.08034,122.39581 c -84.76343,74.33632 -133.0692,179.59553 -133.0692,289.9597 0,110.36416 40.56617,203.91876 133.0692,289.9597 82.45941,76.69894 342.06756,127.31867 474.66976,-54.53487 -299.9146,105.20985 -477.22004,-51.31304 -477.22004,-235.42483 0,-184.11179 129.57254,-344.846604 314.87854,-390.607464 z"
-     id="path1"
-     sodipodi:nodetypes="cssscsc"
-     style="stroke-width:0.859978" />
-  <!-- GrÃƒÂºa torre -->
-  <g
-     id="g13"
-     transform="matrix(0.87662784,0,0,0.84364463,663.49745,-13.685028)">
-    <!-- Contrapeso -->
-    <path
-       d="m 299.26126,465.71171 c 9.45918,-22.02891 108.63063,-50.32432 108.63063,-50.32432 L 406,580 c -0.13025,11.33258 -6,17 -18,17 h -80 c -6.66667,0 -10,-3.33333 -10,-10 0,0 -4.54796,-107.75953 1.26126,-121.28829 z"
-       id="path2"
-       sodipodi:nodetypes="scssscs" />
-    <rect
-       x="401"
-       y="502"
-       width="45"
-       height="76"
-       rx="3"
-       id="rect2" />
-    <!-- Cubierta / pluma superior -->
-    <!-- Pluma horizontal -->
-    <path
-       d="M 615.76577,508.78378 C 620.81596,500.27186 905.03968,530.91459 908,540 c 2.96032,9.08541 -0.2095,28.90205 -6,35.58069 -5.7905,6.67865 -291.55013,14.35883 -292.61705,2.22472 -1.06692,-12.1341 1.33263,-60.50971 6.38282,-69.02163 z"
-       id="path4"
-       sodipodi:nodetypes="zzzzz" />
-    <!-- MÃƒÂ¡stil -->
-    <path
-       d="m 458,610 h 26 l -12,242 h -32 z"
-       id="path5" />
-    <path
-       d="m 580,610 h 26 l 30,242 h -30 z"
-       id="path6" />
-    <g
-       fill="none"
-       stroke="currentColor"
-       stroke-width="14"
-       stroke-linecap="round"
-       id="g10" />
-    <!-- Cabina -->
-    <path
-       fill-rule="evenodd"
-       d="m 458,440 c 0,-14.66667 7.33333,-22 22,-22 h 68 c 13.33333,0 24,5.33333 32,16 l 22,66 c 1.84725,30.87272 -4.10656,63.81154 -6,96 -1.33333,14.66667 -9.33333,22 -24,22 h -92 c -14.66667,0 -22,-7.33333 -22,-22 z m 52,12 h 38 c 10.66667,0 18.33333,4.66667 23,14 l 13,40 c 4,8 1.33333,12 -8,12 h -64 c -10.66667,0 -16,-5.33333 -16,-16 v -34 c 0,-10.66667 4.66667,-16 14,-16 z"
-       id="path11"
-       sodipodi:nodetypes="ssscccssssssccsssss" />
-    <!-- Cable y gancho -->
-    <path
-       d="m 824,750 h 84 q 8,0 6,10 l -12,48 q -2,12 -14,12 h -44 q -12,0 -14,-12 l -12,-48 q -2,-10 6,-10 z"
-       id="path12" />
-    <path
-       d="m 866.72215,820.39101 c 0,27.65959 38.45505,44.84408 38.27785,74.60899 -0.16236,27.27252 -18.53916,45.20093 -45.11983,44.97807 C 833.2995,939.75521 812.16152,917.66877 813,895 c 0.83847,-22.66877 24.01195,-29.08059 24.01195,-29.08059"
-       fill="none"
-       stroke="currentColor"
-       stroke-width="26.6919"
-       stroke-linecap="round"
-       id="path13"
-       sodipodi:nodetypes="cszzc" />
-    <path
-       fill="none"
-       stroke="currentColor"
-       stroke-width="15"
-       d="M 865.58559,752.7928 870,539.63964 547.74775,354.23424 345.94595,447.56757"
-       id="path14"
-       sodipodi:nodetypes="cccc" />
-    <path
-       fill="none"
-       stroke="currentColor"
-       stroke-width="15"
-       stroke-linecap="round"
-       stroke-linejoin="round"
-       d="m 472.80173,620.21262 132.88512,87.40095 -141.35766,44.1464 145.37097,91.86018"
-       id="path15" />
+  <g id="icon" transform="translate(680.0,70.0) scale(2.5) translate(-26,4)">
+  <!-- Crescent moon -->
+  <path d="M 226.11,24.8 A 124.25,124.25 0 1 0 266.29,196.07 A 106.33,106.33 0 1 1 226.11,24.8 Z" />
+
+  <!-- The boom is cut by the cab silhouette grown by GAP, so the gap follows every curve of the cab -->
+  <mask id="cab-gap" maskUnits="userSpaceOnUse" x="26" y="-4" width="328" height="268">
+    <rect x="26" y="-4" width="328" height="268" fill="white" />
+    <path d="M 111,81 Q 111,72 120,71.77 L 179,70.23 Q 188,70 192.31,77.9 L 208.14,106.92 Q 212,114 213,122 L 213,122 Q 214,130 212.28,137.88 L 208.92,153.21 Q 207,162 198,162 L 120,162 Q 111,162 111,153 Z" fill="black" stroke="black" stroke-width="14" stroke-linejoin="round" />
+  </mask>
+
+  <!-- Boom: thin top chord + main beam with a rounded tip (both start inside the cab and are masked) -->
+  <g mask="url(#cab-gap)">
+    <path d="M 180,85 L 325,44" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
+    <path d="M 190,111 L 321,40 A 8,8 0 0 1 330,53 L 202,135 Z" />
   </g>
-  <!-- Swoosh inferior de la luna -->
+
+  <!-- Hoist cable, block and hook -->
+  <path d="M 324,50 V 192" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
+  <path d="M 309.76,191.9 Q 309,189 312,189 L 336,189 Q 339,189 338.24,191.9 L 333.76,209.1 Q 333,212 330,212 L 318,212 Q 315,212 314.24,209.1 Z" />
+  <path d="M 324,210 V 222 C 339,225 341,246 325,246 C 315,246 309,240 311,233" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Pedestal: collar, then a column that stops just short of the moon -->
+  <path d="M 122.63,167.9 Q 122,166 124,166 L 190,166 Q 192,166 191.37,167.9 L 189.63,173.1 Q 189,175 187,175 L 127,175 Q 125,175 124.37,173.1 Z" />
+  <path d="M 133,174 L 181,174 L 186.5,223.4 A 99.33,99.33 0 0 1 129,203.97 Z" />
+
+  <!-- Side panel -->
+  <path d="M 106,107 Q 106,104 103.4,105.49 L 94.6,110.51 Q 92,112 92,115 L 92,143 Q 92,146 94.52,147.62 L 103.48,153.38 Q 106,155 106,152 Z" />
+
+  <!-- Cab with windows cut out -->
+  <path fill-rule="evenodd" d="M 111,81 Q 111,72 120,71.77 L 179,70.23 Q 188,70 192.31,77.9 L 208.14,106.92 Q 212,114 213,122 L 213,122 Q 214,130 212.28,137.88 L 208.92,153.21 Q 207,162 198,162 L 120,162 Q 111,162 111,153 Z
+      M 119,83 Q 119,79 123,78.8 L 135,78.2 Q 139,78 139,82 L 139,126 Q 139,130 135.57,127.94 L 122.43,120.06 Q 119,118 119,114 Z
+      M 146,81 Q 146,78 149,78 L 163,78 Q 166,78 167,80.83 L 183,126.17 Q 184,129 183.44,131.95 L 180.56,147.05 Q 180,150 177,150 L 174,150 Q 171,150 168.34,148.62 L 148.66,138.38 Q 146,137 146,134 Z
+      M 173.98,80.83 Q 173,78 176,78 L 180,78 Q 183,78 184.45,80.63 L 202.55,113.37 Q 204,116 204.49,118.96 L 205.51,125.04 Q 206,128 203.01,127.81 L 192.99,127.19 Q 190,127 189.02,124.17 Z
+      M 189.35,135.93 Q 190,133 193,133 L 204,133 Q 207,133 206.35,135.93 L 203.65,148.07 Q 203,151 200,151 L 189,151 Q 186,151 186.65,148.07 Z" />
+  </g>
   <g
      id="text3"
      style="font-weight:bold;font-size:40.4499px;font-family:'Palatino Linotype';-inkscape-font-specification:'Palatino Linotype Bold';white-space:pre;shape-padding:0.139422;fill:currentColor;stroke-width:0;stroke-linecap:round;stroke-linejoin:round"

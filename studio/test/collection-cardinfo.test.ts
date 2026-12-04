@@ -72,9 +72,9 @@ describe('cardInfo', () => {
     const a = cardInfo(file([]), PATH, 'C:\\lib');
     expect(a.discipline).toBe('fontaneria');
     expect(a.typeFolder).toBe('fontaneria\\Elbow');
-    const b = cardInfo(file([]), '/lib/hvac/Grille/g.ifcx', '/lib');
-    expect(b.discipline).toBe('hvac');
-    expect(b.typeFolder).toBe('hvac/Grille');
+    const b = cardInfo(file([]), '/lib/MEP/Grille/g.ifcx', '/lib');
+    expect(b.discipline).toBe('MEP');
+    expect(b.typeFolder).toBe('MEP/Grille');
     expect(cardInfo(file([]), '/lib/g.ifcx', '/lib').discipline).toBe('');
   });
 

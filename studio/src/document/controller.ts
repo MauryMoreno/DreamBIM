@@ -145,6 +145,11 @@ export class DocumentController {
     return this.ctx.budget.isBudget();
   }
 
+  /** Is the open document itself the schedule file: a foreign IFCx whose own data has the IfcWorkSchedule root? */
+  isScheduleDoc(): boolean {
+    return this.ctx.scheduleDoc.isScheduleDoc();
+  }
+
   /** A history step on the file of the open foreign IFCx; Save writes it. */
   changeDocumentFile(label: string, change: (file: IfcxFile) => IfcxFile | string): Promise<boolean> {
     return this.ctx.budget.changeDocumentFile(label, change);

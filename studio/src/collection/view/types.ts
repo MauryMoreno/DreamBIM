@@ -3,9 +3,12 @@ import type { Viewer } from '../../render/viewer';
 import type { LibraryEntry } from '../../library/librarypanel';
 import type { Indexer, IndexerDeps } from '../indexer';
 import { type CardStore } from '../store';
+import type { ScanResult } from '../scan';
 
 export interface CollectionCallbacks {
   list(dir: string): Promise<LibraryEntry[]>;
+  /** The whole walk of the library in one call; without it the walk is done with `list`. */
+  scan?(dir: string): Promise<ScanResult>;
   /** Folder dialog; null if cancelled. */
   chooseFolder(): Promise<string | null>;
   onFolderChange(dir: string | null): void;

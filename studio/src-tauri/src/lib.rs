@@ -7,6 +7,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        // the Render panel calls BytePlus from here (capabilities limit it to that host): it is not subject to CORS
+        .plugin(tauri_plugin_http::init())
         .manage(assistant::bridge::Bridge::new())
         .setup(|app| {
             // the Assistant bridge emits events to the window; the Python process is not launched until the panel opens
@@ -30,6 +32,7 @@ pub fn run() {
             commands::files::write_text_file,
             commands::files::write_binary_file,
             commands::files::read_binary_file,
+            commands::files::read_ifcx_bytes,
             commands::documents::store_document,
             commands::documents::make_document_folder,
             commands::documents::open_document,
@@ -37,6 +40,7 @@ pub fn run() {
             commands::library::path_exists,
             commands::library::file_mtime,
             commands::library::list_library,
+            commands::library::scan_library,
             commands::library::search_library,
             commands::pickers::pick_open_file,
             commands::pickers::pick_save_path,

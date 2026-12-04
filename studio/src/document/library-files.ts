@@ -6,10 +6,11 @@ import { errorMessage, fileName } from '../model/open';
 import { NOT_EDITABLE } from '../ribbon/filemenu';
 import { BASE_URI, ForeignSession } from '../modeling/foreign';
 import type { ScheduleState } from '../schedule/state';
+import { scheduleDocFile, schedulePath } from '../schedule/newschedule';
 import { sidecarFor } from '../modeling/sidecars';
 import type { EditSession } from '../modeling/session';
 import type { DocumentContext } from './context';
-import { LibFile, LibSlot } from './shared';
+import { LibFile, LibSlot, SCHEDULE_LIB } from './shared';
 
 interface LibEdit {
   file: LibFile;
@@ -28,10 +29,22 @@ export class LibraryFilesService {
   async loadLibDoc<T>(slot: LibSlot<T>, s: EditSession | null, docPath: string | null, gen: number): Promise<boolean> {
     const k = slot.kind;
     const result = this.ctx.state.shown?.result;
-    const root = result?.provenance?.pathsWith(k.marker)[0];
-    if (result && root) {
-      const src = result.provenance.sourcesOf(root).find((x) => x.role === 'import' && x.location);
-      if (!src?.location) return false;
+    const roots = result?.provenance?.pathsWith(k.marker) ?? [];
+    // the document itself holds the schedule: its edits go to its own file, not to an import
+    if (result && s instanceof ForeignSession && docPath) {
+      const own = roots.find((root) => result.provenance.sourcesOf(root).some((x) => x.role === 'layer' && x.location === docPath));
+      if (own) {
+        const got = k.read(s.source);
+        if (got && gen === this.ctx.state.generation) {
+          slot.set(got.state);
+          slot.file = { location: docPath, uri: '', root: got.root, own: true };
+        }
+        return false;
+      }
+    }
+    for (const root of roots) {
+      const src = result!.provenance.sourcesOf(root).find((x) => x.role === 'import' && x.location);
+      if (!src?.location) continue;
       try {
         const file = await this.ensureLib(src.location);
         if (gen !== this.ctx.state.generation) return false;
@@ -55,14 +68,32 @@ export class LibraryFilesService {
       if (gen === this.ctx.state.generation) this.ctx.d.toast(`Could not read ${fileName(old)}: ${errorMessage(e)}`, 'error');
       return false;
     }
-    if (gen !== this.ctx.state.generation || k.legacy.isEmpty(state)) return false;
-    const edit = this.libEdit(slot, state);
-    if (typeof edit === 'string') return false;
-    this.applyLibEdit(slot, s, state, edit);
+    if (gen !== this.ctx.state.generation || k.legacy.isEmpty(state) || k !== SCHEDULE_LIB) return false;
+    const target = schedulePath(docPath);
+    const budget = `${docPath.replace(/\.ifcx$/i, '')}.budget.ifcx`;
+    let importUri = `./${fileName(docPath)}`;
+    try {
+      // a work-schedule document already there is the newer schedule: the old sidecar never overwrites it
+      if (await this.ctx.d.exists(target)) return false;
+      if (await this.ctx.d.exists(budget)) importUri = `./${fileName(budget)}`;
+    } catch {
+      // without the budget it imports the geometry
+    }
+    if (gen !== this.ctx.state.generation) return false;
+    const data = scheduleDocFile(docPath, importUri, state as ScheduleState);
+    // the document is written at once: the model no longer imports a schedule (its old sidecar is emptied on save)
+    if (this.ctx.d.writeText) {
+      try {
+        await this.ctx.d.writeText(target, JSON.stringify(data, null, 2));
+        this.ctx.state.libsSaved.set(target, data);
+      } catch {
+        // it stays in libs: Save writes it
+      }
+    }
+    this.ctx.state.libs = new Map(this.ctx.state.libs).set(target, data);
     s.dirty = true;
-    if (edit.addImport) await this.afterImportChange(s);
-    else this.ctx.d.ws.setDirty(true);
-    this.ctx.d.toast(`Moved the ${k.noun} from ${fileName(old)} to ${fileName(edit.file.location)}`, 'info');
+    this.ctx.d.ws.setDirty(true);
+    this.ctx.d.toast(`Moved the ${k.noun} from ${fileName(old)} to ${fileName(target)}`, 'info');
     return true;
   }
 
@@ -71,13 +102,9 @@ export class LibraryFilesService {
    * the import. An unsaved document cannot have a file next to it yet: it returns the reason.
    */
   private libEdit<T>(slot: LibSlot<T>, next: T): LibEdit | string {
+    const file = slot.file;
+    if (!file) return slot.kind.unsaved;
     const docPath = this.ctx.stack.docPath();
-    let file = slot.file;
-    if (!file) {
-      if (!docPath) return slot.kind.unsaved;
-      const uri = `${fileName(docPath).replace(/\.ifcx$/i, '')}${slot.kind.suffix}`;
-      file = { location: resolveUri(docPath, uri), uri, root: crypto.randomUUID() };
-    }
     const title = docPath ? fileName(docPath).replace(/\.ifcx$/i, '') : 'Model';
     const data = slot.kind.write(next, { root: file.root, title, previous: this.ctx.state.libs.get(file.location) ?? null });
     return { file, libs: new Map(this.ctx.state.libs).set(file.location, data), addImport: !this.importedUris().includes(file.uri) };
@@ -107,6 +134,7 @@ export class LibraryFilesService {
       return Promise.resolve(false);
     }
     if (this.ctx.lock.userLocked()) return Promise.resolve(false);
+    if (slot.file?.own) return this.changeOwn(slot, label, change);
     const gen = this.ctx.state.generation;
     return this.ctx.queue.enqueue(async () => {
       if (gen !== this.ctx.state.generation || this.ctx.state.current !== s) return false;
@@ -134,10 +162,39 @@ export class LibraryFilesService {
     });
   }
 
+  /** A change of the schedule document itself: a history step on the foreign file, like the budget's edits. */
+  private async changeOwn<T>(slot: LibSlot<T>, label: string, change: (v: T) => T | string): Promise<boolean> {
+    const file = slot.file!;
+    let made: T | null = null;
+    const ok = await this.ctx.materials.overChange(label, (overs) => {
+      const s = this.ctx.state.current;
+      if (!(s instanceof ForeignSession)) return NOT_EDITABLE;
+      const prev = slot.get();
+      const next = change(prev);
+      if (typeof next === 'string') return next;
+      if (next === prev) return overs;
+      // the schedule is named after its model (`S`), not after its file (`S.work-schedule`)
+      const title = s.path ? fileName(s.path).replace(/(\.work-schedule)?\.ifcx$/i, '') : 'Model';
+      const written = slot.kind.write(next, { root: file.root, title, previous: s.source });
+      made = next;
+      // the document keeps what it imports (geometry or budget): only its own data is regenerated
+      return { overs, source: { ...written, imports: s.source.imports?.length ? s.source.imports : (written.imports ?? []) } };
+    });
+    if (ok && made !== null) {
+      slot.set(made);
+      this.ctx.d.ws.dataChanged?.();
+    }
+    return ok;
+  }
+
   /** If the (relative) import of the library document points elsewhere from `docPath`, its file is written there. */
   relocateLibDoc<T>(slot: LibSlot<T>, docPath: string): void {
     const f = slot.file;
     if (!f) return;
+    if (f.own) {
+      slot.file = { ...f, location: docPath };
+      return;
+    }
     const location = resolveUri(docPath, f.uri);
     if (location === f.location) return;
     const data = slot.kind.write(slot.get(), { root: f.root, title: fileName(docPath).replace(/\.ifcx$/i, ''), previous: this.ctx.state.libs.get(f.location) ?? null });

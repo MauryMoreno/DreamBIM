@@ -49,6 +49,49 @@ The interface is that of `chatbot-revit/frontend`, which `npm run deploy:web` bu
 - `IFCX_CHATBOT_DIR` points to another `chatbot-revit` folder (by default, the sibling of `IFCx`).
 - The conversations and the key live only in each user's browser.
 
+## Import IFC (conversion service)
+
+The browser cannot run IfcOpenShell, so **Import IFC…** (Home and File, and **Open…** with an `.ifc`) sends the file
+to its own stack, `deploy/converter.yaml`:
+
+1. `POST` to the `sign` function (Function URL): it returns a presigned S3 POST (`.ifc` only, at most 300 MB) and
+   presigned GETs for the status and the result.
+2. The browser uploads the `.ifc` straight to S3 (`uploads/<job>/`). Lambda only accepts 6 MB per request.
+3. The upload starts the `convert` function: the container image of `converter/aws/Dockerfile`, which runs the same
+   converter as the CLI (3 GB memory by default, 15 min timeout). It writes `jobs/<job>/status.json` and the `.ifcx` (gzip),
+   and deletes the `.ifc`.
+4. The browser reads the status every 3 s, downloads the `.ifcx`, keeps it next to the `.ifc` in the tab's memory
+   (`/local/`) and opens it. "Save" downloads it.
+
+The bucket deletes every file after one day. A failed conversion is not retried; the status gives the reason.
+
+```bash
+cd studio
+npm run deploy:converter   # needs Docker running: image -> ECR -> stack ifcx-converter -> CSP of the web stack
+npm run deploy:web         # publishes converter.json with the endpoint
+```
+
+- `deploy:converter` creates the ECR repository `ifcx-converter` the first time (it keeps the last 3 images),
+  deploys the stack with the image by digest and passes its `ConnectOrigins` output to `web-demo.yaml`
+  (`ConverterOrigins`, added to `connect-src`).
+- `deploy:web` writes `dist/converter.json` from the `SignUrl` output. Without the stack the demo still deploys and
+  Import IFC… says the service is not available.
+- Parameters of `converter.yaml`: `MemoryMB` (default 3008, the most a new account allows; with a quota increase from AWS, up to 10240 for big models),
+  `MaxUploadMB` (300), `ConvertConcurrency` (0 = not reserved: an account with 10 concurrent executions cannot
+  reserve any) and `SiteOrigins` (CORS: the domain and the local dev/preview servers).
+- The endpoint has no accounts: anyone can convert. The account's concurrency limit and the 10 USD alert are the cap.
+  A conversion costs about 0.01–0.05 USD.
+- Logs: CloudWatch `/aws/lambda/ifcx-converter-convert` and `-sign`, 14 days.
+
+To try it locally against the deployed service, run `npm run dev:web` (the web mode on port 1420). Import IFC… only
+exists in the web mode: `npm run dev` and the desktop app do not connect to the internet, so there it shows
+"Coming soon". The dev server has no `converter.json`; it takes the endpoint from `VITE_IFC_CONVERTER_URL` in
+`studio/.env.local` (not in git), which `npm run deploy:converter` writes. Ports 1420 and 4173 (`vite preview`) are
+in the CORS list.
+
+To delete it: `aws cloudformation delete-stack --stack-name ifcx-converter` (empty the `ifcx-converter-jobs-<account>`
+bucket first) and `aws ecr delete-repository --repository-name ifcx-converter --force`.
+
 ## The Revit add-in
 
 The "Revit add-in…" button of Home downloads a zip with the add-in that exports `.ifcx` from Revit 2026.
@@ -77,6 +120,22 @@ in folders that are not listed, such as `02_COMPARTIDO/`) and their sibling sche
 The web library shows **all the folders** of `source`, also the empty ones (`03_PUBLISHED`, `04_ARCHIVE`…), as in the
 example project; hidden ones (`.builtbot`) and those of `skipFolders` are not shown. The folders of `fullFolders`
 (today `library`) are published whole, except `.antes-de-*` copies and `.py` scripts.
+
+## Render (BytePlus)
+
+The Render button (View tab) sends the current view and a prompt to Seedream on BytePlus ModelArk, with a key that
+each visitor types in the panel. BytePlus answers the CORS preflight without `Authorization` in
+`Access-Control-Allow-Headers`, so a browser cannot call it directly. The distribution forwards `api/v3/*` as is to
+`ark.ap-southeast.bytepluses.com` (no cache, `Authorization` and `Content-Type` forwarded). It is the same path
+BytePlus uses, so the page calls `/api/v3/images/generations` on its own origin and the CSP does not change. In
+`npm run dev:web`, the Vite proxy does the same. The desktop app calls BytePlus with the Tauri HTTP plugin.
+
+> **Warning: demo only, not for production.** The BytePlus key is stored in the visitor's browser (`localStorage`)
+> and passes through this distribution on its way to BytePlus. Anyone with access to that browser can read it, and the
+> passthrough does not check who calls it. Each visitor pays for their own renders with their own key.
+
+CloudFront waits at most 60 s for BytePlus (`OriginReadTimeout`). If Seedream takes longer, the request fails with a
+504; AWS can raise that limit through a quota request.
 
 ## Security headers
 

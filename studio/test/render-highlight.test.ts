@@ -112,4 +112,26 @@ describe('Highlights', () => {
     expect(hl.size).toBe(0);
     expect(hl.root.children.length).toBe(0);
   });
+
+  it('the copies draw the level of detail being drawn, also the ones already highlighted', () => {
+    const { meshes } = model(2);
+    const hl = new Highlights();
+    const b = new SceneBatches();
+    const refined = new THREE.SphereGeometry(1, 16, 8);
+    hl.set(meshes[0], new THREE.MeshStandardMaterial());
+    const copy = hl.root.children[0] as THREE.Mesh;
+    expect(copy.geometry).toBe(meshes[0].geometry);
+
+    // like the viewer on a level change: the batches draw the level and the highlights follow them
+    b.setDrawGeometries(new Map([[meshes[0], refined], [meshes[1], refined]]));
+    hl.setGeometryOf((m) => b.geometryOf(m));
+    expect(copy.geometry).toBe(refined);
+    hl.set(meshes[1], new THREE.MeshStandardMaterial());
+    expect((hl.root.children[1] as THREE.Mesh).geometry).toBe(refined);
+
+    // back to the original
+    b.setDrawGeometries(new Map());
+    hl.setGeometryOf((m) => b.geometryOf(m));
+    expect(copy.geometry).toBe(meshes[0].geometry);
+  });
 });

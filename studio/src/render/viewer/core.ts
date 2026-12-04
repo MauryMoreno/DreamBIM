@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { ComposedNode } from '../../ifcx/types';
-import { setTextureListener } from '../geometry';
+import { setTextureListener } from '../textures';
 
 /**
  * Objects and services the viewer subsystems share: the three.js scene, camera, renderer and orbit

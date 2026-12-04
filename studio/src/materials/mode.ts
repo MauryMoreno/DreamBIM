@@ -12,6 +12,11 @@ import { mountMaterialEditor } from './editorpanel';
 import { mountPartsPanel } from './partspanel';
 import { elementOfMesh, partsOf } from './parts';
 import { askRule } from './ruledialog';
+import { mountSplitter, setPaneSize } from '../workspace/splitter';
+
+/** Height of the Parts panel above Material, remembered on this machine. */
+const PARTS_HEIGHT = 'studio.materials.partsHeight';
+const PARTS_MIN = 80;
 import type { MaterialDef } from './state';
 import { mountUsagePanel } from './usagepanel';
 
@@ -115,7 +120,28 @@ export function createMaterialsMode(d: MaterialsModeDeps): MaterialsMode {
   partsHost.className = 'mat-parts-host';
   const editorHost = document.createElement('div');
   editorHost.className = 'mat-host';
-  hosts[1].append(partsHost, editorHost);
+  // Parts on top and Material below, with a splitter to share the height of the column
+  const split = document.createElement('div');
+  hosts[1].append(partsHost, split, editorHost);
+  mountSplitter(split, {
+    axis: 'y',
+    target: partsHost,
+    min: PARTS_MIN,
+    max: () => Math.max(PARTS_MIN, hosts[1].clientHeight - 160),
+    onResize: (px) => {
+      try {
+        localStorage.setItem(PARTS_HEIGHT, String(Math.round(px)));
+      } catch {
+        /* no storage: the default height is used next time */
+      }
+    },
+  });
+  try {
+    const saved = Number(localStorage.getItem(PARTS_HEIGHT));
+    if (saved >= PARTS_MIN) setPaneSize(partsHost, saved);
+  } catch {
+    /* no storage: the default height */
+  }
   const partsPanel = mountPartsPanel(partsHost, {
     onAssign: (paths, code) => assignParts(paths, code),
     onHover: (part) => d.viewer.select(part ?? activePart ?? d.selected()),

@@ -13,7 +13,6 @@ import { editPath } from '../src/composer/edits';
 import { K_ASSIGN_21 } from '../src/classification/state';
 import { K_DIFFUSE, K_MATERIAL } from '../src/materials/nodes';
 import { buildSystem, systemFromFile, type ClassSystemInfo, type ClassTableRef } from '../src/classification/system';
-import type { ScheduleState, Task } from '../src/schedule/state';
 
 class FakeWs implements DocWorkspace {
   models: LoadedModel[] = [];
@@ -27,7 +26,6 @@ class FakeWs implements DocWorkspace {
 
 const MODEL = 'C:/p/casa.ifcx';
 const COLORS = 'C:/p/casa.colors.ifcx';
-const CRONO = 'C:/p/casa.cronograma.ifcx';
 const LEGACY_MATERIALS = 'C:/p/casa.materials.ifcx';
 const LEGACY_CLASSIFICATION = 'C:/p/casa.classification.ifcx';
 const LIB = 'C:/p/lib.ifcx';
@@ -35,7 +33,6 @@ const TABLE = 'C:/p/omniclass-21.ifcx';
 const SHELL = '21-02 00 00';
 const INTERIORS = '21-03 00 00';
 const INFO: ClassSystemInfo = { id: 'omniclass-21', name: 'OmniClass', table: '21', title: 'Elements', edition: '2012', starter: false };
-const TASK: Task = { id: 'tk-1', name: 'Walls', phase: 'Structure', start: '2026-11-05', duration: 5, deps: [], rule: null, elements: [] };
 const RED = { color: '#ff0000', opacity: 1 };
 
 const header = (id: string) => ({ id, ifcxVersion: 'ifcx_alpha', dataVersion: '1', author: 'x', timestamp: 't' });
@@ -101,7 +98,7 @@ const wallPath = (ws: FakeWs): string => {
   return editPath(node, model.result);
 };
 
-/** Builds a document with a wall, a floor, a linked library and table, a material, a classification, a task and a colour. */
+/** Builds a document with a wall, a floor, a linked library and table, a material, a classification and a colour. */
 async function buildDocument(disk: Disk) {
   const { ctrl, ws, deps } = makeController(disk);
   await ctrl.newDocument();
@@ -114,8 +111,7 @@ async function buildDocument(disk: Disk) {
   const wall = wallPath(ws);
   expect(await ctrl.classify([wall], SHELL)).toBe(true);
   expect(await ctrl.assignMaterial([wall], 'Concrete')).toBe(true);
-  expect(await ctrl.save()).toBe(true); // a schedule or a colour needs the document to live on disk
-  expect(await ctrl.changeSchedule('New Task', (s: ScheduleState) => ({ ...s, tasks: [TASK] }))).toBe(true);
+  expect(await ctrl.save()).toBe(true); // a colour needs the document to live on disk
   expect(await ctrl.setColors([wall], RED, 'Set Color')).toBe(true);
   return { ctrl, ws, deps, wall };
 }
@@ -137,7 +133,7 @@ describe('document round trip', () => {
     disk.writes = [];
     expect(await first.ctrl.save()).toBe(true);
     const saved = new Map(disk.text);
-    expect([...saved.keys()].sort()).toEqual([COLORS, CRONO, LIB, MODEL, TABLE].sort());
+    expect([...saved.keys()].sort()).toEqual([COLORS, LIB, MODEL, TABLE].sort());
 
     const session = sessionFromFile(JSON.parse(disk.text.get(MODEL)!), MODEL)!;
     const model = await sessionModel(session);

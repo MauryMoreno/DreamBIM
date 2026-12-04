@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import type { ColorBy, CostsMode } from '../costs/types';
 import { sizeFor } from '../photoreal/byteplus';
 import { cameraMoved } from '../photoreal/camera';
@@ -39,6 +40,8 @@ export interface ViewActionsController {
   readonly actions: Record<ViewAction, ViewActionHandler>;
   action(a: ViewAction, pressed: boolean, value?: string): void;
   toggleWalk(): void;
+  /** Enters the walk standing on a floor point (the pegman drop). */
+  walkAt(at: THREE.Vector3): void;
   syncCostsRibbon(): void;
   scheduleFuture(): FutureStyle;
 }
@@ -63,6 +66,13 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
     ribbon.setPressed('walk', viewer.walking);
   }
 
+  function walkAt(at: THREE.Vector3): void {
+    if (viewer.walking) return;
+    deps.wall.stop();
+    viewer.enterWalk(at);
+    ribbon.setPressed('walk', viewer.walking);
+  }
+
   function screenshot(): void {
     const a = document.createElement('a');
     a.href = viewer.screenshot();
@@ -78,7 +88,6 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
   async function render(settings: boolean, preset?: string): Promise<void> {
     if (preset) {
       saveRenderPrefs({ ...loadRenderPrefs(), preset });
-      ribbon.setMenuValue('render', loadRenderPrefs().preset);
     }
     let url = '';
     try {
@@ -97,7 +106,6 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
     const start = () => {
       const p = loadRenderPrefs();
       const from = viewer.getCameraState();
-      ribbon.setMenuValue('render', p.preset); // the settings may have changed the default
       startRenderOverlay({
         host: ctx.layout.view,
         request: {
@@ -119,6 +127,7 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
   }
 
   const actions = {
+    schNewSchedule: () => void deps.modes().schedule?.newSchedule(),
     schNew: () => void deps.modes().schedule?.newTask(),
     schEdit: () => void deps.modes().schedule?.editTask(),
     schDelete: () => void deps.modes().schedule?.deleteTask(),
@@ -178,11 +187,10 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
       }
     },
     lod: (_pressed, value) => {
-      // View › Graphics › Detail ▾: detail level of the meshes that carry `studio::lod`
+      // view bar › Detail ▾: detail level of the meshes that carry `studio::lod`
       const level = Number(value);
       if (!Number.isInteger(level)) return;
       viewer.setLod({ enabled: true, force: level });
-      ribbon.setMenuValue('lod', String(level));
     },
   } satisfies Record<ViewAction, ViewActionHandler>;
 
@@ -190,6 +198,7 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
     actions,
     action: (a, pressed, value) => actions[a]?.(pressed, value),
     toggleWalk,
+    walkAt,
     syncCostsRibbon,
     scheduleFuture: () => scheduleFuture,
   };

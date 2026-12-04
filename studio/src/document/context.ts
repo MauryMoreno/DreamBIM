@@ -8,6 +8,7 @@ import { LibraryFilesService } from './library-files';
 import { SidecarsService } from './sidecars';
 import { MaterialsService } from './materials';
 import { BudgetService } from './budget';
+import { ScheduleDocService } from './scheduledoc';
 import { ClassificationService } from './classification';
 import { SaveService } from './save';
 import { StackService } from './stack';
@@ -32,6 +33,7 @@ export interface DocumentContext {
   readonly sidecars: SidecarsService;
   readonly materials: MaterialsService;
   readonly budget: BudgetService;
+  readonly scheduleDoc: ScheduleDocService;
   readonly classification: ClassificationService;
   readonly saver: SaveService;
   readonly stack: StackService;
@@ -55,6 +57,7 @@ export function createDocumentContext(d: ControllerDeps): DocumentContext {
   ctx.sidecars = new SidecarsService(ctx);
   ctx.materials = new MaterialsService(ctx);
   ctx.budget = new BudgetService(ctx);
+  ctx.scheduleDoc = new ScheduleDocService(ctx);
   ctx.classification = new ClassificationService(ctx);
   ctx.saver = new SaveService(ctx);
   ctx.stack = new StackService(ctx);

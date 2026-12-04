@@ -143,7 +143,7 @@ describe('colores: abrir y guardar', () => {
   });
 });
 
-describe('Controller: the cost assignment is its own IFCx layer (`<model>.costos-asignacion.ifcx`) that the model', () => {
+describe('Controller: the cost assignment is its own IFCx layer (`<model>.cost-assignment.ifcx`) that the model', () => {
   it('con el bloqueo del usuario setColors falla; asAgent pasa y el flag no se queda puesto', async () => {
     const t = await openDoc();
     t.ctrl.setUserLock(true);

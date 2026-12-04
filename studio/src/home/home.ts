@@ -5,6 +5,8 @@ import { svgIcon, type StudioIcon } from '../shell/icons';
 export interface HomeActions {
   onOpen(): void;
   onNew(): void;
+  /** Import IFC… (web demo, with the conversion service); without this the button shows "Coming soon". */
+  onImportIfc?(): void;
   onOpenRecent(e: RecentEntry): void;
   onRemoveRecent(path: string): void;
   /** An example model (web demo). */
@@ -142,9 +144,12 @@ export function renderHome(root: HTMLElement, recents: RecentItem[], a: HomeActi
   brand.appendChild(logo);
   side.appendChild(brand);
   side.appendChild(el('h2', 'home-heading', 'Models'));
-  const importIfc = sideButton('Import IFC…', 'file');
-  importIfc.disabled = true;
-  importIfc.title = 'Coming soon';
+  const onImport = a.onImportIfc;
+  const importIfc = sideButton('Import IFC…', 'file', onImport && (() => onImport()));
+  if (!onImport) {
+    importIfc.disabled = true;
+    importIfc.title = 'Coming soon';
+  } else importIfc.title = 'Converts an .ifc file to .ifcx and opens it';
   side.append(sideButton('Open…', 'open', () => a.onOpen()), sideButton('New…', 'cube3d', () => a.onNew()), importIfc);
   const addin = a.onRevitAddin;
   if (addin) side.append(sideButton('Revit add-in…', 'file', () => addin()));

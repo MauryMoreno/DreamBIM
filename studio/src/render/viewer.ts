@@ -90,6 +90,7 @@ export class Viewer {
       bbox: this.bbox,
       objects: this.core.objects,
       selected: () => this.appearanceSub.selectedPath,
+      selectedPaths: () => this.appearanceSub.selectedPaths,
       modelRoot: () => this.modelSub.root,
       explodeAmount: () => this.explodeSub.amount,
       resetExplode: () => this.setExplode(0),
@@ -135,6 +136,9 @@ export class Viewer {
       appearance: this.appearanceSub,
       explode: this.explodeSub,
       lod: this.lodSub,
+      renderer: this.core.renderer,
+      camera: this.core.camera,
+      scene: this.core.scene,
       armFirstFrame: () => this.loopSub.armFirstFrame(),
       exitWalk: () => this.cameraSub.exitWalk(),
       requestRender: () => this.requestRender(),
@@ -162,7 +166,13 @@ export class Viewer {
 
   // Model
 
-  setModel(root: ComposedNode | null): ModelStats { return this.modelSub.setModel(root); }
+  /**
+   * `progressive`: drawn at once without textures (flat IFC colours) and at the original level of
+   * detail; textures and the chosen level of detail arrive in the background (`whenDetailed`).
+   */
+  setModel(root: ComposedNode | null, opts: { progressive?: boolean } = {}): ModelStats { return this.modelSub.setModel(root, opts); }
+  /** Settles when the background part of the last progressive load ends (true if it was applied). */
+  whenDetailed(): Promise<boolean> { return this.modelSub.whenDetailed(); }
   /** Removes the model and frees its GPU resources (call before loading another one). */
   disposeModel() { this.modelSub.disposeModel(); }
   objectOf(path: string): THREE.Object3D | null { return this.modelSub.objectOf(path); }
@@ -260,8 +270,12 @@ export class Viewer {
   get walking() { return this.cameraSub.walking; }
   get walkLocked() { return this.cameraSub.walkLocked; }
   get walkFlying() { return this.cameraSub.walkFlying; }
-  /** Enters the walk, on foot over the floor being looked at (or the lowest one under the centre). */
-  enterWalk(): boolean { return this.cameraSub.enterWalk(); }
+  /** Enters the walk on foot: at `at` (a floor point) or over the floor being looked at. */
+  enterWalk(at?: THREE.Vector3): boolean { return this.cameraSub.enterWalk(at); }
+  /** Floor point under a screen point (only surfaces facing up), for dropping the pegman. */
+  walkFloorAt(clientX: number, clientY: number): THREE.Vector3 | null { return this.cameraSub.walkFloorAt(clientX, clientY); }
+  /** Previews the pegman drop point on the floor; null hides it. */
+  setWalkMarker(at: THREE.Vector3 | null) { this.cameraSub.setWalkMarker(at); }
   exitWalk() { this.cameraSub.exitWalk(); }
 
   // Grid and frame stats

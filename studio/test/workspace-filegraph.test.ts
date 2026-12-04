@@ -93,6 +93,13 @@ describe('mountFileGraph', () => {
     expect(view.setGraph).toHaveBeenCalledWith(graphs[1]);
   });
 
+  it('walks the document source the app gives, not the painted layer', () => {
+    const source = { ...ifcx(), imports: [{ uri: '../FED/Z-0001.ifcx' }] };
+    (ctx.opts as { fileGraphSource?: () => IfcxFile | null }).fileGraphSource = () => source;
+    ctl.shown();
+    expect(build.mock.calls[0][0]).toEqual({ file: source, path: 'C:/p/t.ifcx', name: 't.ifcx' });
+  });
+
   it('without a model it shows the empty state', async () => {
     state.model = null;
     ctl.shown();

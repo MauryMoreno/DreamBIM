@@ -3,7 +3,7 @@
 import type { ComposeResult } from '../ifcx/compose';
 import type { ComposedNode, ProvenanceSource } from '../ifcx/types';
 import { K_ASSIGN_21 } from './state';
-import { K_MEDICION, medicionOf, priceRefOf, tableKey, type Medicion, type PriceOrigin } from './system';
+import { K_MEASUREMENT, medicionOf, priceRefOf, tableKey, valueOf, type Medicion, type PriceOrigin } from './system';
 
 export const K_TABLE21 = tableKey('21');
 export const K_TABLE22 = tableKey('22');
@@ -45,7 +45,7 @@ export function classItems(result: ComposeResult): ClassItem[] {
       if (!attrs || !source || K_CLASS in attrs || !isObject(v) || typeof v.code !== 'string') continue;
       const id = `${table}:${v.code}`;
       if (out.has(id)) continue;
-      const medicion = medicionOf(attrs[K_MEDICION]);
+      const medicion = medicionOf(valueOf(attrs, K_MEASUREMENT));
       out.set(id, { path, table, code: v.code, name: typeof v.name === 'string' ? v.name : '', source, ...(medicion ? { medicion } : {}), ...priceRefOf(attrs) });
     }
   }

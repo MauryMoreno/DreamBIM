@@ -207,6 +207,11 @@ export function webFiles(deps: Partial<WebDeps> = {}): WebFiles {
       written.set(p, Date.now());
       downloads.add(p, text);
     },
+    async keep(path, text) {
+      const p = normalizePath(path);
+      memory.set(p, text);
+      written.set(p, Date.now());
+    },
     async copyFile(src, dest, root) {
       const p = destination(dest, root);
       if (memory.has(p)) throw new Error('A file with that name is already stored');
@@ -297,6 +302,15 @@ export function webFiles(deps: Partial<WebDeps> = {}): WebFiles {
         const thumb = idx.thumbnails?.[p];
         return [thumb ? { ...entryOf(e), thumbnail: urlOf(thumb) } : entryOf(e)];
       });
+    },
+    async libraryCards() {
+      // without the file (an old deploy, a network failure) the Collection indexes the library as on desktop
+      try {
+        const r = await doFetch(urlOf(`${SAMPLE_ROOT}/cards.json`));
+        return r.ok ? ((await r.json()) as Record<string, unknown>) : {};
+      } catch {
+        return {};
+      }
     },
   };
 }

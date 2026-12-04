@@ -41,6 +41,15 @@ describe('pantalla de inicio', () => {
     expect(a.onNew).toHaveBeenCalledOnce();
   });
 
+  it('with onImportIfc, Import IFC is active and calls the action', () => {
+    const a = { ...actions(), onImportIfc: vi.fn() };
+    renderHome(el, [], a);
+    const importIfc = btn('Import IFC…')!;
+    expect(importIfc.disabled).toBe(false);
+    importIfc.click();
+    expect(a.onImportIfc).toHaveBeenCalledOnce();
+  });
+
   it('it shows one card per recent, with a placeholder if there is no thumbnail', () => {
     const list = [entry('torre'), entry('casa', { thumbnail: 'data:image/png;base64,AAAA' })];
     renderHome(el, list, actions());

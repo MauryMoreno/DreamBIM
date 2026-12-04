@@ -3,13 +3,13 @@ import type { CardInfo } from '../src/collection/cardinfo';
 import { renderCard, renderErrorCard } from '../src/collection/card';
 
 const base = (over: Partial<CardInfo> = {}): CardInfo => ({
-  path: '/lib/hvac/Grille/g.ifcx',
+  path: '/lib/MEP/Grille/g.ifcx',
   name: 'Return Grille',
   ifcClass: 'IfcAirTerminal',
   reference: '16x4 Connection',
   description: 'Una rejilla',
-  discipline: 'hvac',
-  typeFolder: 'hvac/Grille',
+  discipline: 'MEP',
+  typeFolder: 'MEP/Grille',
   dims: { width: 1.4519, depth: 1.1176, height: 0.9335 },
   extra: [['Material', 'Steel']],
   meshes: 2,
@@ -69,7 +69,7 @@ describe('renderCard', () => {
   });
 
   it('el marco depende de la disciplina', () => {
-    expect(renderCard(base({ discipline: 'fontaneria' }), 'small').classList.contains('card-d-fontaneria')).toBe(true);
+    expect(renderCard(base({ discipline: 'MEP' }), 'small').classList.contains('card-d-mep')).toBe(true);
     expect(renderCard(base({ discipline: 'otra' }), 'small').classList.contains('card-d-other')).toBe(true);
     expect(renderCard(base({ discipline: '' }), 'small').classList.contains('card-d-other')).toBe(true);
   });
@@ -109,14 +109,14 @@ describe('renderCard', () => {
 
   it('las pastillas de tipo llevan disciplina y clase', () => {
     const c = renderCard(base(), 'small');
-    expect([...c.querySelectorAll('.card-pill')].map((p) => p.textContent)).toEqual(['HVAC', 'IfcAirTerminal']);
+    expect([...c.querySelectorAll('.card-pill')].map((p) => p.textContent)).toEqual(['MEP', 'IfcAirTerminal']);
   });
 
   it('the big one has the Location section with folder and file', () => {
     const c = renderCard(base(), 'small');
     const loc = c.querySelector<HTMLElement>('.card-loc')!;
-    expect(loc.textContent).toBe('hvac › Grille');
-    expect(loc.title).toBe('/lib/hvac/Grille/g.ifcx');
+    expect(loc.textContent).toBe('MEP › Grille');
+    expect(loc.title).toBe('/lib/MEP/Grille/g.ifcx');
   });
 
   it('extracts the parameters', () => {
@@ -127,8 +127,8 @@ describe('renderCard', () => {
   it('the refined level (-1) goes first; a mesh without it counts its original', () => {
     const c = renderCard(base(), 'large');
     const loc = c.querySelector('.card-location')!;
-    expect(loc.textContent).toContain('hvac › Grille');
-    expect(loc.textContent).toContain('/lib/hvac/Grille/g.ifcx');
+    expect(loc.textContent).toContain('MEP › Grille');
+    expect(loc.textContent).toContain('/lib/MEP/Grille/g.ifcx');
     expect(text(c, '.card-ref')).toBe('16x4 Connection');
   });
 

@@ -63,15 +63,27 @@ export async function resolveStack(layers: Layer[], fetcher: Fetcher = fetchIfcx
   const sources: ProvenanceSource[] = [];
   const imports: ResolvedStack['imports'] = [];
 
+  // every import of a file is requested at once (reading and parsing overlap); they are placed in order
+  const requested = new Map<string, Promise<IfcxFile>>();
+  const request = (where: string): Promise<IfcxFile> => {
+    let p = requested.get(where);
+    if (!p) {
+      requested.set(where, (p = fetcher(where)));
+      p.catch(() => {}); // awaited where it is placed; one never placed must not be an unhandled rejection
+    }
+    return p;
+  };
+
   const visit = async (file: IfcxFile, location: string | undefined) => {
-    for (const imp of file.imports ?? []) {
-      const where = locate ? locate(imp.uri, location) : imp.uri;
+    const list = (file.imports ?? []).map((imp) => ({ imp, where: locate ? locate(imp.uri, location) : imp.uri }));
+    for (const { imp, where } of list) if (!placed.has(where) && !localById.has(imp.uri)) request(where);
+    for (const { imp, where } of list) {
       if (placed.has(where)) continue;
       placed.add(where);
       let dep = localById.get(imp.uri);
       if (!dep) {
         try {
-          dep = await fetcher(where);
+          dep = await request(where);
           imports.push({ uri: where, ok: true });
         } catch (e) {
           imports.push({ uri: where, ok: false, error: (e as Error).message });

@@ -18,6 +18,10 @@
     "core:window:allow-destroy",
     "core:webview:allow-create-webview-window",
     "core:window:allow-set-focus",
-    "core:window:allow-unminimize"
+    "core:window:allow-unminimize",
+    {
+      "identifier": "http:default",
+      "allow": [{ "url": "https://ark.ap-southeast.bytepluses.com/*" }]
+    }
   ]
 }

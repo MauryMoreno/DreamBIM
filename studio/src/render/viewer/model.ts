@@ -9,6 +9,7 @@ import { accelerate } from '../pickaccel';
 import { StyleMaterials } from '../styles';
 import { isShown } from '../visibility';
 import { SceneBatches } from '../batches';
+import { startDetail, type DetailSwap } from './detail';
 import type { ViewerAppearance } from './appearance';
 import type { ViewerCore } from './core';
 import type { ViewerExplode } from './explode';
@@ -38,6 +39,10 @@ interface ModelPeers {
   readonly appearance: ViewerAppearance;
   readonly explode: ViewerExplode;
   readonly lod: ViewerLod;
+  /** Renderer and camera the progressive load uploads textures and compiles programs with. */
+  readonly renderer: THREE.WebGLRenderer;
+  readonly camera: THREE.Camera;
+  readonly scene: THREE.Scene;
   armFirstFrame(): void;
   exitWalk(): void;
   requestRender(): void;
@@ -59,12 +64,17 @@ export class ViewerModel {
   private edgeLookup = new Set<THREE.Object3D>();
   private edgesMoved = true;
   private focus: LevelFocus | null = null;
+  /** Bumped by every model change: a progressive load of an older model stops at its next slice. */
+  private generation = 0;
+  private detail: Promise<boolean> = Promise.resolve(false);
 
   constructor(private core: ViewerCore, private peers: ModelPeers) {
     this.extrasRoot.name = 'extras';
     this.edgeLines = new THREE.LineSegments(new THREE.BufferGeometry(), peers.appearance.edgeMaterial);
     this.edgeLines.name = 'edges';
     this.edgeLines.raycast = () => {}; // the meshes, not the edges, are selected
+    // hover and selection draw the level of detail being drawn, not the original mesh
+    peers.appearance.highlights.setGeometryOf((m) => this.batches.geometryOf(m));
   }
 
   get levelFocus(): LevelFocus | null {
@@ -75,7 +85,14 @@ export class ViewerModel {
     return (o) => isShown(o) && !this.peers.appearance.hasHighlight(o);
   }
 
-  setModel(root: ComposedNode | null): ModelStats {
+  /**
+   * Builds the model. `progressive`: it is drawn at once with flat stand-ins for the textured
+   * materials and at the original level of detail, and the textures, their UVs and the chosen level
+   * of detail arrive afterwards in the background (`whenDetailed`).
+   */
+  setModel(root: ComposedNode | null, opts: { progressive?: boolean } = {}): ModelStats {
+    const gen = ++this.generation;
+    const progressive = !!opts.progressive && !!root;
     this.root.clear();
     // what the previous model drew: the apply* syncs do nothing until the rebuild below
     this.batches.dispose();
@@ -92,7 +109,7 @@ export class ViewerModel {
 
     const stats: ModelStats = { nodes: 0, meshes: 0, curves: 0, points: 0, triangles: 0, failed: 0 };
     perfSpan('viewer.build', () => {
-      if (root) for (const c of root.children) this.build(c, this.root, stats);
+      if (root) for (const c of root.children) this.build(c, this.root, stats, progressive);
     });
 
     perfSpan('viewer.bounds', () => {
@@ -109,14 +126,38 @@ export class ViewerModel {
       this.peers.appearance.applyMaterials();
       this.peers.section.apply();
     });
+    const standIns = progressive ? this.drawnMeshes().filter((m) => m.userData.baseMaterial.userData.standIn) : [];
+    // the chosen level of detail survives a model change; a progressive load brings it with the detail
+    const deferLod = progressive && this.peers.lod.lodLevel !== 0;
     perfSpan('viewer.batches', () => {
-      this.batches.setDrawGeometries(this.peers.lod.lodGeometries()); // the chosen level of detail survives a model change
+      this.batches.setDrawGeometries(deferLod ? new Map() : this.peers.lod.lodGeometries());
       this.batches.rebuild(this.drawnMeshes(), this.isDrawn);
       this.buildMirrors();
     });
     if (this.peers.explode.amount) perfSpan('viewer.explode', () => this.peers.explode.apply());
     this.peers.armFirstFrame();
+    this.detail = standIns.length || deferLod
+      ? startDetail(standIns, this.peers, this.core.nodes, (swaps) => this.commitDetail(swaps), () => gen !== this.generation)
+      : Promise.resolve(false);
     return stats;
+  }
+
+  /** Settles when the background part of the last progressive load ends (true if it was applied). */
+  whenDetailed(): Promise<boolean> { return this.detail; }
+
+  /** Real materials and UV geometry in place of the stand-ins, and the chosen level of detail: one rebuild. */
+  private commitDetail(swaps: DetailSwap[]) {
+    perfSpan('viewer.detailCommit', () => {
+      for (const { mesh, material, geometry } of swaps) {
+        mesh.geometry = geometry;
+        mesh.material = mesh.userData.baseMaterial = material;
+      }
+      // without batches, the material pass below does not move instances that are rebuilt right after
+      this.batches.dispose();
+      this.peers.appearance.applyMaterials();
+      this.peers.section.apply(); // the new materials are clipped too
+      this.rebuildDraw(this.peers.lod.lodGeometries()); // also the edges and the highlighted copies
+    });
   }
 
   /**
@@ -126,6 +167,7 @@ export class ViewerModel {
    * the GPU again if another model reuses it.
    */
   disposeModel() {
+    this.generation++; // a progressive load in progress stops
     this.peers.exitWalk();
     const res = collectResources(this.root, this.peers.appearance.visibleMaterials());
     this.setModel(null);
@@ -153,6 +195,9 @@ export class ViewerModel {
     this.batches.setDrawGeometries(geometries);
     this.batches.rebuild(this.drawnMeshes(), this.isDrawn);
     this.buildMirrors();
+    this.markEdgesMoved(); // the edges follow the drawn geometry
+    this.peers.appearance.highlights.setGeometryOf((m) => this.batches.geometryOf(m)); // and so do the highlighted copies
+    this.peers.requestRender();
   }
 
   /** Drawn copies of curves and points (and of a mesh that does not fit in a batch), with their world matrix. */
@@ -160,7 +205,7 @@ export class ViewerModel {
     this.clearMirrors();
     for (const o of this.core.pickables) {
       if (o instanceof THREE.Mesh && this.batches.batchOf(o)) continue;
-      const m = mirrorOf(o);
+      const m = mirrorOf(o, o instanceof THREE.Mesh ? this.batches.geometryOf(o) : undefined);
       if (!m) continue;
       m.matrixAutoUpdate = false;
       m.raycast = () => {};
@@ -194,12 +239,12 @@ export class ViewerModel {
     }
   }
 
-  private build(node: ComposedNode, parent: THREE.Object3D, stats: ModelStats) {
+  private build(node: ComposedNode, parent: THREE.Object3D, stats: ModelStats, deferTextures: boolean) {
     stats.nodes++;
     const a = node.attributes;
     if (isInvisible(a)) return;
     const kind = geometryKind(a);
-    const built = kind ? tryBuildObject(node, kind) : null;
+    const built = kind ? tryBuildObject(node, kind, 0, { deferTextures }) : null;
     const obj = built ?? new THREE.Group();
     if (kind && !built) stats.failed++;
     else if (kind === 'mesh') {
@@ -226,7 +271,7 @@ export class ViewerModel {
     this.core.objects.set(node.path, obj);
     this.core.nodes.set(node.path, node);
     parent.add(obj);
-    for (const c of node.children) this.build(c, obj, stats);
+    for (const c of node.children) this.build(c, obj, stats, deferTextures);
   }
 
   /** three.js object of a node (by its composed path), or null when it is not drawn. */
@@ -295,7 +340,7 @@ export class ViewerModel {
     // same set and nobody moved: the fused geometry is still valid
     if (!this.edgesMoved && sameMeshes(meshes, this.edgeSet)) return;
     const old = this.edgeLines.geometry;
-    this.edgeLines.geometry = meshes.length ? mergeEdges(meshes) : new THREE.BufferGeometry();
+    this.edgeLines.geometry = meshes.length ? mergeEdges(meshes, (m) => this.batches.geometryOf(m)) : new THREE.BufferGeometry();
     old.dispose();
     this.edgeLines.visible = meshes.length > 0;
     this.edgeSet = meshes;
@@ -331,9 +376,9 @@ export class ViewerModel {
   }
 }
 
-/** Drawable copy (same geometry and material) of a curve, point cloud or mesh. */
-function mirrorOf(o: THREE.Object3D): THREE.Object3D | null {
-  const g = (o as THREE.Mesh).geometry;
+/** Drawable copy (same material; same geometry or, for a mesh, the one drawn in its place) of a curve, point cloud or mesh. */
+function mirrorOf(o: THREE.Object3D, drawn?: THREE.BufferGeometry): THREE.Object3D | null {
+  const g = drawn ?? (o as THREE.Mesh).geometry;
   const m = (o as THREE.Mesh).material;
   if (o instanceof THREE.LineSegments) return new THREE.LineSegments(g, m);
   if (o instanceof THREE.LineLoop) return new THREE.LineLoop(g, m);

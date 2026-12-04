@@ -17,6 +17,8 @@ export interface SplitterOptions {
   onCollapse?: () => void;
   /** Snap threshold in px (default `min / 2`); only valid with `onCollapse`. */
   collapseBelow?: number;
+  /** The size was changed by hand (a drag ended or an arrow key): to remember it. */
+  onResize?(px: number): void;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
@@ -66,7 +68,7 @@ export function mountSplitter(handle: HTMLElement, o: SplitterOptions): void {
       // On reopening the size from before the drag must come back, not the minimum it was clamped to.
       setPaneSize(o.target, start.size);
       o.onCollapse();
-    }
+    } else if (start) o.onResize?.(clamp(requested, o.min, start.max));
     start = null;
     handle.classList.remove('dragging');
     main?.classList.remove('is-dragging');
@@ -104,6 +106,8 @@ export function mountSplitter(handle: HTMLElement, o: SplitterOptions): void {
     const inc = horizontal ? 'ArrowDown' : o.after ? 'ArrowLeft' : 'ArrowRight';
     if (e.key !== dec && e.key !== inc) return;
     e.preventDefault();
-    setPaneSize(o.target, clamp(size() + (e.key === inc ? step : -step), o.min, maxOf()));
+    const next = clamp(size() + (e.key === inc ? step : -step), o.min, maxOf());
+    setPaneSize(o.target, next);
+    o.onResize?.(Math.round(next));
   });
 }

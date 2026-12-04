@@ -33,6 +33,8 @@ export interface ModelBindingDeps {
   modes: ModesHostController;
   /** Is the open document an already-saved budget? (New Budget needs a saved non-budget document.) */
   isBudget(): boolean;
+  /** Is the open document itself a schedule? (New Schedule needs a saved non-schedule document.) */
+  isScheduleDoc(): boolean;
   syncCostsRibbon(): void;
   setToggle(t: Toggle, on: boolean): void;
 }
@@ -165,6 +167,9 @@ export function mountModelBinding(ctx: WorkspaceContext, deps: ModelBindingDeps)
     // New Budget: only with a saved document that is not already a budget
     const budgetWhy = !state.model?.path ? 'Save the model first' : deps.isBudget() ? 'The open document is already a budget' : '';
     ribbon.setEnabled('costNewBudget', on && budgetWhy === '', !on ? NOT_EDITABLE : budgetWhy);
+    // New Schedule: only with a saved document that is not already a schedule
+    const scheduleWhy = !state.model?.path ? 'Save the model first' : deps.isScheduleDoc() ? 'The open document is already a schedule' : '';
+    ribbon.setEnabled('schNewSchedule', on && scheduleWhy === '', !on ? NOT_EDITABLE : scheduleWhy);
     for (const a of ['schNew', 'schEdit', 'schDelete', 'schLink', 'schByLevel', 'schCalendar', 'schBaseline', 'schImport'] as const) {
       ribbon.setEnabled(a, on, on ? '' : NOT_EDITABLE);
     }

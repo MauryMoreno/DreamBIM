@@ -35,7 +35,7 @@ export class ViewerLod {
   /**
    * Sets the level of detail of every mesh: `force` is the `studio::lod` level (0 = original, 1, 2…
    * = simplified, -1 = refined); each mesh uses the nearest one it has. It only changes what is
-   * drawn: selection, measurement and edges still work on the original mesh.
+   * drawn (and its edges): selection and measurement still work on the original mesh.
    */
   setLod(o: { enabled: boolean; force?: number }) {
     const level = o.enabled ? o.force ?? 0 : 0;

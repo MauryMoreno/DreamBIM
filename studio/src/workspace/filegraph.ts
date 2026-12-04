@@ -48,7 +48,8 @@ export function mountFileGraph(
       return;
     }
     view.setBuilding(0);
-    void build({ file: m.layer.file, path: m.path, name: m.name }, reader(g))
+    const file = ctx.opts.fileGraphSource?.() ?? m.layer.file;
+    void build({ file, path: m.path, name: m.name }, reader(g))
       .then((graph) => {
         if (g === gen) view.setGraph(graph); // a newer build already started: this result is stale
       })

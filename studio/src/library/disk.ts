@@ -98,14 +98,14 @@ export function saveMaterialsLibraryFile(path: string | null): void {
 }
 
 /**
- * The materials file of the library: the one the user chose or, if none, materials/materiales.test1.ifcx of the
- * library folder (inside a folder called library, or in its library subfolder). null without a folder.
+ * The materials file of the library: the one the user chose or, if none, MATERIALS/material-catalog.ifcx of the
+ * library folder (inside a folder called 06_LIBRARY or library, or in its library subfolder). null without a folder.
  */
 export function materialsLibraryFile(): string | null {
   const chosen = chosenMaterialsFile();
   if (chosen) return chosen;
   const dir = savedLibraryFolder()?.replace(/[\\/]+$/, '');
   if (!dir) return null;
-  const inLibrary = /(^|[\\/])library$/i.test(dir);
-  return `${dir}${inLibrary ? '' : '/library'}/materials/materiales.test1.ifcx`;
+  const inLibrary = /(^|[\\/])(06_)?library$/i.test(dir);
+  return `${dir}${inLibrary ? '' : '/06_LIBRARY'}/MATERIALS/material-catalog.ifcx`;
 }

@@ -18,12 +18,14 @@ const cases: [string, FileGroup][] = [
   ['C:/p/x/X.materials.ifcx', 'sidecar'],
   ['C:/p/x/X.classification.ifcx', 'sidecar'],
   ['C:/p/x/X.schedule.ifcx', 'sidecar'],
+  ['C:/p/x/X.work-schedule.ifcx', 'sidecar'],
   ['C:/p/x/X.cronograma.ifcx', 'sidecar'],
   ['C:/p/x/X.cost-system.ifcx', 'sidecar'],
   ['C:/p/x/X.cost-assignment.ifcx', 'sidecar'],
   ['C:/p/x/X.costs.ifcx', 'sidecar'],
   // sidecar names are checked before the discipline codes
   ['C:/p/01_WIP/ARCH/PRJ-MMA-ZZ-ZZ-M3-A-0001.cronograma.ifcx', 'sidecar'],
+  ['C:/p/01_WIP/ARCH/PRJ-MMA-ZZ-ZZ-M3-A-0001.work-schedule.ifcx', 'sidecar'],
   ['schemas', 'schemas'],
   ['C:/x/casa.ifcx', 'other'],
   // backslashes behave the same

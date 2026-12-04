@@ -2,7 +2,7 @@
 // per phase (the WBS, as IfcRelNests) and an IfcTask per task. The model imports it, like the
 // classification tables. The attribute names follow IFC 4.3 (IfcTask, IfcTaskTime, IfcRelSequence,
 // IfcRelAssignsToProcess) under `prj::ifc::`, because IFC5 alpha has no processes yet; what only
-// Studio uses (the rule, the baseline, the "not before" constraint) goes in `prj::cronograma::`.
+// Studio uses (the rule, the baseline, the "not before" constraint) goes in `prj::schedule::`.
 // The computed dates (effective start and end, slack, critical path) are also written, for whoever reads the
 // archivo sin Studio; al leer se ignoran y se vuelven a calcular.
 import type { IfcxFile, IfcxNode, IfcxSchema, IfcxValueDescription } from '../ifcx/types';
@@ -24,9 +24,15 @@ export const K_TASK_TIME = 'prj::ifc::TaskTime';
 export const K_SEQUENCE = 'prj::ifc::Sequence';
 /** Elements linked by hand (IfcRelAssignsToProcess.RelatedObjects), by edit path. */
 export const K_PRODUCTS = 'prj::ifc::AssignedProducts';
-export const K_RULE = 'prj::cronograma::regla';
-export const K_BASELINE = 'prj::cronograma::lineaBase';
-export const K_NOT_BEFORE = 'prj::cronograma::noAntesDe';
+export const K_RULE = 'prj::schedule::rule';
+export const K_BASELINE = 'prj::schedule::baseline';
+export const K_NOT_BEFORE = 'prj::schedule::notBefore';
+/** Spanish keys written by previous versions: read, never written. */
+export const LEGACY_SCHEDULE_KEYS: Record<string, string> = {
+  [K_RULE]: 'prj::cronograma::regla',
+  [K_BASELINE]: 'prj::cronograma::lineaBase',
+  [K_NOT_BEFORE]: 'prj::cronograma::noAntesDe',
+};
 
 const IFC_CORE = 'https://ifcx.dev/@standards.buildingsmart.org/ifc/core/ifc@v5a.ifcx';
 const IFC_PROP = 'https://ifcx.dev/@standards.buildingsmart.org/ifc/core/prop@v5a.ifcx';
@@ -58,7 +64,7 @@ export const SCHEDULE_SCHEMAS: Record<string, IfcxSchema> = {
   [K_SEQUENCE]: { value: arr(obj({ RelatingProcess: { dataType: 'Reference' }, SequenceType: str, TimeLag: str })) },
   [K_PRODUCTS]: { value: arr({ dataType: 'Reference' }) },
   [K_RULE]: { value: obj({ cls: opt(str), storey: opt(str), material: opt(str) }) },
-  [K_BASELINE]: { value: obj({ inicio: str, fin: str }) },
+  [K_BASELINE]: { value: obj({ start: str, end: str }) },
   [K_NOT_BEFORE]: { value: str },
 };
 
@@ -78,7 +84,7 @@ export function daysOfIso(v: unknown): number | null {
 
 // --- Escribir -----------------------------------------------------------------------------------------
 
-const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'fase';
+const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'phase';
 
 /** Ruta de datos de la tarea dentro del cronograma `root`. */
 export const taskPath = (root: string, id: string) => `${root}-${id}`;
@@ -106,13 +112,13 @@ export function scheduleToFile(state: ScheduleState, o: ScheduleFileOptions): If
   const first = span.reduce<string | undefined>((m, d) => (!m || d.start < m ? d.start : m), undefined);
   const last = span.reduce<string | undefined>((m, d) => (!m || d.end > m ? d.end : m), undefined);
 
-  const calendarPath = `${root}-calendario`;
+  const calendarPath = `${root}-calendar`;
   const rootNode: IfcxNode = {
     path: root,
-    children: { Calendario: calendarPath },
+    children: { Calendar: calendarPath },
     attributes: {
       [K_CLASS]: ifcClass('IfcWorkSchedule'),
-      [K_NAME]: `${o.title} — Cronograma`,
+      [K_NAME]: `${o.title} — Schedule`,
       [K_WORK_SCHEDULE]: { PredefinedType: 'PLANNED', ...(first ? { StartTime: first } : {}), ...(last ? { FinishTime: last } : {}) },
     },
   };
@@ -120,7 +126,7 @@ export function scheduleToFile(state: ScheduleState, o: ScheduleFileOptions): If
     path: calendarPath,
     attributes: {
       [K_CLASS]: ifcClass('IfcWorkCalendar'),
-      [K_NAME]: 'Calendario laboral',
+      [K_NAME]: 'Work calendar',
       // IFC (IfcRecurrencePattern.WeekdayComponent): 1 = lunes … 7 = domingo
       [K_WORK_CALENDAR]: { WorkingDays: state.calendar.workdays.map((d) => (d === 0 ? 7 : d)).sort(), Holidays: [...state.calendar.holidays] },
     },
@@ -134,7 +140,7 @@ export function scheduleToFile(state: ScheduleState, o: ScheduleFileOptions): If
     let s = slug(name);
     for (let i = 2; usedSlugs.has(s); i++) s = `${slug(name)}-${i}`;
     usedSlugs.add(s);
-    p = { path: `${root}-fase-${s}`, children: {}, attributes: { [K_CLASS]: ifcClass('IfcTask'), [K_NAME]: name, [K_TASK]: { PredefinedType: 'NOTDEFINED', IsMilestone: false } } };
+    p = { path: `${root}-phase-${s}`, children: {}, attributes: { [K_CLASS]: ifcClass('IfcTask'), [K_NAME]: name, [K_TASK]: { PredefinedType: 'NOTDEFINED', IsMilestone: false } } };
     phases.set(name, p);
     rootNode.children![s] = p.path;
     return p;
@@ -162,7 +168,7 @@ export function scheduleToFile(state: ScheduleState, o: ScheduleFileOptions): If
     }
     if (t.elements.length) attributes[K_PRODUCTS] = [...t.elements];
     if (t.rule) attributes[K_RULE] = { ...t.rule };
-    if (t.baseline) attributes[K_BASELINE] = { inicio: t.baseline.start, fin: t.baseline.end };
+    if (t.baseline) attributes[K_BASELINE] = { start: t.baseline.start, end: t.baseline.end };
     const node: IfcxNode = { path: taskPath(root, t.id), attributes };
     taskNodes.push(node);
     if (t.phase) phaseNode(t.phase).children![t.id] = node.path;
@@ -179,7 +185,7 @@ export function scheduleToFile(state: ScheduleState, o: ScheduleFileOptions): If
   const prev = o.previous?.header;
   return {
     header: {
-      id: prev?.id ?? `${o.title}.cronograma`,
+      id: prev?.id ?? `${o.title}.work-schedule`,
       ifcxVersion: 'ifcx_alpha',
       dataVersion: '1.0.0',
       author: prev?.author ?? 'Dream BIM',
@@ -195,6 +201,8 @@ export function scheduleToFile(state: ScheduleState, o: ScheduleFileOptions): If
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const code = (n: IfcxNode) => (isObject(n.attributes?.[K_CLASS]) ? (n.attributes![K_CLASS] as { code?: unknown }).code : undefined);
+/** Value of an attribute: the English key if it is there, else the Spanish one of previous versions. */
+const legacy = (a: Record<string, unknown>, key: string): unknown => (a[key] !== undefined ? a[key] : a[LEGACY_SCHEDULE_KEYS[key]]);
 const day = (v: unknown): string | null => (typeof v === 'string' && DAY_RE.test(v.slice(0, 10)) ? v.slice(0, 10) : null);
 
 /** The IfcWorkSchedule root of the file (the first one), or null if it is not a schedule. */
@@ -203,7 +211,7 @@ export function scheduleRoot(file: IfcxFile): string | null {
 }
 
 /**
- * Reads the schedule of an IFCx file. It also accepts those of other tools: without `noAntesDe` the task
+ * Reads the schedule of an IFCx file. It also accepts those of other tools: without `notBefore` the task
  * empieza en su ScheduleStart, y sin Identification su id sale del orden.
  */
 export function scheduleFromFile(file: IfcxFile): { state: ScheduleState; root: string } | null {
@@ -250,7 +258,7 @@ export function scheduleFromFile(file: IfcxFile): { state: ScheduleState; root: 
     const a = n.attributes ?? {};
     const time = isObject(a[K_TASK_TIME]) ? a[K_TASK_TIME] : {};
     const info = isObject(a[K_TASK]) ? a[K_TASK] : {};
-    const start = day(a[K_NOT_BEFORE]) ?? day(time.ScheduleStart);
+    const start = day(legacy(a, K_NOT_BEFORE)) ?? day(time.ScheduleStart);
     if (!start) continue;
     const dur = daysOfIso(time.ScheduleDuration);
     const parent = byPath.get(parentOf.get(n.path) ?? '');
@@ -276,8 +284,9 @@ export function scheduleFromFile(file: IfcxFile): { state: ScheduleState; root: 
       }
     }
     if (Array.isArray(a[K_PRODUCTS])) task.elements = (a[K_PRODUCTS] as unknown[]).filter((x): x is string => typeof x === 'string');
-    if (isObject(a[K_RULE])) {
-      const r = a[K_RULE];
+    const ruleValue = legacy(a, K_RULE);
+    if (isObject(ruleValue)) {
+      const r = ruleValue;
       const rule: MaterialRule = {};
       if (typeof r.cls === 'string') rule.cls = r.cls;
       if (typeof r.storey === 'string') rule.storey = r.storey;
@@ -287,8 +296,12 @@ export function scheduleFromFile(file: IfcxFile): { state: ScheduleState; root: 
     if (info.PredefinedType === 'DEMOLITION') task.kind = 'demolish';
     else if (info.PredefinedType === 'USERDEFINED' && info.ObjectType === 'TEMPORARY') task.kind = 'temporary';
     if (typeof time.Completion === 'number' && time.Completion > 0) task.progress = Math.min(100, Math.round(time.Completion * 100));
-    const b = a[K_BASELINE];
-    if (isObject(b) && day(b.inicio) && day(b.fin)) task.baseline = { start: day(b.inicio)!, end: day(b.fin)! };
+    const b = legacy(a, K_BASELINE);
+    if (isObject(b)) {
+      const start = day(b.start) ?? day(b.inicio);
+      const end = day(b.end) ?? day(b.fin);
+      if (start && end) task.baseline = { start, end };
+    }
     tasks.push(task);
   }
   return { state: { calendar, tasks }, root };

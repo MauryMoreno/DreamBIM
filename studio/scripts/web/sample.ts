@@ -3,6 +3,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { SAMPLE_ROOT } from '../../src/platform/sample-root';
+import { buildCards } from './sample-cards';
 
 export interface SampleConfig {
   /** Carpeta del proyecto, relativa a studio/ (se resuelve en make-sample.ts). */
@@ -25,6 +26,8 @@ export interface SampleResult {
   /** Imports or models that do not exist: the demo would not load. */
   missing: string[];
   tooBig: string[];
+  /** Cards of the library written to cards.json. */
+  cards: number;
 }
 
 const K_COMPOSER = 'ifcx-studio::composer';
@@ -62,8 +65,8 @@ function linkedUris(text: string): string[] {
 }
 
 /**
- * Sibling files of the model (`m.costos-asignacion.ifcx`, `m.cronograma.ifcx`…) that are not from another test
- * version nor copies: only what follows the model name is looked at (`m.test2.ifcx` does carry `m.test2.cronograma.ifcx`).
+ * Sibling files of the model (`m.cost-assignment.ifcx`, `m.work-schedule.ifcx`…) that are not from another test
+ * version nor copies: only what follows the model name is looked at (`m.test2.ifcx` does carry `m.test2.work-schedule.ifcx`).
  */
 function siblings(sourceDir: string, rel: string): string[] {
   const dir = posix.dirname(rel);
@@ -165,5 +168,6 @@ export function buildSample(cfg: SampleConfig, sourceDir: string, outDir: string
     }
   }
   writeFileSync(join(outDir, 'index.json'), JSON.stringify({ featured, closure, thumbnails, entries: sorted }));
-  return { files, missing: [...missing].sort(), tooBig };
+  const cards = buildCards(sourceDir, files, outDir);
+  return { files, missing: [...missing].sort(), tooBig, cards };
 }

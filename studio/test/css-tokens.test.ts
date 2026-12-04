@@ -24,6 +24,7 @@ const COLOR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\(/;
 
 /** Variables that do not depend on the theme (typography, measures and colors equal in light and dark). */
 const THEME_INVARIANT = [
+  '--disc', // the card switch: in both themes it points to --disc-other
   '--font',
   '--font-size',
   '--titlebar-height',

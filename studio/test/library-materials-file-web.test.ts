@@ -12,7 +12,7 @@ describe('materials file of the library on the web', () => {
   });
 
   it('the published library file is the default', () => {
-    expect(materialsLibraryFile()).toBe('/Snowdon/library/materials/materiales.test1.ifcx');
+    expect(materialsLibraryFile()).toBe('/Snowdon/library/MATERIALS/material-catalog.ifcx');
   });
 
   it('a file chosen in this tab is used but never remembered: its contents do not survive a reload', () => {

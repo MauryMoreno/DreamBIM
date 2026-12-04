@@ -4,7 +4,7 @@ import { mountCollection } from '../collection/collection';
 import { createIndexer } from '../collection/indexer';
 import type { CardStore } from '../collection/store';
 import { createThumbRenderer } from '../collection/thumbs';
-import { listLibrary, saveLibraryFolder, savedLibraryFolder } from '../library/disk';
+import { listLibrary, saveLibraryFolder, savedLibraryFolder, scanLibraryFolder } from '../library/disk';
 import { createLinkedParser } from '../model/parse-client';
 import { readTextFile } from '../model/open';
 import { Viewer } from '../render/viewer';
@@ -41,6 +41,7 @@ export function mountCollectionScreen(d: CollectionScreenDeps): CollectionScreen
     d.host,
     {
       list: listLibrary,
+      scan: scanLibraryFolder,
       chooseFolder: pickLibraryFolderOrWarn,
       onFolderChange: (dir) => {
         saveLibraryFolder(dir);

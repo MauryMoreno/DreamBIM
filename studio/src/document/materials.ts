@@ -8,7 +8,7 @@ import { BASE_URI, ForeignSession, importsFor } from '../modeling/foreign';
 import type { MaterialDef } from '../materials/state';
 import { K_DENSITY, K_DIFFUSE, K_OPACITY, materialNodes, modelColor, type MaterialNode } from '../materials/nodes';
 import { assignTo, checkDef, clearKeys, defChanges, elementMaterial, newMaterialNode, OVERRIDABLE_KEYS, syncPresentation, writeAttrs, type AssignTarget } from '../materials/overs';
-import { emptyAssignment } from '../costs/assign';
+import { assignmentUri, emptyAssignment } from '../costs/assign';
 import type { EditSession } from '../modeling/session';
 import type { DocumentContext } from './context';
 import { LibraryMaterials } from './library-materials';
@@ -127,25 +127,30 @@ export class MaterialsService {
   }
 
   /**
-   * Changes the cost assignment layer (`<model>.costos-asignacion.ifcx`, next to the document): a history
-   * step. The first time it reads it from disk if it already exists or creates it empty, and adds it to the model imports, so
-   * that the model remains geometry only. An unsaved document cannot have that file next to it yet.
+   * Changes the cost assignment layer (`<model>.cost-assignment.ifcx`, next to the document; a model that already
+   * uses the Spanish `<model>.costos-asignacion.ifcx` keeps writing that file): a history step. The first time it reads
+   * it from disk if it already exists or creates it empty, and adds it to the model imports, so that the model remains
+   * geometry only. An unsaved document cannot have that file next to it yet.
    */
   changeCostAssignment(label: string, change: (file: IfcxFile, result: ComposeResult) => IfcxFile | string): Promise<boolean> {
     return this.overChange(label, async (overs, result) => {
       const s = this.ctx.state.current;
       const docPath = this.ctx.stack.docPath();
       if (!s || !docPath) return 'Save the model before assigning costs';
-      const uri = `${fileName(docPath).replace(/\.ifcx$/i, '')}.costos-asignacion.ifcx`;
+      const imported = this.ctx.libraryFiles.importedUris();
+      const uri = await assignmentUri(fileName(docPath), imported, async (u) => {
+        const at = resolveUri(docPath, u);
+        return this.ctx.state.libs.has(at) || (await this.ctx.d.exists?.(at)) === true;
+      });
       const location = resolveUri(docPath, uri);
-      const imported = this.ctx.libraryFiles.importedUris().includes(uri);
-      const known = this.ctx.state.libs.has(location) || imported || (await this.ctx.d.exists?.(location));
+      const isImported = imported.includes(uri);
+      const known = this.ctx.state.libs.has(location) || isImported || (await this.ctx.d.exists?.(location));
       const prev = known ? await this.ctx.libraryFiles.ensureLib(location) : emptyAssignment(uri.replace(/\.ifcx$/i, ''));
       const next = change(prev, result);
       if (typeof next === 'string') return next;
       if (next === prev) return overs;
       const libs = new Map(this.ctx.state.libs).set(location, next);
-      if (imported) return { overs, libs };
+      if (isImported) return { overs, libs };
       if (s instanceof ForeignSession) return { overs, libs, source: { ...s.source, imports: [...(s.source.imports ?? []), { uri }] } };
       return { overs, libs, docImports: [...s.doc.imports, uri] };
     });

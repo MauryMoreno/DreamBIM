@@ -12,6 +12,7 @@ import type { Plan, PlanReview } from '../../modeling/planreview';
 import type { SpotResult } from '../../modeling/stairspots';
 import type { StairRequest } from '../../modeling/stairplace';
 import type { StairShape } from '../../modeling/stairlayout';
+import { pngSize } from '../../platform/image-size';
 import type { ModelSnapshot, StudioHost, WorkspaceAgentApi } from './host';
 
 export interface LiveHostDeps {
@@ -54,22 +55,6 @@ export interface LiveHostDeps {
   searchLibrary(query: string, limit: number): Promise<{ path: string; name: string; mtime: number }[]>;
   cardInfo(path: string, mtime: number): Promise<CardInfo | null>;
   scale(dataUrl: string, width: number, height: number, maxSize: number): Promise<{ dataUrl: string; width: number; height: number }>;
-}
-
-/** Size of a PNG reading its IHDR header (without decoding it); null if it is not a readable PNG. */
-export function pngSize(dataUrl: string): { width: number; height: number } | null {
-  const m = /^data:image\/png;base64,(.+)$/.exec(dataUrl);
-  if (!m) return null;
-  let bytes: string;
-  try {
-    bytes = atob(m[1].slice(0, 44)); // 33 bytes: la firma, el trozo IHDR y su ancho y alto
-  } catch {
-    return null;
-  }
-  if (bytes.length < 24 || bytes.charCodeAt(1) !== 0x50) return null;
-  const u32 = (i: number) =>
-    ((bytes.charCodeAt(i) << 24) | (bytes.charCodeAt(i + 1) << 16) | (bytes.charCodeAt(i + 2) << 8) | bytes.charCodeAt(i + 3)) >>> 0;
-  return { width: u32(16), height: u32(20) };
 }
 
 export function createLiveHost(d: LiveHostDeps): StudioHost {

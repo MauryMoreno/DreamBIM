@@ -72,7 +72,8 @@ export class SceneBatches {
     this.drawGeometries = map;
   }
 
-  private geometryOf(m: THREE.Mesh): THREE.BufferGeometry {
+  /** Geometry drawn in place of the mesh: its level of detail or, without one, its own. */
+  geometryOf(m: THREE.Mesh): THREE.BufferGeometry {
     return this.drawGeometries.get(m) ?? m.geometry;
   }
 

@@ -3,8 +3,8 @@ import { apuDe, type ApuRule } from '../../Snowdon Towers Example/00_MANAGEMENT/
 
 const AE = 'Acero estructural';
 const HA = 'Hormigón armado';
-const AG = 'Acero galvanizado';
-const ARM = 'Acero de refuerzo fy 420 MPa';
+const AG = 'Galvanized steel';
+const ARM = 'Reinforcing steel fy 420 MPa';
 
 const regla = (code: string, extra: Partial<ApuRule> = {}): ApuRule => ({
   code, description: code, unit: 'kg', price: 1,

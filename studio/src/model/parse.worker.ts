@@ -1,19 +1,28 @@
-// Worker that parses the linked layers: JSON.parse of a layer of tens of MB no longer blocks the
+// Worker that parses IFCX files: JSON.parse of a file of tens or hundreds of MB no longer blocks the
 // main thread. The meshes travel packed (typed arrays) and their buffers are TRANSFERRED, so
-// returning the tree costs a fraction of structured cloning. It is only used with linked layers
-// (el documento y la base de un IFCx ajeno se reescriben al guardar y se parsean en el hilo principal).
+// returning the tree costs a fraction of structured cloning (or of parsing it there).
+// Linked layers are packed as Float32 (they are only drawn); `lossless` packs without changing a
+// value (Float64), for files that may be saved again: the opened document and its imports.
 import { parseIfcx } from '../ifcx/layers';
-import { packMeshes } from '../ifcx/packed';
+import { packMeshes, packMeshesLossless } from '../ifcx/packed';
 import type { IfcxFile } from '../ifcx/types';
 
-export interface ParseRequest { id: number; text: string }
-export type ParseReply = { id: number; file: IfcxFile } | { id: number; error: string };
+/** The text, or its UTF-8 bytes (transferred: decoding them is also off the main thread). */
+export interface ParseRequest { id: number; text?: string; bytes?: ArrayBuffer; lossless?: boolean }
+export type ParseReply = { id: number; file: IfcxFile; indent: number } | { id: number; error: string };
+
+/** Indentation of the first key of the text (0 if compact): saving keeps the file's own. */
+export function indentOf(text: string): number {
+  return /^\s*\{\r?\n([ \t]+)"/.exec(text.slice(0, 256))?.[1].length ?? 0;
+}
 
 /** Manejador puro: el mismo texto de error que `parseLayer` ('Not a valid IFCX file: …'). */
 export function handleParse(msg: ParseRequest): { reply: ParseReply; transfer: ArrayBuffer[] } {
   try {
-    const file = parseIfcx(msg.text);
-    return { reply: { id: msg.id, file }, transfer: packMeshes(file) };
+    const text = msg.text ?? new TextDecoder().decode(msg.bytes);
+    const file = parseIfcx(text);
+    const transfer = msg.lossless ? packMeshesLossless(file) : packMeshes(file);
+    return { reply: { id: msg.id, file, indent: indentOf(text) }, transfer };
   } catch (e) {
     return { reply: { id: msg.id, error: 'Not a valid IFCX file: ' + (e instanceof Error ? e.message : String(e)) }, transfer: [] };
   }

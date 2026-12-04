@@ -1,7 +1,7 @@
 // File and folder dialogs that warn with a toast if they cannot be opened.
 
 import { pickFolder, pickLibraryFolder } from '../library/disk';
-import { errorMessage, pickPath } from '../model/open';
+import { errorMessage, pickIfcPath, pickPath } from '../model/open';
 import { toast } from '../shell/toast';
 
 async function orWarn(pick: () => Promise<string | null>): Promise<string | null> {
@@ -13,8 +13,11 @@ async function orWarn(pick: () => Promise<string | null>): Promise<string | null
   }
 }
 
-/** Open dialog for .ifcx. null if cancelled or it fails (already reported). */
-export const pickModelOrWarn = (): Promise<string | null> => orWarn(pickPath);
+/** Open dialog for .ifcx (and .ifc with `ifc`). null if cancelled or it fails (already reported). */
+export const pickModelOrWarn = (opts: { ifc?: boolean } = {}): Promise<string | null> => orWarn(() => pickPath(opts));
+
+/** Open dialog for one .ifc. null if cancelled or it fails (already reported). */
+export const pickIfcOrWarn = (): Promise<string | null> => orWarn(pickIfcPath);
 
 /** Folder dialog. null if cancelled or it fails (already reported). */
 export const pickFolderOrWarn = (): Promise<string | null> => orWarn(pickFolder);

@@ -90,6 +90,10 @@ export const MODES: ModeDef[] = [
         label: 'Schedule',
         groups: [
           {
+            label: 'File',
+            buttons: [{ id: 'sch-newschedule', label: 'New Schedule', icon: 'file', action: 'schNewSchedule' }],
+          },
+          {
             label: 'Task',
             buttons: [
               { id: 'sch-new', label: 'New Task', icon: 'phases', action: 'schNew' },

@@ -8,3 +8,7 @@ converter/out/*.ifcx
 converter/out/*.json
 # BuiltBot build copied by studio/scripts/sync-builtbot.mjs
 studio/public/builtbot/
+# Local Vite settings (npm run deploy:converter writes the IFC converter endpoint here)
+*.local
+# Demo video recordings and scripts: local only, never synced
+demo-video/

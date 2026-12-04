@@ -45,6 +45,56 @@ pub async fn list_library(scope: State<'_, FsScope>, dir: String) -> Result<Vec<
     .await
 }
 
+/// Files of a whole library walk; `errors` are the subfolders that could not be read.
+#[derive(serde::Serialize, Debug)]
+pub struct LibraryScan {
+    pub files: Vec<FileEntry>,
+    pub errors: Vec<String>,
+}
+
+/// Subfolders deeper than this are not walked (a guard; the library is a few levels deep).
+const SCAN_MAX_DEPTH: usize = 32;
+
+/// Walks the library in depth and returns its `.ifcx` files in the order of `library_listing` (in each folder, its
+/// subfolders before its files), the same order as the frontend walk (src/collection/scan.ts) gives with one call
+/// per folder. An unreadable root is an error; an unreadable subfolder is noted and the walk goes on.
+fn library_scan(dir: &str) -> Result<LibraryScan, String> {
+    fn walk(dir: &str, depth: usize, out: &mut LibraryScan) {
+        let entries = match library_listing(dir) {
+            Ok(e) => e,
+            Err(e) => return out.errors.push(e),
+        };
+        for e in entries {
+            if !e.is_dir {
+                out.files.push(e);
+            } else if depth + 1 < SCAN_MAX_DEPTH {
+                walk(&e.path, depth + 1, out);
+            }
+        }
+    }
+    let top = library_listing(dir)?;
+    let mut out = LibraryScan { files: Vec::new(), errors: Vec::new() };
+    for e in top {
+        if e.is_dir {
+            walk(&e.path, 1, &mut out);
+        } else {
+            out.files.push(e);
+        }
+    }
+    Ok(out)
+}
+
+/// The whole library in one call (see `library_scan`), off the main thread: one IPC per folder took seconds.
+#[tauri::command]
+pub async fn scan_library(scope: State<'_, FsScope>, dir: String) -> Result<LibraryScan, String> {
+    let scope = scope.inner().clone();
+    blocking::run(move || {
+        scope.check(&dir)?;
+        library_scan(&dir)
+    })
+    .await
+}
+
 /// Does the path exist on disk?
 fn exists(path: &str) -> bool {
     std::path::Path::new(path).exists()
@@ -159,6 +209,28 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         let names: Vec<(&str, bool)> = r.iter().map(|e| (e.name.as_str(), e.is_dir)).collect();
         assert_eq!(names, vec![("Furniture", true), ("A.IFCX", false), ("b.ifcx", false)]);
+    }
+
+    #[test]
+    fn scan_library_walks_in_depth_like_the_frontend() {
+        let dir = temp_path("library_scan");
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(dir.join("hvac").join("Grille")).unwrap();
+        std::fs::create_dir_all(dir.join(".hidden")).unwrap();
+        for p in ["suelta.ifcx", "note.txt", "hvac/a.ifcx", "hvac/Grille/g2.ifcx", "hvac/Grille/G1.ifcx", ".hidden/x.ifcx"] {
+            std::fs::write(dir.join(p), "x").unwrap();
+        }
+        let r = library_scan(&dir.to_string_lossy()).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+        let names: Vec<&str> = r.files.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, vec!["G1.ifcx", "g2.ifcx", "a.ifcx", "suelta.ifcx"]);
+        assert!(r.errors.is_empty());
+    }
+
+    #[test]
+    fn scan_library_fails_on_an_unreadable_root() {
+        let missing = std::env::temp_dir().join("dream_bim_never_exists_library");
+        assert!(library_scan(&missing.to_string_lossy()).is_err());
     }
 
     #[test]

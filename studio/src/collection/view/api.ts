@@ -24,7 +24,7 @@ export function installApi(ctx: CollectionContext): void {
       ctx.progress.hidden = true;
       if (dir) {
         try {
-          const r = await scanLibrary(dir, ctx.cb.list);
+          const r = await (ctx.cb.scan ? ctx.cb.scan(dir) : scanLibrary(dir, ctx.cb.list));
           if (t !== ctx.ticket) return;
           ctx.files = r.files;
           ctx.files.forEach((f, i) => {

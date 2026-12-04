@@ -54,6 +54,8 @@ export type WorkspaceViewer = Pick<
   | 'walking'
   | 'walkLocked'
   | 'walkFlying'
+  | 'walkFloorAt'
+  | 'setWalkMarker'
   | 'screenshot'
   | 'thumbnail'
   | 'onPick'

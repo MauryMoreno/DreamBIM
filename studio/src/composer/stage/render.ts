@@ -2,8 +2,8 @@ import { StageData } from './types';
 import { PAGE, PLUS, MINUS, el, matches } from './helpers';
 import { K_CLASS_SYSTEM } from '../../classification/system';
 import { K_WORK_SCHEDULE } from '../../schedule/nodes';
-import { K_COST_PRICE, K_INSUMO } from '../../costs/prices';
-import { K_COST_SYSTEM } from '../../costs/system';
+import { K_COST_PRICE, K_UPA_INPUT, K_UPA_INPUT_LEGACY } from '../../costs/prices';
+import { COST_CODE_ATTRIBUTE, COST_CODE_ATTRIBUTE_LEGACY, costSystemRoot, K_COST_SYSTEM, K_COST_SYSTEM_LEGACY } from '../../costs/system';
 import type { ComposedNode } from '../../ifcx/types';
 import type { StageContext } from './context';
 
@@ -18,8 +18,12 @@ export function installRender(ctx: StageContext): void {
       costAttrsOf = ctx.data;
       costAttrs = new Set(
         (ctx.data.root?.children ?? []).flatMap((c) => {
-          const v = c.attributes[K_COST_SYSTEM] as { attribute?: unknown } | undefined;
-          return v && typeof v.attribute === 'string' ? [v.attribute] : [];
+          const v = costSystemRoot(c.attributes) as { attribute?: unknown } | undefined;
+          const attribute = v && typeof v.attribute === 'string' && v.attribute ? v.attribute : null;
+          if (!attribute) return [];
+          return attribute === COST_CODE_ATTRIBUTE || attribute === COST_CODE_ATTRIBUTE_LEGACY
+            ? [COST_CODE_ATTRIBUTE, COST_CODE_ATTRIBUTE_LEGACY]
+            : [attribute];
         }),
       );
     }
@@ -27,16 +31,16 @@ export function installRender(ctx: StageContext): void {
   };
 
   /**
-   * An imported classification table (its root carries `system`), the schedule (IfcWorkSchedule) or the cost system (`prj::costos::sistema`): they are
-   * catalogs, not part of the model.
+   * An imported classification table (its root carries `system`), the schedule (IfcWorkSchedule) or the cost system
+   * (`prj::costs::system`, or the Spanish one): they are catalogs, not part of the model.
    */
   const isCatalog = (n: ComposedNode): boolean => {
     if (n.parent !== ctx.data.root) return false;
     const a = n.attributes;
-    if (a[K_CLASS_SYSTEM] !== undefined || a[K_WORK_SCHEDULE] !== undefined || a[K_COST_SYSTEM] !== undefined) return true;
-    // the codes of the cost system and the APUs and inputs of their prices are flat nodes; an element (with a class) does not
+    if (a[K_CLASS_SYSTEM] !== undefined || a[K_WORK_SCHEDULE] !== undefined || a[K_COST_SYSTEM] !== undefined || a[K_COST_SYSTEM_LEGACY] !== undefined) return true;
+    // the codes of the cost system and the UPAs and inputs of their prices are flat nodes; an element (with a class) does not
     if (a['bsi::ifc::class'] !== undefined) return false;
-    return a[K_COST_PRICE] !== undefined || a[K_INSUMO] !== undefined || [...costAttributes()].some((k) => a[k] !== undefined);
+    return a[K_COST_PRICE] !== undefined || a[K_UPA_INPUT] !== undefined || a[K_UPA_INPUT_LEGACY] !== undefined || [...costAttributes()].some((k) => a[k] !== undefined);
   };
 
   /** Paints the children of `n` (those of `keep` in a search), by pages. */

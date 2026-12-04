@@ -77,9 +77,9 @@ describe('StyleMaterials', () => {
     expect(s.all()).toEqual([]);
   });
 
-  it('showsEdges in all except Textures (as in Revit: Shaded and Consistent Colors also carry edges)', () => {
+  it('showsEdges in all except Shaded and Textures (no light border over the shaded faces)', () => {
     expect(['wireframe', 'hidden', 'shaded', 'consistent', 'textures'].map((x) => StyleMaterials.showsEdges(x as never))).toEqual([
-      true, true, true, true, false,
+      true, true, false, true, false,
     ]);
   });
 

@@ -696,6 +696,15 @@ describe('Parts panel', () => {
     expect(document.activeElement).toBe(host.querySelector('.mat-part-search'));
   });
 
+  it('opening the picker brings it into view inside the scrolling list', () => {
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    mounted();
+    pick('m3').click();
+    expect(into).toHaveBeenCalled();
+    expect(into.mock.contexts.at(-1)).toBe(host.querySelector('.mat-part-pop'));
+  });
+
   it('Escape closes the picker', () => {
     mounted();
     pick('m2').click();

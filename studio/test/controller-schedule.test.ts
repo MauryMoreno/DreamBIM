@@ -27,6 +27,8 @@ const LEGACY = 'C:/p/casa.schedule.ifcx';
 const CRONO = 'C:/p/casa.cronograma.ifcx';
 const TASK: Task = { id: 'tk-1', name: 'Walls', phase: 'Estructura', start: '2026-11-05', duration: 5, deps: [], rule: null, elements: [] };
 const addTask = (s: ScheduleState): ScheduleState => ({ ...s, tasks: [...s.tasks, TASK] });
+const DOC_STATE: ScheduleState = { ...EMPTY_SCHEDULE, tasks: [TASK] };
+const docCrono = () => JSON.stringify(scheduleToFile(DOC_STATE, { root: 'ws-doc', title: 'casa' }));
 const readCrono = (disk: Map<string, string>, path = CRONO) => scheduleFromFile(JSON.parse(disk.get(path)!))!.state;
 
 function deps(disk: Map<string, string>, ws: FakeWs) {
@@ -57,15 +59,16 @@ function deps(disk: Map<string, string>, ws: FakeWs) {
 }
 
 /** Un documento de Studio en DOC con un muro. */
-async function openDoc(files: Record<string, string> = {}) {
+async function openDoc(files: Record<string, string> = {}, imports: string[] = []) {
   const s = newSession();
   s.path = DOC;
+  s.doc.imports = imports;
   s.addWall([0, 0], [4, 0], s.doc.levels[0].id);
   s.dirty = false;
-  const model = await sessionModel(s);
   const disk = new Map(Object.entries(files));
   const ws = new FakeWs();
   const d = deps(disk, ws);
+  const model = await sessionModel(s);
   const ctrl = new DocumentController(d);
   const saveTo = vi.spyOn(s, 'saveTo').mockResolvedValue(undefined);
   await ctrl.opened(model, s);
@@ -127,14 +130,13 @@ describe('cronograma IFCx en el controlador', () => {
     expect(f.data.find((n: { path: string }) => n.path === 'ws-est-tk-1').attributes[K_PRODUCTS]).toEqual(['B1', 'B2']);
   });
 
-  it('el modelo que no tiene cronograma lo importa con la primera tarea, y deshacer quita el import', async () => {
+  it('un modelo sin cronograma no crea archivo: pide New Schedule', async () => {
     const t = await openEst([]);
     const imports = () => (t.session as unknown as { source: { imports: { uri: string }[] } }).source.imports.map((i) => i.uri);
-    await t.ctrl.changeSchedule('New Task', addTask);
-    expect(imports()).toEqual(['S-0001.cronograma.ifcx']);
-    await t.ctrl.undo();
-    expect(t.ctrl.schedule).toEqual(EMPTY_SCHEDULE);
+    expect(await t.ctrl.changeSchedule('New Task', addTask)).toBe(false);
+    expect(t.deps.toast).toHaveBeenCalledWith('Create the schedule with New Schedule', 'info');
     expect(imports()).toEqual([]);
+    expect(t.deps.writeText).not.toHaveBeenCalled();
   });
 
   it('the .schedule.ifcx of previous versions moves to the IFCx schedule on open and is emptied on save', async () => {
@@ -147,60 +149,64 @@ describe('cronograma IFCx en el controlador', () => {
 });
 
 describe('cronograma IFCx en un documento de Studio', () => {
-  it('la primera tarea crea <modelo>.cronograma.ifcx y lo importa; Save escribe modelo y cronograma', async () => {
-    const t = await openDoc();
-    expect(await t.ctrl.changeSchedule('New Task', addTask)).toBe(true);
-    expect(t.s.doc.imports).toContain('casa.cronograma.ifcx');
+  const imported = () => openDoc({ [CRONO]: docCrono() }, ['casa.cronograma.ifcx']);
+
+  it('un cambio con un cronograma importado escribe ese archivo y no reescribe el modelo', async () => {
+    const t = await imported();
+    expect(t.ctrl.schedule).toEqual(DOC_STATE);
+    expect(await t.ctrl.changeSchedule('Change Task', (s) => ({ ...s, tasks: s.tasks.map((x) => ({ ...x, name: 'Muros' })) }))).toBe(true);
     expect(await t.ctrl.save()).toBe(true);
-    expect(t.saveTo).toHaveBeenCalledTimes(1);
-    expect(readCrono(t.disk).tasks).toEqual([TASK]);
-    expect(t.disk.has(LEGACY)).toBe(false); // ya no se escribe el archivo auxiliar viejo
+    expect(t.saveTo).not.toHaveBeenCalled();
+    expect(t.deps.writeText).toHaveBeenCalledWith(CRONO, expect.any(String));
+    expect(readCrono(t.disk).tasks[0].name).toBe('Muros');
+    expect(t.s.doc.imports).toEqual(['casa.cronograma.ifcx']);
   });
 
   it('con solo cambios del cronograma, el segundo Save escribe el cronograma y no reescribe el modelo', async () => {
-    const t = await openDoc();
-    await t.ctrl.changeSchedule('New Task', addTask);
+    const t = await imported();
+    await t.ctrl.changeSchedule('Change Task', (s) => ({ ...s, tasks: s.tasks.map((x) => ({ ...x, name: 'Muros' })) }));
     await t.ctrl.save();
     t.saveTo.mockClear();
     t.deps.writeText.mockClear();
-    await t.ctrl.changeSchedule('Change Task', (s) => ({ ...s, tasks: s.tasks.map((x) => ({ ...x, name: 'Muros' })) }));
+    await t.ctrl.changeSchedule('Change Task', (s) => ({ ...s, tasks: s.tasks.map((x) => ({ ...x, name: 'Losas' })) }));
     await t.ctrl.save();
     expect(t.saveTo).not.toHaveBeenCalled();
     expect(t.deps.writeText).toHaveBeenCalledTimes(1);
     expect(t.deps.writeText).toHaveBeenCalledWith(CRONO, expect.any(String));
-    expect(readCrono(t.disk).tasks[0].name).toBe('Muros');
+    expect(readCrono(t.disk).tasks[0].name).toBe('Losas');
   });
 
   it('un cambio es un paso que se deshace', async () => {
-    const t = await openDoc();
-    await t.ctrl.changeSchedule('New Task', addTask);
+    const t = await imported();
+    await t.ctrl.changeSchedule('Change Task', addTask);
     await t.ctrl.undo();
-    expect(t.ctrl.schedule).toEqual(EMPTY_SCHEDULE);
-    expect(t.s.doc.imports).not.toContain('casa.cronograma.ifcx');
+    expect(t.ctrl.schedule).toEqual(DOC_STATE);
+    expect(t.s.doc.imports).toEqual(['casa.cronograma.ifcx']);
   });
 
-  it('an invalid request rejects with items[0] and leaves nothing', async () => {
+  it('el .schedule.ifcx viejo se mueve a un documento work-schedule y el modelo no lo importa', async () => {
     const legacy = JSON.stringify(SCHEDULE_KIND.toFile({ ...EMPTY_SCHEDULE, tasks: [TASK] }, 'casa'));
     const t = await openDoc({ [LEGACY]: legacy });
-    expect(t.ctrl.schedule.tasks).toEqual([TASK]);
-    expect(t.s.doc.imports).toContain('casa.cronograma.ifcx');
+    expect(t.ctrl.schedule).toEqual(EMPTY_SCHEDULE);
+    expect(t.s.doc.imports).toEqual([]);
     expect(t.s.dirty).toBe(true);
-    expect(t.deps.toast).toHaveBeenCalledWith('Moved the schedule from casa.schedule.ifcx to casa.cronograma.ifcx', 'info');
+    expect(t.deps.toast).toHaveBeenCalledWith('Moved the schedule from casa.schedule.ifcx to casa.work-schedule.ifcx', 'info');
+    expect(t.disk.has('C:/p/casa.work-schedule.ifcx')).toBe(true);
+    expect(scheduleFromFile(JSON.parse(t.disk.get('C:/p/casa.work-schedule.ifcx')!))!.state.tasks).toEqual([TASK]);
     await t.ctrl.save();
-    expect(readCrono(t.disk).tasks).toEqual([TASK]);
     expect(SCHEDULE_KIND.fromFile(JSON.parse(t.disk.get(LEGACY)!)).tasks).toEqual([]);
   });
 
   it('materiales y cronograma cambiados: el modelo, su biblioteca de materiales y el cronograma', async () => {
-    const t = await openDoc();
+    const t = await imported();
     await t.ctrl.setMaterial(null, { name: 'C30', code: 'C30', color: '#8a8a8a', opacity: 1 });
-    await t.ctrl.changeSchedule('New Task', addTask);
+    await t.ctrl.changeSchedule('Change Task', (s) => ({ ...s, tasks: s.tasks.map((x) => ({ ...x, duration: 8 })) }));
     await t.ctrl.save();
     expect(t.saveTo).toHaveBeenCalledTimes(1);
     expect([...t.disk.keys()].sort()).toEqual(['C:/p/materiales.ifcx', CRONO].sort());
   });
 
-  it('it returns valid sites and resolves the level names', async () => {
+  it('sin cronograma no se crea: pide New Schedule', async () => {
     const s = newSession();
     const disk = new Map<string, string>();
     const ws = new FakeWs();
@@ -208,6 +214,6 @@ describe('cronograma IFCx en un documento de Studio', () => {
     const ctrl = new DocumentController(d);
     await ctrl.opened(await sessionModel(s), s);
     expect(await ctrl.changeSchedule('New Task', addTask)).toBe(false);
-    expect(d.toast).toHaveBeenCalledWith('Save the model before planning', 'info');
+    expect(d.toast).toHaveBeenCalledWith('Create the schedule with New Schedule', 'info');
   });
 });

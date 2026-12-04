@@ -90,7 +90,13 @@ function devlogPage(): Plugin {
 export default defineConfig({
   base: './',
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  server: {
+    port: 1420,
+    strictPort: true,
+    // the Render panel (src/photoreal): BytePlus does not allow `Authorization` in its CORS preflight, so in
+    // development the request goes to this origin and is forwarded, as CloudFront does on the web
+    proxy: { '/api/v3': { target: 'https://ark.ap-southeast.bytepluses.com', changeOrigin: true } },
+  },
   resolve: { dedupe: ['three'] },
   build: {
     outDir: 'dist',

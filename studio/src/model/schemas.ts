@@ -1,6 +1,6 @@
 // Standard IFCx schemas packaged in the application (it works offline).
 // Se descargan con `node scripts/fetch-schemas.mjs`.
-import { files } from '../platform/files';
+import { readIfcx } from './read-ifcx';
 import { fetchIfcx, parseIfcx, type Fetcher, type Locator } from '../ifcx/layers';
 import { resolveUri } from '../composer/uri';
 import ifc from './schemas/ifc@v5a.ifcx?raw';
@@ -24,7 +24,7 @@ export const offlineFetcher: Fetcher = async (uri) => {
   if (text !== undefined) return parseIfcx(text);
   if (REMOTE.test(uri)) return fetchIfcx(uri);
   try {
-    return parseIfcx(await files().readText(uri));
+    return (await readIfcx(uri)).file;
   } catch (e) {
     throw e instanceof Error ? e : new Error(String(e));
   }

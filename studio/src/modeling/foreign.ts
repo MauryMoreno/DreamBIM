@@ -6,6 +6,7 @@ import { findRoots, flatten } from '../ifcx/compose';
 import { parseIfcx } from '../ifcx/layers';
 import type { IfcxFile, IfcxNode, IfcxSchema } from '../ifcx/types';
 import { BUNDLED_SCHEMAS } from '../model/schemas';
+import { indentOf } from '../model/parse.worker';
 import {
   CONTAINER_PREFIX, K_COMPOSER, parseComposer, serializeComposer, placementTransform, type ComposerMeta, type StudioDoc,
 } from './document';
@@ -215,7 +216,8 @@ export class ForeignSession extends EditSession {
  * (containers, the children it added to their parents, the composer and the links in `imports`) in order to
  * rebuild it from the composer. It never throws: a damaged composer is discarded and reported.
  */
-export function foreignFromFile(file: IfcxFile, path: string, text?: string): ForeignSession {
+/** `textOrIndent`: the original text, or the indentation already read from it (to save it the same). */
+export function foreignFromFile(file: IfcxFile, path: string, textOrIndent?: string | number): ForeignSession {
   let raw: unknown;
   for (const n of file.data) if (n.attributes && K_COMPOSER in n.attributes) raw = n.attributes[K_COMPOSER];
   const parsed = raw === undefined ? null : parseComposer(raw);
@@ -249,6 +251,6 @@ export function foreignFromFile(file: IfcxFile, path: string, text?: string): Fo
   s.path = path;
   s.composerDamaged = raw !== undefined && !parsed;
   // the indentation of the first key of the original text (without text or compact, 0)
-  s.indent = text ? /^\s*\{\r?\n([ \t]+)"/.exec(text)?.[1].length ?? 0 : 0;
+  s.indent = typeof textOrIndent === 'number' ? textOrIndent : textOrIndent ? indentOf(textOrIndent) : 0;
   return s;
 }

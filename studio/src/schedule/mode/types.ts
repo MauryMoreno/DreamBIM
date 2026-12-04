@@ -16,6 +16,12 @@ export interface ScheduleActions {
   importFile?(): Promise<{ name: string; text: string } | null>;
   /** Guarda el MS Project XML exportado; devuelve el nombre del archivo, o null si se cancela. */
   exportFile?(suggested: string, text: string): Promise<string | null>;
+  /** true when the open document is itself the schedule file: an opened `<model>.work-schedule.ifcx`. */
+  isScheduleDoc?(): boolean;
+  /** New Schedule: disk and opening. */
+  existsFile?(p: string): Promise<boolean>;
+  writeFile?(p: string, text: string): Promise<void>;
+  openDocument?(p: string): Promise<void>;
 }
 
 export interface ScheduleModeDeps {
@@ -47,6 +53,8 @@ export interface ScheduleMode {
   leave(): void;
   refresh(): void;
   selectionChanged(path: string | null): void;
+  /** Creates `<model>.work-schedule.ifcx` next to the open document and opens it. */
+  newSchedule(): Promise<void>;
   newTask(): Promise<void>;
   editTask(): Promise<void>;
   deleteTask(): Promise<void>;

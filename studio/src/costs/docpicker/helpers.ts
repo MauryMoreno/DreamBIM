@@ -1,6 +1,6 @@
 import { parseAmount, type QuoteSource } from '../quoteparse';
 
-/** How the document is saved in `prj::origen`: its path, or its name if it was pasted text. */
+/** How the document is saved in `prj::source`: its path, or its name if it was pasted text. */
 export const docKey = (d: QuoteSource): string => d.path ?? d.name;
 
 /** The name of the document of a saved path. */

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FLOOR_SKETCH_TAB, RIBBON, type RibbonTab, type ViewAction } from '../src/ribbon/definition';
 import { mountRibbon } from '../src/ribbon/ribbon';
-import { mountFileMenu } from '../src/ribbon/filemenu';
+import { mountFileMenu, type FileMenuActions } from '../src/ribbon/filemenu';
 import { getThemePref, initTheme, setThemePref } from '../src/shell/theme';
 import type { RecentEntry } from '../src/home/recents';
 
 const ALL_ACTIONS: ViewAction[] = [
-  'view3d', 'plan', 'front', 'side', 'fit', 'xray', 'section', 'shadows', 'grid', 'levels', 'lod', 'walk', 'screenshot',
+  'view3d', 'plan', 'front', 'side', 'fit', 'xray', 'section', 'shadows', 'grid', 'levels', 'walk', 'screenshot',
 ];
 
 const tab = (id: string) => RIBBON.find((t) => t.id === id)!;
@@ -52,6 +52,13 @@ describe('ribbon definition', () => {
     expect(tab('estructura').groups.flatMap((g) => g.buttons).filter((b) => b.action).map((b) => b.action)).toEqual(['level']);
     const actions = tab('vista').groups.flatMap((g) => g.buttons).map((b) => b.action);
     expect([...actions].sort()).toEqual([...ALL_ACTIONS].sort());
+  });
+
+  it('Detail and Render live in the view bar, not in the ribbon', () => {
+    const ids = tab('vista').groups.flatMap((g) => g.buttons).map((b) => b.id);
+    expect(ids).not.toContain('vis-detalle');
+    expect(ids).not.toContain('vis-render');
+    expect(ids).not.toContain('vis-render-ajustes');
   });
 
   it('the button and tab ids are unique', () => {
@@ -270,7 +277,7 @@ describe('File menu', () => {
     { path: 'C:/a/torre.ifcx', name: 'torre.ifcx', openedAt: 2, thumbnail: null },
   ];
 
-  function setup(list: RecentEntry[] = recents) {
+  function setup(list: RecentEntry[] = recents, extra: Partial<FileMenuActions> = {}) {
     document.body.innerHTML = '<button id="file">File</button><div id="outside">outside</div>';
     const anchor = document.getElementById('file') as HTMLButtonElement;
     const acts = {
@@ -281,6 +288,7 @@ describe('File menu', () => {
       onExit: vi.fn(),
       recents: vi.fn(() => list),
       onOpenRecent: vi.fn(),
+      ...extra,
     };
     mountFileMenu(anchor, acts);
     const menu = () => document.querySelector<HTMLElement>('.file-menu')!;
@@ -332,6 +340,16 @@ describe('File menu', () => {
     anchor.click();
     expect(menu().querySelectorAll('.file-menu-recent')).toHaveLength(0);
     expect(menu().textContent).toContain('No recent documents');
+  });
+
+  it('with onImportIfc, Import IFC is active, calls its action and closes', () => {
+    const onImportIfc = vi.fn();
+    const { anchor, menu } = setup(undefined, { onImportIfc });
+    anchor.click();
+    expect(item('Import IFC').disabled).toBe(false);
+    item('Import IFC').click();
+    expect(onImportIfc).toHaveBeenCalledTimes(1);
+    expect(menu().hidden).toBe(true);
   });
 
   it('Import IFC is disabled; Open, Close and Exit call their action and close', () => {

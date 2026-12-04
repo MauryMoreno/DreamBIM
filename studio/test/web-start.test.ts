@@ -50,7 +50,7 @@ describe('modo web', () => {
   });
 
   it('the library starts in the example project library, remembers the choice in memory and does not touch localStorage', () => {
-    expect(savedLibraryFolder()).toBe('/Snowdon Towers Example/library');
+    expect(savedLibraryFolder()).toBe('/Snowdon Towers Example/06_LIBRARY');
     saveLibraryFolder('/Snowdon Towers Example/biblioteca');
     expect(savedLibraryFolder()).toBe('/Snowdon Towers Example/biblioteca');
     expect(localStorage.getItem('ifcx-studio.library')).toBeNull();

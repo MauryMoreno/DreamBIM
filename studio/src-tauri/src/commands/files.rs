@@ -33,6 +33,14 @@ fn read_binary(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("Could not read {path}: {e}"))
 }
 
+/// Reads an `.ifcx` file as its raw bytes (the frontend decodes and parses them off the main thread).
+fn read_ifcx(path: &str) -> Result<Vec<u8>, String> {
+    if !has_extension(path, &["ifcx"]) {
+        return Err("Only .ifcx files can be opened".to_string());
+    }
+    std::fs::read(path).map_err(|e| format!("Could not read {path}: {e}"))
+}
+
 /// Saves an `.xlsx` file (binary) atomically. Rejects any other extension.
 fn write_binary(path: &str, contents: &[u8]) -> Result<(), String> {
     if !has_extension(path, &["xlsx"]) {
@@ -68,6 +76,19 @@ pub async fn read_binary_file(scope: State<'_, FsScope>, path: String) -> Result
     blocking::run(move || {
         scope.check(&path)?;
         read_binary(&path)
+    })
+    .await
+    .map(tauri::ipc::Response::new)
+}
+
+/// An `.ifcx` as a raw IPC response: no JSON string to decode on the main thread, and the bytes can be
+/// handed to a worker without a copy.
+#[tauri::command]
+pub async fn read_ifcx_bytes(scope: State<'_, FsScope>, path: String) -> Result<tauri::ipc::Response, String> {
+    let scope = scope.inner().clone();
+    blocking::run(move || {
+        scope.check(&path)?;
+        read_ifcx(&path)
     })
     .await
     .map(tauri::ipc::Response::new)
@@ -187,6 +208,19 @@ mod tests {
         let result = read_binary(&other.to_string_lossy());
         std::fs::remove_file(&other).ok();
         assert_eq!(result, Err("Only PDF, Excel (.xlsx), Word (.docx), image (.jpg, .png), CSV or text files can be opened".to_string()));
+    }
+
+    #[test]
+    fn read_ifcx_bytes_reads_only_ifcx() {
+        let path = temp_file("bytes.IFCX", "{\"data\":[]}");
+        let read = read_ifcx(&path.to_string_lossy());
+        std::fs::remove_file(&path).ok();
+        assert_eq!(read, Ok(b"{\"data\":[]}".to_vec()));
+
+        let other = temp_file("bytes.csv", "x");
+        let result = read_ifcx(&other.to_string_lossy());
+        std::fs::remove_file(&other).ok();
+        assert_eq!(result, Err("Only .ifcx files can be opened".to_string()));
     }
 
     #[test]

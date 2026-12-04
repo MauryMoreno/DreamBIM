@@ -24,8 +24,8 @@ class FakeWs implements DocWorkspace {
 }
 
 const DOC = 'C:/p/casa.ifcx';
-const ASSIGN = 'C:/p/casa.costos-asignacion.ifcx';
-const URI = 'casa.costos-asignacion.ifcx';
+const ASSIGN = 'C:/p/casa.cost-assignment.ifcx';
+const URI = 'casa.cost-assignment.ifcx';
 
 function deps(disk: Map<string, string>, ws: FakeWs) {
   tauri.invoke.mockImplementation(async (cmd: string, a: { path: string; contents: string }) => {
@@ -83,13 +83,52 @@ describe('removing where there is nothing does not create or import an empty lay
     expect(await t.ctrl.changeCostAssignment('Assign Cost Item', assign(['W1'], 'code-A'))).toBe(true);
     expect(t.s.doc.imports.at(-1)).toBe(URI);
     expect(await t.ctrl.save()).toBe(true);
-    expect(written(t.disk).data).toEqual([{ path: 'W1', inherits: { costos: 'code-A' } }]);
+    expect(written(t.disk).data).toEqual([{ path: 'W1', inherits: { costs: 'code-A' } }]);
     await t.ctrl.undo();
     expect(t.s.doc.imports).not.toContain(URI);
   });
 
-  it('si el archivo ya existe en disco pero no se importa, se lee y se conserva', async () => {
+  it('a model that already imports the Spanish file name keeps using it, with no second import', async () => {
+    const OLD_URI = 'casa.costos-asignacion.ifcx';
+    const OLD = 'C:/p/casa.costos-asignacion.ifcx';
     const before = { ...emptyAssignment('casa.costos-asignacion'), data: [{ path: 'W0', inherits: { costos: 'code-Z' } }] };
+    const t = await openDoc({ [OLD]: JSON.stringify(before) });
+    t.s.doc.imports = [...t.s.doc.imports, OLD_URI];
+    expect(await t.ctrl.changeCostAssignment('Assign Cost Item', assign(['W1'], 'code-A'))).toBe(true);
+    expect(t.s.doc.imports.filter((u) => u === OLD_URI || u === URI)).toEqual([OLD_URI]);
+    await t.ctrl.save();
+    expect(written(t.disk, OLD).data).toEqual([
+      { path: 'W0', inherits: { costos: 'code-Z' } },
+      { path: 'W1', inherits: { costs: 'code-A' } },
+    ]);
+    expect(t.disk.has(ASSIGN)).toBe(false);
+  });
+
+  it('a model that imports the English file keeps it even with a stale Spanish file on disk', async () => {
+    const OLD_URI = 'casa.costos-asignacion.ifcx';
+    const OLD = 'C:/p/casa.costos-asignacion.ifcx';
+    const stale = JSON.stringify({ ...emptyAssignment('casa.costos-asignacion'), data: [{ path: 'W9', inherits: { costos: 'code-Z' } }] });
+    const t = await openDoc({ [OLD]: stale, [ASSIGN]: JSON.stringify(emptyAssignment('casa.cost-assignment')) });
+    t.s.doc.imports = [...t.s.doc.imports, URI];
+    expect(await t.ctrl.changeCostAssignment('Assign Cost Item', assign(['W1'], 'code-A'))).toBe(true);
+    expect(t.s.doc.imports.filter((u) => u === OLD_URI || u === URI)).toEqual([URI]);
+    await t.ctrl.save();
+    expect(written(t.disk).data).toEqual([{ path: 'W1', inherits: { costs: 'code-A' } }]);
+    expect(t.disk.get(OLD)).toBe(stale);
+  });
+
+  it('with neither imported, the English file on disk wins over a Spanish one', async () => {
+    const OLD = 'C:/p/casa.costos-asignacion.ifcx';
+    const before = { ...emptyAssignment('casa.cost-assignment'), data: [{ path: 'W0', inherits: { costs: 'code-Z' } }] };
+    const t = await openDoc({ [ASSIGN]: JSON.stringify(before), [OLD]: JSON.stringify(emptyAssignment('casa.costos-asignacion')) });
+    await t.ctrl.changeCostAssignment('Assign Cost Item', assign(['W1'], 'code-A'));
+    expect(t.s.doc.imports).toContain(URI);
+    await t.ctrl.save();
+    expect(written(t.disk).data.map((n) => n.path)).toEqual(['W0', 'W1']);
+  });
+
+  it('si el archivo ya existe en disco pero no se importa, se lee y se conserva', async () => {
+    const before = { ...emptyAssignment('casa.cost-assignment'), data: [{ path: 'W0', inherits: { costs: 'code-Z' } }] };
     const t = await openDoc({ [ASSIGN]: JSON.stringify(before) });
     await t.ctrl.changeCostAssignment('Assign Cost Item', assign(['W1'], 'code-A'));
     expect(t.s.doc.imports).toContain(URI);
@@ -111,7 +150,7 @@ describe('removing where there is nothing does not create or import an empty lay
     expect(await t.ctrl.changeCostAssignment('Clear Cost Item', assign(['W1'], null))).toBe(true);
     expect(t.s.doc.imports).not.toContain(URI);
     expect(t.s.dirty).toBe(false);
-    const onDisk = { ...emptyAssignment('casa.costos-asignacion'), data: [{ path: 'W0', inherits: { costos: 'code-Z' } }] };
+    const onDisk = { ...emptyAssignment('casa.cost-assignment'), data: [{ path: 'W0', inherits: { costs: 'code-Z' } }] };
     const u = await openDoc({ [ASSIGN]: JSON.stringify(onDisk) });
     await u.ctrl.changeCostAssignment('Clear Cost Item', assign(['W1'], null));
     expect(u.s.doc.imports).not.toContain(URI);
@@ -145,7 +184,7 @@ describe('removing where there is nothing does not create or import an empty lay
     await ctrl.opened(model, session);
     expect(await ctrl.changeCostAssignment('Assign Cost Item', assign(['B1'], 'code-A'))).toBe(true);
     await ctrl.save();
-    expect((JSON.parse(disk.get(EST)!) as IfcxFile).imports.map((i) => i.uri)).toContain('S-0001.costos-asignacion.ifcx');
-    expect(written(disk, 'C:/p/EST/S-0001.costos-asignacion.ifcx').data).toEqual([{ path: 'B1', inherits: { costos: 'code-A' } }]);
+    expect((JSON.parse(disk.get(EST)!) as IfcxFile).imports.map((i) => i.uri)).toContain('S-0001.cost-assignment.ifcx');
+    expect(written(disk, 'C:/p/EST/S-0001.cost-assignment.ifcx').data).toEqual([{ path: 'B1', inherits: { costs: 'code-A' } }]);
   });
 });

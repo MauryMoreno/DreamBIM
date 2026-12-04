@@ -6,11 +6,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:web": "vite --mode web",
     "build": "tsc --noEmit && vite build",
     "build:web": "tsc --noEmit -p tsconfig.build.json && vite build --mode web",
     "sample:web": "vite-node scripts/web/make-sample.ts",
     "addin:web": "vite-node scripts/web/make-addin.ts",
     "deploy:web": "vite-node scripts/web/deploy.ts",
+    "deploy:converter": "vite-node scripts/web/deploy-converter.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "knip": "knip",
@@ -20,6 +22,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-http": "^2.9.0",
     "@tauri-apps/plugin-store": "^2.5.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/spa": "^1.0.0",

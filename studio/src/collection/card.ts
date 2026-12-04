@@ -4,15 +4,14 @@
 // evolution chain, the description and the parameters.
 import type { CardInfo } from './cardinfo';
 
-export const DISCIPLINES = ['arquitectura', 'electrico', 'fontaneria', 'hvac', 'mobiliario'] as const;
+export const DISCIPLINES = ['ARCH', 'STR', 'MEP', 'FED'] as const;
 
 /** Name of each discipline in the interface (in English, like the rest of Studio). */
 const DISCIPLINE_LABEL: Record<string, string> = {
-  arquitectura: 'Architecture',
-  electrico: 'Electrical',
-  fontaneria: 'Plumbing',
-  hvac: 'HVAC',
-  mobiliario: 'Furniture',
+  ARCH: 'Architecture',
+  STR: 'Structure',
+  MEP: 'MEP',
+  FED: 'Federated',
 };
 
 type Dims = CardInfo['dims'];
@@ -47,8 +46,9 @@ const lodName = (level: number) => `LOD ${level < 0 ? `−${-level}` : level}`;
 const dexNumber = (n: number) => `#${String(n).padStart(3, '0')}`;
 
 /** Color class of the discipline: one per known discipline and a neutral one for the rest. */
+const DISCIPLINE_CLASS: Record<string, string> = { ARCH: 'card-d-arch', STR: 'card-d-str', MEP: 'card-d-mep', FED: 'card-d-fed' };
 export const disciplineClass = (d: string): string =>
-  (DISCIPLINES as readonly string[]).includes(d) ? `card-d-${d}` : 'card-d-other';
+  DISCIPLINE_CLASS[d.toUpperCase()] ?? 'card-d-other';
 
 /** Visible name of the discipline ('' if the card is in the root). */
 export const disciplineLabel = (d: string): string => DISCIPLINE_LABEL[d] ?? d;

@@ -1,0 +1,3 @@
+# Runtime of the Lambda image (boto3 comes with the base image). Same versions as ../requirements.txt
+ifcopenshell==0.9.0.post1
+numpy==2.5.4
