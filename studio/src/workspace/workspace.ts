@@ -19,7 +19,7 @@ import { mountSelection } from './selection';
 import { mountViewbar } from './viewbar';
 import { mountPanels } from './panels';
 import { mountViews } from './views';
-import { mountFileGraph } from './filegraph';
+import type { FileGraphController } from './filegraph';
 import { mountDrop } from './drop';
 import { mountWallTool } from './tools/wall';
 import { mountFloorSketch } from './tools/floor-sketch';
@@ -159,13 +159,17 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
   };
 
   // --- Views ------------------------------------------------------------------------
-  const filegraph = mountFileGraph(ctx, layout.graphHost);
+  // the Graph view (and its force layout) loads on demand: it stays out of the entry chunk until its tab opens
+  let filegraph: Promise<FileGraphController | null> | null = null;
+  let disposed = false;
+  ctx.dispose.add(() => { disposed = true; });
+  const graph = () => (filegraph ??= import('./filegraph').then((m) => (disposed ? null : m.mountFileGraph(ctx, layout.graphHost))));
   const views = mountViews(ctx, {
     tabs, select: (path, from) => selection.select(path, from), showStyleIcon: (style) => showStyleIcon(style),
     refreshGizmo: () => refreshGizmo(), floorActive: () => floor.active(), stopFloor: () => floor.stop(),
     wallActive: () => wall.active(), wallRestart: () => wall.restart(), wallStop: () => wall.stop(),
     pathOfId: (id) => pathOfId(id), temporaryChanged: () => temporary.viewChanged(),
-    graphShown: () => filegraph.shown(), graphHidden: () => filegraph.hidden(),
+    graphShown: () => void graph().then((g) => g?.shown()), graphHidden: () => void filegraph?.then((g) => g?.hidden()),
   });
   const { openPlan, renderTabs, show3D } = views;
 
