@@ -95,3 +95,9 @@ export function itemHasClass(item: PanelItem, all: LibraryEntry[], classOf: (pat
 export function itemName(item: PanelItem): string {
   return item.kind === 'file' ? stem(parts(item.path).at(-1) ?? item.path) : item.entry.name;
 }
+
+/** Path of the item in the tree/grid (the .ifcx for a file or a collapsed folder, the folder otherwise). */
+export const itemPath = (item: PanelItem): string => (item.kind === 'file' ? item.path : item.entry.path);
+
+/** File the item previews (the first file of a folder, null when it has none). */
+export const itemFile = (item: PanelItem): string | null => (item.kind === 'file' ? item.path : item.first);

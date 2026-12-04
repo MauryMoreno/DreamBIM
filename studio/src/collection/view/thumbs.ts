@@ -3,7 +3,7 @@ import { renderCard, renderErrorCard } from '../card';
 import type { CollectionContext } from './context';
 
 export function installThumbs(ctx: CollectionContext): void {
-  // --- miniaturas: se piden al entrar la carta en pantalla y las dibuja el catálogo de una en una ----
+  // --- thumbnails: they are requested when the card enters the screen and the catalog draws them one by one ----
   const wanted = new Set<string>();
   ctx.wanted = wanted;
 

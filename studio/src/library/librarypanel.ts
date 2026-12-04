@@ -4,10 +4,10 @@
 // It only paints and notifies; reading the disk and linking are done by the commands it receives.
 import { svgIcon } from '../shell/icons';
 import { LibraryEntry, LibraryCallbacks, LibraryPanel } from './panel/types';
-import { SEARCH_DEBOUNCE_MS, TILE_MIN, TILE_MAX, TILE_DEFAULT, el, button, stem, parts, sep } from './panel/helpers';
-import { classLabel, classesOf, groupFolder, itemHasClass, itemName, type PanelItem } from './panel/grouping';
-import { compose } from '../ifcx/compose';
-import type { IfcxFile } from '../ifcx/types';
+import { SEARCH_DEBOUNCE_MS, TILE_MIN, TILE_MAX, TILE_DEFAULT, el, button, parts, sep } from './panel/helpers';
+import { classLabel, classesOf, groupFolder, itemFile, itemHasClass, itemName, itemPath, type PanelItem } from './panel/grouping';
+import { createTree } from './panel/tree';
+import { createDetails } from './panel/details';
 export type { LibraryEntry, LibraryCallbacks, LibraryPanel } from './panel/types';
 export { stem, parts, sep } from './panel/helpers';
 
@@ -20,7 +20,6 @@ export const LIBRARY_MIME = 'application/x-ifcx-library';
  */
 let dragging: string | null = null;
 export const draggedAsset = (): string | null => dragging;
-
 export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): LibraryPanel {
   host.replaceChildren();
   host.classList.add('lib-panel');
@@ -77,7 +76,6 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   const body = el('div', 'lib-body');
   body.append(tree, main, details);
   host.append(bar, body);
-
   let root: string | null = null;
   let cwd: string | null = null;
   let entries: LibraryEntry[] = [];
@@ -87,7 +85,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   let query = '';
   /** Active type chip ('' = All). */
   let activeClass = '';
-  /** Ficha elegida (ruta); sus datos salen en el panel de detalles. */
+  /** Chosen card (path); its data is shown in the details column. */
   let selected: string | null = null;
   /** Visited folders (the last one is the current) and position in them, for Back and Forward. */
   let trail: string[] = [];
@@ -97,15 +95,8 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   const expanded = new Set<string>();
   /** Each read invalidates the previous ones (a slow folder does not override the next one). */
   let ticket = 0;
-
-  /** File viewer of the details column (created on the first selection). */
-  let previewViewer: ReturnType<NonNullable<LibraryCallbacks['preview']>['createViewer']> | null = null;
-  let previewHost: HTMLElement | null = null;
-  let previewTicket = 0;
-
   const catalogAll = (): LibraryEntry[] => cb.catalog?.files() ?? [];
   const classOf = (path: string): string | null => cb.catalog?.record(path)?.info?.ifcClass ?? null;
-
   const parentOf = (p: string): string => {
     const s = sep(p);
     const i = p.replace(/[\\/]+$/, '').lastIndexOf(s);
@@ -120,6 +111,37 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     return [root, ...rel.slice(0, -1).map((_, i) => root + s + rel.slice(0, i + 1).join(s))];
   };
 
+  const formatDate = (ms: number): string =>
+    new Date(ms).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
+  const select = (path: string | null): void => {
+    selected = path;
+    for (const li of grid.children) li.classList.toggle('selected', (li as HTMLElement).dataset.path === path);
+    renderDetails();
+  };
+
+  const detailsView = createDetails({
+    details,
+    catalog: cb.catalog,
+    preview: cb.preview,
+    enabled: () => enabled,
+    formatDate,
+    parentOf,
+    place: (path) => cb.onActivate(path),
+  });
+
+  const renderDetails = (): void => detailsView.render(selected ? itemFor(selected) : undefined);
+  const itemFor = (path: string): PanelItem | undefined => items.find((i) => itemPath(i) === path);
+
+  const treeView = createTree({
+    tree,
+    crumbs,
+    root: () => root,
+    cwd: () => cwd,
+    subdirs,
+    expanded,
+    list: (dir) => cb.list(dir),
+    go: (path) => void go(path),
+  });
   const choose = async (): Promise<void> => {
     let dir: string | null;
     try {
@@ -145,7 +167,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     // the tree shows the current folder: it opens the ones that contain it
     for (const a of ancestors(dir)) expanded.add(a);
     await load();
-    await Promise.all([...expanded].map(loadSubdirs));
+    await Promise.all([...expanded].map((d) => treeView.loadSubdirs(d)));
   };
 
   const step = async (by: number): Promise<void> => {
@@ -174,160 +196,6 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
       error = e instanceof Error ? e.message : String(e);
     }
     render();
-  };
-
-  /** Reads the subfolders of `dir` for the tree (if they are not already there) and repaints it. */
-  const loadSubdirs = async (dir: string): Promise<void> => {
-    if (subdirs.has(dir)) return;
-    const from = root;
-    let dirs: LibraryEntry[] = [];
-    try {
-      dirs = (await cb.list(dir)).filter((e) => e.isDir);
-    } catch {
-      /* ilegible: se queda sin hijos */
-    }
-    if (root !== from) return; // the library was changed while reading
-    subdirs.set(dir, dirs);
-    renderTree();
-  };
-
-  const renderCrumbs = (): void => {
-    crumbs.replaceChildren();
-    if (!root || !cwd) return;
-    // the root with its name and, below it, each subfolder down to the current one
-    const rel = parts(cwd).slice(parts(root).length);
-    const s = sep(root);
-    const trailOf = [{ label: parts(root).at(-1) ?? root, path: root }];
-    rel.forEach((name, i) => trailOf.push({ label: name, path: root + s + rel.slice(0, i + 1).join(s) }));
-    trailOf.forEach((c, i) => {
-      if (i) crumbs.append(el('span', 'lib-crumb-sep', '›'));
-      const last = i === trailOf.length - 1;
-      const b = el('button', 'lib-crumb', c.label);
-      b.type = 'button';
-      b.title = c.path;
-      b.disabled = last;
-      if (last) b.setAttribute('aria-current', 'location');
-      else b.addEventListener('click', () => void go(c.path));
-      crumbs.append(b);
-    });
-  };
-
-  const renderTree = (): void => {
-    tree.replaceChildren();
-    if (!root) return;
-    const node = (path: string, label: string, depth: number): void => {
-      const kids = subdirs.get(path);
-      const open = expanded.has(path);
-      const row = el('div', 'lib-node');
-      row.setAttribute('role', 'treeitem');
-      row.style.paddingLeft = `${4 + depth * 14}px`;
-      row.classList.toggle('current', path === cwd);
-      row.title = path;
-      if (kids && !kids.length) row.append(el('span', 'lib-toggle lib-toggle-empty'));
-      else {
-        row.setAttribute('aria-expanded', String(open));
-        const t = button('lib-toggle', open ? '−' : '+', open ? 'Collapse' : 'Expand', () => {
-          if (open) expanded.delete(path);
-          else {
-            expanded.add(path);
-            void loadSubdirs(path);
-          }
-          renderTree();
-        });
-        t.setAttribute('aria-label', open ? 'Collapse' : 'Expand');
-        t.addEventListener('click', (c) => c.stopPropagation());
-        row.append(t);
-      }
-      row.append(svgIcon('folder', 14), el('span', 'lib-node-name', label));
-      row.addEventListener('click', () => void go(path));
-      tree.append(row);
-      if (open) for (const d of kids ?? []) node(d.path, d.name, depth + 1);
-    };
-    node(root, parts(root).at(-1) ?? root, 0);
-  };
-
-  const formatDate = (ms: number): string =>
-    new Date(ms).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
-
-  const itemPath = (item: PanelItem): string => (item.kind === 'file' ? item.path : item.entry.path);
-
-  const itemFor = (path: string): PanelItem | undefined => items.find((i) => itemPath(i) === path);
-
-  const previewFile = (item: PanelItem | undefined): string | null => {
-    if (!item) return null;
-    return item.kind === 'file' ? item.path : item.first;
-  };
-
-  const renderDetails = (): void => {
-    details.replaceChildren();
-    const item = selected ? itemFor(selected) : undefined;
-    if (!item) {
-      details.append(el('div', 'lib-details-head', 'No files selected'));
-      return;
-    }
-    const entry = item.entry;
-    const head = item.kind === 'file' ? stem(parts(item.path).at(-1) ?? item.path) : entry.name;
-    details.append(el('div', 'lib-details-head', head));
-
-    const filePath = previewFile(item);
-    const info = filePath ? cb.catalog?.record(filePath)?.info : undefined;
-    const list = el('dl', 'lib-props');
-    const row = (k: string, v: string) => list.append(el('dt', '', k), el('dd', '', v));
-    row('Type', item.kind === 'folder' ? 'Folder' : 'IFCx file');
-    if (item.kind === 'folder') row('Sizes', `${item.count} sizes`);
-    if (info?.ifcClass) row('Class', classLabel(info.ifcClass));
-    const dims = info ? (['width', 'depth', 'height'] as const).flatMap((k) => (info.dims[k] !== undefined ? [Math.round(info.dims[k]! * 1000)] : [])) : [];
-    if (dims.length) row('Size', `${dims.join(' × ')} mm`);
-    if (info?.description) row('Description', info.description);
-    row('Date Modified', entry.mtime ? formatDate(entry.mtime) : '—');
-    const location = item.kind === 'file' ? parentOf(item.path) : parentOf(entry.path);
-    row('Location', location);
-    details.append(list);
-
-    const preview = cb.preview;
-    const path = previewFile(item);
-    if (preview && path) {
-      previewHost ??= el('div', 'lib-preview');
-      previewHost.querySelector('.lib-preview-msg')?.remove();
-      details.append(previewHost);
-      previewViewer ??= preview.createViewer(previewHost);
-      const t = ++previewTicket;
-      const rec = cb.catalog?.record(path);
-      if (rec?.info && rec.info.meshes === 0) {
-        previewHost.append(el('div', 'lib-preview-msg', 'Nothing to preview'));
-      } else {
-        void preview.load(path).then(
-          (file: IfcxFile) => {
-            if (t !== previewTicket || !previewViewer) return;
-            previewViewer.disposeModel();
-            previewViewer.setModel(compose([file]).root);
-            previewViewer.fit();
-          },
-          (e: unknown) => {
-            if (t !== previewTicket || !previewHost) return;
-            previewHost.append(el('div', 'lib-preview-msg', e instanceof Error ? e.message : String(e)));
-          },
-        );
-      }
-    } else if (preview) {
-      previewHost ??= el('div', 'lib-preview');
-      details.append(previewHost);
-    }
-
-    const placeButton = el('button', 'lib-place', 'Place');
-    placeButton.type = 'button';
-    placeButton.disabled = !enabled;
-    placeButton.title = enabled ? 'Link this file to the open model' : 'Open a model to place this';
-    placeButton.addEventListener('click', () => {
-      if (path) cb.onActivate(path);
-    });
-    details.append(placeButton);
-  };
-
-  const select = (path: string | null): void => {
-    selected = path;
-    for (const li of grid.children) li.classList.toggle('selected', (li as HTMLElement).dataset.path === path);
-    renderDetails();
   };
 
   const paintThumb = (li: HTMLElement, url: string): void => {
@@ -374,7 +242,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     li.title = path;
     li.dataset.path = path;
     li.classList.toggle('selected', path === selected);
-    const thumbPath = item.kind === 'file' ? item.path : item.first;
+    const thumbPath = itemFile(item);
     if (thumbPath) li.dataset.thumbPath = thumbPath;
     const icon = el('span', 'lib-icon');
     icon.append(svgIcon(isFolder ? 'folder' : 'cube3d', 28));
@@ -439,8 +307,8 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   };
 
   const render = (): void => {
-    renderCrumbs();
-    renderTree();
+    treeView.renderCrumbs();
+    treeView.renderTree();
     items = groupFolder(entries, catalogAll());
     if (activeClass && !classesOf(items, catalogAll(), classOf).includes(activeClass)) activeClass = '';
     if (selected && !items.some((i) => itemPath(i) === selected)) selected = null;
@@ -475,7 +343,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     grid.hidden = msg !== null;
   };
 
-  // clic en el hueco de la rejilla: sin ficha elegida
+  // click on the empty space of the grid: no chosen card
   main.addEventListener('click', () => select(null));
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -498,15 +366,12 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     }
     if (selected) {
       const item = itemFor(selected);
-      if (item && previewFile(item) === path) renderDetails();
+      if (item && itemFile(item) === path) renderDetails();
     }
   };
 
   if (cb.catalog) {
-    cb.catalog.subscribe({
-      onCard,
-      onFiles: () => render(),
-    });
+    cb.catalog.subscribe({ onCard, onFiles: () => render() });
   }
 
   const panel: LibraryPanel = {
