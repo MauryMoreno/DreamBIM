@@ -1,20 +1,17 @@
 // Collection screen (the library as cards) and the switch between screens, which notifies it when leaving.
 
 import { mountCollection } from '../collection/collection';
-import { createIndexer } from '../collection/indexer';
-import type { CardStore } from '../collection/store';
-import { createThumbRenderer } from '../collection/thumbs';
-import { listLibrary, saveLibraryFolder, savedLibraryFolder, scanLibraryFolder } from '../library/disk';
-import { createLinkedParser } from '../model/parse-client';
-import { readTextFile } from '../model/open';
-import { Viewer } from '../render/viewer';
+import type { LibraryCatalog } from '../collection/catalog';
+import type { LargeView } from '../collection/largeview';
+import { listLibrary, saveLibraryFolder, savedLibraryFolder } from '../library/disk';
 import { showScreen, type Screen } from '../shell/screens';
 import type { Workspace } from '../workspace/workspace';
 import { pickLibraryFolderOrWarn } from './pickers';
 
 export interface CollectionScreenDeps {
   host: HTMLElement;
-  store: CardStore;
+  catalog: LibraryCatalog;
+  largeView: LargeView;
   ws: Pick<Workspace, 'setLibraryFolder' | 'placeAsset'>;
   hasDocument(): boolean;
   /** Opens a library file as the document, to edit it (asks to save the current one first). */
@@ -35,13 +32,11 @@ export function mountCollectionScreen(d: CollectionScreenDeps): CollectionScreen
   let folder: string | null | undefined;
   /** Screen it comes from, for the Back button. */
   let cameFrom: 'home' | 'workspace' = 'home';
-  const parser = createLinkedParser();
 
   const collection = mountCollection(
     d.host,
     {
       list: listLibrary,
-      scan: scanLibraryFolder,
       chooseFolder: pickLibraryFolderOrWarn,
       onFolderChange: (dir) => {
         saveLibraryFolder(dir);
@@ -55,12 +50,7 @@ export function mountCollectionScreen(d: CollectionScreenDeps): CollectionScreen
       },
       onOpen: (path) => void d.openModel(path),
     },
-    {
-      createIndexer: (handlers) => createIndexer({ store: d.store, readText: readTextFile, parse: parser, ...handlers }),
-      store: d.store,
-      renderThumb: createThumbRenderer((h) => new Viewer(h)),
-      createViewer: (h) => new Viewer(h),
-    },
+    { catalog: d.catalog, largeView: d.largeView },
   );
 
   function goScreen(s: Screen): void {

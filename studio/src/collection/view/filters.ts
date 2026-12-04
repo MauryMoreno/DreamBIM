@@ -12,19 +12,6 @@ export function installFilters(ctx: CollectionContext): void {
   const placeable = (i: CardInfo): boolean => i.meshes > 0;
   const infos = (): CardInfo[] => [...ctx.records.values()].flatMap((r) => (r.info && placeable(r.info) ? [r.info] : []));
 
-  /** Largest measurement of the indexed library on each axis: the bars of the big card are measured against it. */
-  const statMax = (): CardInfo['dims'] => {
-    const max: CardInfo['dims'] = {};
-    for (const i of infos()) {
-      for (const k of ['width', 'depth', 'height'] as const) {
-        const v = i.dims[k];
-        if (v !== undefined && v > (max[k] ?? 0)) max[k] = v;
-      }
-    }
-    return max;
-  };
-  ctx.statMax = statMax;
-
   const matches = (i: CardInfo): boolean =>
     placeable(i) &&
     (!ctx.disc.value || i.discipline === ctx.disc.value) &&
@@ -92,7 +79,7 @@ export function installFilters(ctx: CollectionContext): void {
     }, wait);
   };
 
-  const indexer = ctx.deps.createIndexer({
+  ctx.catalog.subscribe({
     onCard(path, rec) {
       if (!ctx.entries.has(path)) return;
       const prev = ctx.records.get(path);
@@ -105,12 +92,11 @@ export function installFilters(ctx: CollectionContext): void {
       scheduleRender();
     },
     onProgress(d, total) {
-      ctx.complete = d >= total;
+      ctx.complete = ctx.catalog.complete();
       ctx.progress.hidden = ctx.complete;
       ctx.progress.textContent = `Indexing ${d} / ${total}`;
     },
   });
-  ctx.indexer = indexer;
 
   const firstPage = (): void => {
     ctx.page = 0;

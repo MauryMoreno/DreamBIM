@@ -32,7 +32,4 @@ export function installState(ctx: CollectionContext): void {
 
   const cards = new Map<string, HTMLElement>();
   ctx.cards = cards;
-
-  /** Each walk invalidates the previous ones. */
-  ctx.ticket = 0;
 }

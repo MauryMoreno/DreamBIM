@@ -1,14 +1,11 @@
 import { el } from './helpers';
 import { renderCard, renderErrorCard } from '../card';
-import { cardKey } from '../store';
 import type { CollectionContext } from './context';
 
 export function installThumbs(ctx: CollectionContext): void {
-  // --- miniaturas: se piden al entrar la carta en pantalla y se dibujan de una en una ---------
+  // --- miniaturas: se piden al entrar la carta en pantalla y las dibuja el catálogo de una en una ----
   const wanted = new Set<string>();
   ctx.wanted = wanted;
-
-  let queue: Promise<void> = Promise.resolve();
 
   /** Visible: oculta, no se dibujan miniaturas ni responde a Esc. Se activa con setFolder u onShow. */
   ctx.active = false;
@@ -27,24 +24,15 @@ export function installThumbs(ctx: CollectionContext): void {
   const requestThumb = (path: string): void => {
     if (wanted.has(path) || ctx.records.get(path)?.thumb) return;
     wanted.add(path);
-    const t = ctx.ticket;
-    queue = queue.then(async () => {
-      const entry = ctx.entries.get(path);
-      // discarded (screen hidden, another folder or the card is no longer on the page): it will be requested when it is seen again
-      if (!ctx.active || t !== ctx.ticket || !entry || !ctx.cards.get(path)?.isConnected) {
+    void ctx.catalog
+      .thumb(path, () => ctx.active && !!ctx.cards.get(path)?.isConnected)
+      .then((url) => {
         wanted.delete(path);
-        return;
-      }
-      try {
-        const url = ctx.deps.renderThumb(await ctx.indexer.load(path));
-        if (!url || t !== ctx.ticket) return;
+        if (!url) return;
         ctx.records.set(path, { ...ctx.records.get(path), thumb: url });
-        await ctx.deps.store.put(cardKey(entry), { thumb: url });
         setThumb(path, url);
-      } catch {
-        /* sin miniatura: la carta se queda con el hueco */
-      }
-    });
+      })
+      .catch(() => wanted.delete(path));
   };
   ctx.requestThumb = requestThumb;
 

@@ -7,8 +7,10 @@ import { errorMessage, fileName } from '../model/open';
 import { files } from '../platform/files';
 import { pickScheduleFile, saveScheduleFile } from '../schedule/disk';
 import type { DocumentController } from '../document/controller';
+import type { LibraryCatalog } from '../collection/catalog';
+import type { LargeView } from '../collection/largeview';
 import { stairOf } from '../modeling/document';
-import type { Viewer } from '../render/viewer';
+import { Viewer } from '../render/viewer';
 import { askConfirm } from '../shell/dialog';
 import { toast } from '../shell/toast';
 import { openModelWindow } from '../shell/windows';
@@ -23,6 +25,11 @@ export interface WorkspaceWiring {
   flow: DocumentFlow;
   modeHost: HTMLElement;
   assistant?: AssistantPanel;
+  /** Catalog and big card shared with the Collection screen. */
+  catalog: LibraryCatalog;
+  largeView: LargeView;
+  /** Places a library file in the open document (same as dropping it). */
+  placeAsset(path: string): void;
   /** The library folder changed in the Library panel. */
   onLibraryFolderChange(dir: string | null): void;
   showCollection(): void;
@@ -30,6 +37,9 @@ export interface WorkspaceWiring {
 
 export function workspaceOptions(w: WorkspaceWiring): WorkspaceOptions<Viewer> {
   const doc = w.doc;
+  const folder = savedLibraryFolder();
+  // the panel paints the folder at once; the index fills in the records (thumbnails and chips) in the background
+  if (folder) void w.catalog.setRoot(folder);
   return {
     modeHost: w.modeHost,
     // Open de una referencia: el archivo va a su propia ventana y esta sigue con su modelo
@@ -118,11 +128,20 @@ export function workspaceOptions(w: WorkspaceWiring): WorkspaceOptions<Viewer> {
       onUnplace: (layerId) => void doc().unplace(layerId),
     },
     library: {
-      folder: savedLibraryFolder(),
+      folder,
       chooseFolder: pickLibraryFolderOrWarn,
       list: listLibrary,
+      catalog: w.catalog,
+      preview: { createViewer: (host) => new Viewer(host), load: w.catalog.load },
+      openLarge: (path, canPlace) =>
+        w.largeView.open(path, {
+          canPlace,
+          onPlace: (p) => w.placeAsset(p),
+          onOpen: (p) => w.flow.openFile(p),
+        }),
       onFolderChange: (dir) => {
         saveLibraryFolder(dir);
+        void w.catalog.setRoot(dir);
         w.onLibraryFolderChange(dir);
       },
       onOpenCollection: w.showCollection,

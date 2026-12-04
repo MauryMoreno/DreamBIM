@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IfcxFile } from '../src/ifcx/types';
 import type { CardInfo } from '../src/collection/cardinfo';
 import { mountCollection, type CardViewer } from '../src/collection/collection';
+import { createCatalog } from '../src/collection/catalog';
+import { createLargeView } from '../src/collection/largeview';
 import { createThumbRenderer } from '../src/collection/thumbs';
 import type { IndexerDeps } from '../src/collection/indexer';
+import type { ScanResult } from '../src/collection/scan';
 import { memoryStore, type CardRecord } from '../src/collection/store';
 import type { LibraryEntry } from '../src/library/librarypanel';
 
@@ -36,8 +39,9 @@ const info = (path: string, over: Partial<CardInfo> = {}): CardInfo => ({
 const ifcx = {} as IfcxFile;
 const flush = () => new Promise((r) => setTimeout(r, 80));
 const afterDebounce = () => new Promise((r) => setTimeout(r, 250));
+const views: { close(): void }[] = [];
 
-function setup(pageSize?: number) {
+function setup(pageSize?: number, opts: { scan?: (dir: string) => Promise<ScanResult> } = {}) {
   document.body.innerHTML = '';
   const host = document.createElement('div');
   document.body.append(host);
@@ -57,20 +61,26 @@ function setup(pageSize?: number) {
     onPlace: vi.fn(),
     onOpen: vi.fn(),
   };
-  const deps = {
+  const renderThumb = vi.fn((): string | null => 'data:image/png;base64,TT');
+  const createViewer = vi.fn((): CardViewer => {
+    const v = { setModel: vi.fn(), setLod: vi.fn(), fit: vi.fn(), disposeModel: vi.fn() };
+    viewers.push(v);
+    return v as never;
+  });
+  const catalog = createCatalog({
+    store,
     createIndexer: vi.fn((h: Pick<IndexerDeps, 'onCard' | 'onProgress'>) => {
       handlers = h;
       return indexer;
     }),
-    store,
-    renderThumb: vi.fn((): string | null => 'data:image/png;base64,TT'),
-    createViewer: vi.fn((): CardViewer => {
-      const v = { setModel: vi.fn(), setLod: vi.fn(), fit: vi.fn(), disposeModel: vi.fn() };
-      viewers.push(v);
-      return v as never;
-    }),
-  };
-  const col = mountCollection(host, cb, pageSize ? { ...deps, pageSize } : deps);
+    renderThumb,
+    list: cb.list,
+    ...(opts.scan ? { scan: opts.scan } : {}),
+  });
+  const largeView = createLargeView({ catalog, createViewer, host });
+  views.push(largeView);
+  const deps = { store, renderThumb, createViewer };
+  const col = mountCollection(host, cb, { catalog, largeView, ...(pageSize ? { pageSize } : {}) });
   const card = (path: string, rec: CardRecord = { info: info(path) }) => handlers.onCard(path, rec);
   const cards = () => [...host.querySelectorAll<HTMLElement>('.card-small')];
   const names = () => cards().map((c) => c.querySelector('.card-name')!.textContent);
@@ -78,13 +88,17 @@ function setup(pageSize?: number) {
     const e = host.querySelector<HTMLElement>('.col-empty')!;
     return e.hidden ? null : e.querySelector('.col-empty-text')!.textContent;
   };
-  return { host, indexer, store, cb, deps, col, viewers, handlers: () => handlers, card, cards, names, empty };
+  return { host, indexer, store, cb, deps, catalog, largeView, col, viewers, handlers: () => handlers, card, cards, names, empty };
 }
 
 const ALL = ['/lib/MEP/grille.ifcx', '/lib/MEP/duct.ifcx', '/lib/ARCH/elbow.ifcx'];
 
 beforeEach(() => vi.stubGlobal('IntersectionObserver', undefined));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  for (const v of views) v.close();
+  views.length = 0;
+  vi.unstubAllGlobals();
+});
 
 describe('one card per indexed file', () => {
   it('Collection: filters', async () => {
@@ -108,11 +122,10 @@ describe('one card per indexed file', () => {
   });
 
   it('with scan it walks the library in one call, without list', async () => {
-    const s = setup();
     const files = [{ name: 'x.ifcx', path: '/lib/MEP/x.ifcx', isDir: false, mtime: 1 }];
     const scan = vi.fn(async () => ({ files, errors: [] }));
-    const col = mountCollection(document.createElement('div'), { ...s.cb, scan }, s.deps);
-    await col.setFolder('/lib');
+    const s = setup(undefined, { scan });
+    await s.col.setFolder('/lib');
     expect(scan).toHaveBeenCalledWith('/lib');
     expect(s.cb.list).not.toHaveBeenCalled();
     expect(s.indexer.run.mock.calls.at(-1)![0]).toEqual(files);
@@ -222,12 +235,18 @@ describe('an unreadable root shows the error', () => {
     expect(s.empty()).toBe('No .ifcx files in this folder');
   });
 
-  it('onHide cancela el indexador', async () => {
+  it('onHide closes the big card and does not cancel the shared index', async () => {
     const s = setup();
+    s.indexer.load.mockResolvedValue(valid);
     await s.col.setFolder('/lib');
+    s.card(ALL[0], withLods(ALL[0]));
+    await flush();
+    s.cards()[0].click();
+    expect(s.host.querySelector('.card-large')).not.toBeNull();
     s.indexer.cancel.mockClear();
     s.col.onHide();
-    expect(s.indexer.cancel).toHaveBeenCalled();
+    expect(s.host.querySelector('.card-large')).toBeNull();
+    expect(s.indexer.cancel).not.toHaveBeenCalled();
   });
 
   it('Back avisa', async () => {

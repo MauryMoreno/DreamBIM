@@ -1,16 +1,14 @@
 import { Collection } from './types';
-import { message } from './helpers';
-import { scanLibrary } from '../scan';
 import type { CollectionContext } from './context';
 
 export function installApi(ctx: CollectionContext): void {
-  ctx.placeSync = null;
+  ctx.canPlace = false;
+  ctx.openLarge = (path) =>
+    ctx.largeView.open(path, { canPlace: ctx.canPlace, onPlace: ctx.cb.onPlace, onOpen: ctx.cb.onOpen });
 
   const col: Collection = {
     async setFolder(dir) {
       ctx.active = true;
-      const t = ++ctx.ticket;
-      ctx.indexer.cancel();
       ctx.root = dir;
       ctx.files = [];
       ctx.error = null;
@@ -22,26 +20,21 @@ export function installApi(ctx: CollectionContext): void {
       ctx.cards.clear();
       ctx.wanted.clear();
       ctx.progress.hidden = true;
-      if (dir) {
-        try {
-          const r = await (ctx.cb.scan ? ctx.cb.scan(dir) : scanLibrary(dir, ctx.cb.list));
-          if (t !== ctx.ticket) return;
-          ctx.files = r.files;
-          ctx.files.forEach((f, i) => {
-            ctx.entries.set(f.path, f);
-            ctx.numbers.set(f.path, i + 1);
-          });
-        } catch (e) {
-          if (t !== ctx.ticket) return;
-          ctx.error = message(e);
-        }
-      }
+      await ctx.catalog.setRoot(dir);
+      ctx.files = ctx.catalog.files();
+      ctx.error = ctx.catalog.scanError();
+      ctx.complete = ctx.catalog.complete();
+      ctx.files.forEach((f, i) => {
+        ctx.entries.set(f.path, f);
+        ctx.numbers.set(f.path, i + 1);
+        const rec = ctx.catalog.record(f.path);
+        if (rec) ctx.records.set(f.path, rec);
+      });
       ctx.render();
-      if (ctx.root && !ctx.error && ctx.files.length) ctx.indexer.run(ctx.files, ctx.root);
     },
     setCanPlace(on) {
       ctx.canPlace = on;
-      ctx.placeSync?.();
+      ctx.largeView.setCanPlace(on);
     },
     onShow() {
       ctx.active = true;
@@ -51,12 +44,11 @@ export function installApi(ctx: CollectionContext): void {
         if (ctx.observer) ctx.observer.observe(c);
         else ctx.requestThumb(path);
       }
-      if (ctx.root && !ctx.error && ctx.files.length && !ctx.complete) ctx.indexer.run(ctx.files, ctx.root);
+      // the index is shared with the Library panel: it is not cancelled or restarted here
     },
     onHide() {
       ctx.active = false;
-      ctx.closeLarge?.();
-      ctx.indexer.cancel();
+      ctx.largeView.close();
     },
   };
   ctx.col = col;

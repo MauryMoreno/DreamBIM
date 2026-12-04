@@ -1,4 +1,8 @@
 
+import type { IfcxFile } from '../../ifcx/types';
+import type { LibraryCatalog } from '../../collection/catalog';
+import type { CardViewer } from '../../collection/view/types';
+
 export interface LibraryEntry {
   name: string;
   /** Ruta absoluta. */
@@ -7,6 +11,9 @@ export interface LibraryEntry {
   /** Last modification, ms since the Unix epoch (0 if unknown). */
   mtime?: number;
 }
+
+/** What the panel needs from the shared catalog (without it the panel works as before). */
+export type PanelCatalog = Pick<LibraryCatalog, 'files' | 'record' | 'subscribe' | 'thumb'>;
 
 export interface LibraryCallbacks {
   /** Folder dialog; null if cancelled. */
@@ -19,6 +26,12 @@ export interface LibraryCallbacks {
   onActivate(path: string): void;
   /** Opens the Collection screen (the cards as trading cards); without this the button does not appear. */
   onOpenCollection?(): void;
+  /** Index and thumbnail cache shared with the Collection: thumbnails, folder counts and type chips. */
+  catalog?: PanelCatalog;
+  /** Live preview in the details column (one viewer, created on first selection). */
+  preview?: { createViewer(host: HTMLElement): CardViewer; load(path: string): Promise<IfcxFile> };
+  /** Full view; when present, double click / Enter on a file opens it instead of onActivate. `canPlace` is the panel's enabled state. */
+  openLarge?(path: string, canPlace: boolean): void;
 }
 
 export interface LibraryPanel {

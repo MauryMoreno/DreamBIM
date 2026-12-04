@@ -1,11 +1,10 @@
 import type { CollectionContext } from './context';
 
 export function installWiring(ctx: CollectionContext): void {
-  // Esc: closes the big card; without it, clears the search if it has text and, if not, goes back.
+  // Esc: clears the search if it has text and, if not, goes back. The big card closes itself in capture phase.
   document.addEventListener('keydown', (k) => {
     if (k.key !== 'Escape' || !ctx.active) return;
-    if (ctx.closeLarge) ctx.closeLarge();
-    else if (k.target === ctx.search && ctx.search.value) {
+    if (k.target === ctx.search && ctx.search.value) {
       ctx.search.value = '';
       ctx.query = '';
       ctx.firstPage();

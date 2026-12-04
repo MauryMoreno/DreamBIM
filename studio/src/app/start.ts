@@ -3,14 +3,19 @@
 import { BUILTBOT_WEB_SRC, mountBuiltBotColumn } from '../assistant/builtbot/column';
 import { installRelay } from '../assistant/builtbot/relay';
 import { indexedDbStore, memoryStore, seededStore, type CardRecord } from '../collection/store';
+import { createCatalog } from '../collection/catalog';
+import { createIndexer } from '../collection/indexer';
+import { createLargeView } from '../collection/largeview';
+import { createThumbRenderer } from '../collection/thumbs';
 import { files } from '../platform/files';
 import { pickSavePath, readTextFile, writeTextFile, pathExists } from '../model/open';
 import { isWeb } from '../platform/env';
-import { materialsLibraryFile } from '../library/disk';
-import { createParserClient, documentParser } from '../model/parse-client';
+import { listLibrary, materialsLibraryFile, scanLibraryFolder } from '../library/disk';
+import { createLinkedParser, createParserClient, documentParser } from '../model/parse-client';
 import { setDocumentParser } from '../model/read-ifcx';
 import { DocumentController } from '../document/controller';
 import { observeLongTasks, perfReport, perfReset } from '../render/perf';
+import { Viewer } from '../render/viewer';
 import { askConfirm, askSaveChanges } from '../shell/dialog';
 import { openHelp } from '../help/help';
 import { offerTourOnce, openTour } from '../tour/tour';
@@ -86,15 +91,30 @@ export async function start(rootEl: HTMLElement): Promise<void> {
     showDocuments: () => void docsScreen.show(),
   });
 
+  // web: the cards of the example library come computed from the deploy (cards.json), not from reading every file
+  const cards = isWeb() ? seededStore(memoryStore(), async () => ((await files().libraryCards?.()) ?? {}) as Record<string, CardRecord>) : indexedDbStore();
+  // one catalog and one big-card overlay for the whole app: the Collection and the Library panel share them
+  const catalog = createCatalog({
+    store: cards,
+    createIndexer: (handlers) => createIndexer({ store: cards, readText: readTextFile, parse: createLinkedParser(), ...handlers }),
+    renderThumb: createThumbRenderer((host) => new Viewer(host)),
+    list: listLibrary,
+    scan: scanLibraryFolder,
+  });
+  const largeView = createLargeView({ catalog, createViewer: (host) => new Viewer(host) });
+
   const ws: Workspace = mountWorkspace(
     shell.workspace,
     workspaceOptions({
       doc,
       flow,
+      catalog,
+      largeView,
       modeHost: titlebar.modeHost,
       assistant: noAssistant ? undefined : mountBuiltBotColumn(isWeb() ? { src: BUILTBOT_WEB_SRC } : {}),
       onLibraryFolderChange: () => collection.forgetFolder(),
       showCollection: () => collection.show(),
+      placeAsset: (path) => ws.placeAsset(path),
     }),
   );
   exposePerf(ws);
@@ -118,9 +138,7 @@ export async function start(rootEl: HTMLElement): Promise<void> {
     onLocked: () => toast('The assistant is working. Press Stop to edit.', 'info'),
   });
 
-  // web: the cards of the example library come computed from the deploy (cards.json), not from reading every file
-  const cards = isWeb() ? seededStore(memoryStore(), async () => ((await files().libraryCards?.()) ?? {}) as Record<string, CardRecord>) : indexedDbStore();
-  const collection = mountCollectionScreen({ host: shell.collection, store: cards, ws, hasDocument: () => doc().hasDocument, openModel: (p) => flow.openFile(p) });
+  const collection = mountCollectionScreen({ host: shell.collection, catalog, largeView, ws, hasDocument: () => doc().hasDocument, openModel: (p) => flow.openFile(p) });
 
   const docsScreen = mountDocsScreen({ host: shell.docs, onBack: () => collection.goScreen('home'), onOpenModel: (p) => flow.openFile(p) });
 

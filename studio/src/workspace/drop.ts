@@ -64,6 +64,9 @@ export function mountDrop(ctx: WorkspaceContext, deps: DropDeps): DropController
     },
     onActivate: (path) => dropAsset(path, null),
     onOpenCollection: opts.library?.onOpenCollection,
+    catalog: opts.library?.catalog,
+    preview: opts.library?.preview,
+    openLarge: opts.library?.openLarge,
   });
   if (opts.library?.folder) void library.setFolder(opts.library.folder);
 

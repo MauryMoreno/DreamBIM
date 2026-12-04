@@ -1,7 +1,7 @@
 import { CollectionCallbacks, CollectionDeps, Collection } from './types';
 import type { LibraryEntry } from '../../library/librarypanel';
-import type { CardInfo } from '../cardinfo';
-import type { Indexer } from '../indexer';
+import type { LibraryCatalog } from '../catalog';
+import type { LargeView } from '../largeview';
 import { type CardRecord } from '../store';
 
 /** What the parts of mountCollection share: its parameters and every local that more than one part uses. */
@@ -9,6 +9,8 @@ export interface CollectionContext {
   host: HTMLElement;
   cb: CollectionCallbacks;
   deps: CollectionDeps;
+  catalog: LibraryCatalog;
+  largeView: LargeView;
   disc: HTMLSelectElement;
   cls: HTMLSelectElement;
   search: HTMLInputElement;
@@ -34,20 +36,15 @@ export interface CollectionContext {
   entries: Map<string, LibraryEntry>;
   numbers: Map<string, number>;
   cards: Map<string, HTMLElement>;
-  ticket: number;
   wanted: Set<string>;
   active: boolean;
   setThumb: (path: string, url: string) => void;
   requestThumb: (path: string) => void;
   observer: IntersectionObserver | null;
   cardFor: (path: string) => HTMLElement | null;
-  statMax: () => CardInfo["dims"];
   render: () => void;
-  indexer: Indexer;
   firstPage: () => void;
   canPlace: boolean;
-  closeLarge: (() => void) | null;
   openLarge: (path: string) => void;
-  placeSync: (() => void) | null;
   col: Collection;
 }
