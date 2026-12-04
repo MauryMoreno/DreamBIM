@@ -2,6 +2,7 @@
 // composed model, with the file that defines each node (library, document or non-writable file).
 import type { ComposeResult } from '../ifcx/compose';
 import type { ProvenanceSource } from '../ifcx/types';
+import { hexToRgb as hexToRgbBase, rgbToHex } from '../ifcx/color';
 import { LAYER_COLORS } from '../composer/stack';
 import type { MaterialDef, MaterialTexture } from './state';
 
@@ -37,16 +38,10 @@ export function modelColor(code: string): string {
   return LAYER_COLORS[h % LAYER_COLORS.length];
 }
 
-const hex2 = (c: number) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, '0');
-
-/** `[r, g, b]` en 0–1 → '#rrggbb'. */
-export const rgbToHex = (rgb: readonly number[]): string => '#' + rgb.slice(0, 3).map(hex2).join('');
+export { rgbToHex };
 
 /** '#rrggbb' → `[r, g, b]` en 0–1, con tres decimales (el archivo queda legible). */
-export function hexToRgb(hex: string): [number, number, number] {
-  const n = (i: number) => Math.round((parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255) * 1000) / 1000;
-  return [n(0), n(1), n(2)];
-}
+export const hexToRgb = (hex: string): [number, number, number] => hexToRgbBase(hex, 3);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isRgb = (v: unknown): v is number[] => Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every((c) => typeof c === 'number');

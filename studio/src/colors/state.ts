@@ -1,6 +1,7 @@
 // Colores que el Asistente guarda en el modelo: viven en `<modelo>.colors.ifcx` y se componen encima
 // como diffuseColor y opacity de IFC. Puro: sin DOM ni visor.
 import type { IfcxFile, IfcxNode } from '../ifcx/types';
+import { hexToRgb, rgbToHex } from '../ifcx/color';
 import type { ElementColor } from '../render/coloroverride';
 import type { SidecarKind } from '../modeling/sidecars';
 
@@ -14,17 +15,9 @@ export interface ColorsState {
 
 export const EMPTY_COLORS: ColorsState = { assign: {} };
 
+export { hexToRgb, rgbToHex };
+
 const SIDECAR = '.colors.ifcx';
-
-export function hexToRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => c / 255) as [number, number, number];
-}
-
-export function rgbToHex(rgb: number[]): string {
-  const h = (c: number) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, '0');
-  return `#${h(rgb[0])}${h(rgb[1])}${h(rgb[2])}`;
-}
 
 const nodes = (s: ColorsState): IfcxNode[] =>
   Object.entries(s.assign).map(([path, c]) => ({
