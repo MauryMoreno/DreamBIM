@@ -2,7 +2,7 @@
 // preview in one viewer reused across selections.
 import { compose } from '../../ifcx/compose';
 import type { IfcxFile } from '../../ifcx/types';
-import { classLabel, itemFile, type PanelItem } from './grouping';
+import { classLabel, countLabel, itemFile, type PanelItem } from './grouping';
 import { el, parts, stem } from './helpers';
 import type { LibraryCallbacks, PanelCatalog } from './types';
 
@@ -77,7 +77,8 @@ export function createDetails(deps: DetailsDeps): DetailsView {
     const list = el('dl', 'lib-props');
     const row = (k: string, v: string) => list.append(el('dt', '', k), el('dd', '', v));
     row('Type', item.kind === 'folder' ? 'Folder' : 'IFCx file');
-    if (item.kind === 'folder') row('Sizes', `${item.count} sizes`);
+    const count = item.kind === 'folder' ? countLabel(item) : null;
+    if (count) row('Contents', count);
     if (info?.ifcClass) row('Class', classLabel(info.ifcClass));
     const dims = info
       ? (['width', 'depth', 'height'] as const).flatMap((k) => (info.dims[k] !== undefined ? [Math.round(info.dims[k]! * 1000)] : []))
@@ -90,13 +91,13 @@ export function createDetails(deps: DetailsDeps): DetailsView {
 
     preview(filePath);
 
+    // only a file is placed: a folder stands for several parts, and which one to link is not ours to guess
+    if (item.kind !== 'file') return;
     const placeButton = el('button', 'lib-place', 'Place');
     placeButton.type = 'button';
     placeButton.disabled = !deps.enabled();
     placeButton.title = deps.enabled() ? 'Link this file to the open model' : 'Open a model to place this';
-    placeButton.addEventListener('click', () => {
-      if (filePath) deps.place(filePath);
-    });
+    placeButton.addEventListener('click', () => deps.place(item.path));
     details.append(placeButton);
   };
 

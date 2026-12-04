@@ -6,10 +6,11 @@ import { parts, sep, stem } from './helpers';
 
 export type PanelItem =
   | { kind: 'file'; entry: LibraryEntry; path: string } // path = the .ifcx (for a collapsed folder, its only file)
-  | { kind: 'folder'; entry: LibraryEntry; count: number; first: string | null }; // count = .ifcx under it, recursive; first = first by name
+  // count = .ifcx under it, recursive; first = first by name; files = their paths, so filtering does not rescan the catalog
+  | { kind: 'folder'; entry: LibraryEntry; count: number; first: string | null; files: string[] };
 
 /** Folder that contains `path`. */
-const parentOf = (path: string): string => {
+export const parentOf = (path: string): string => {
   const s = sep(path);
   const i = path.replace(/[\\/]+$/, '').lastIndexOf(s);
   return i > 0 ? path.slice(0, i) : path;
@@ -32,8 +33,18 @@ export function groupFolder(entries: LibraryEntry[], all: LibraryEntry[]): Panel
       return { kind: 'file', entry, path: inside[0].path };
     }
     const first = [...inside].sort((a, b) => a.name.localeCompare(b.name))[0]?.path ?? null;
-    return { kind: 'folder', entry, count: inside.length, first };
+    return { kind: 'folder', entry, count: inside.length, first, files: inside.map((f) => f.path) };
   });
+}
+
+/**
+ * Subtitle of a folder: "<n> sizes" when its files sit directly inside (sizes of one part), "<n> files" when they
+ * sit in subfolders; null while it counts none (the scan is still running, or the folder is empty).
+ */
+export function countLabel(item: Extract<PanelItem, { kind: 'folder' }>): string | null {
+  if (!item.count) return null;
+  const nested = item.files.some((p) => parentOf(p) !== item.entry.path);
+  return `${item.count} ${nested ? 'file' : 'size'}${item.count === 1 ? '' : 's'}`;
 }
 
 const CLASS_LABEL: Record<string, string> = {
@@ -71,8 +82,8 @@ export function classLabel(ifcClass: string): string {
 }
 
 /** Classes of the files an item stands for (a folder contributes the classes of its files). */
-const classesOfItem = (item: PanelItem, all: LibraryEntry[], classOf: (path: string) => string | null): string[] => {
-  const files = item.kind === 'file' ? [item.path] : under(item.entry.path, all).map((f) => f.path);
+const classesOfItem = (item: PanelItem, classOf: (path: string) => string | null): string[] => {
+  const files = item.kind === 'file' ? [item.path] : item.files;
   return files.flatMap((p) => {
     const c = classOf(p);
     return c ? [c] : [];
@@ -80,15 +91,15 @@ const classesOfItem = (item: PanelItem, all: LibraryEntry[], classOf: (path: str
 };
 
 /** Distinct classes of the items, sorted by label. */
-export function classesOf(items: PanelItem[], all: LibraryEntry[], classOf: (path: string) => string | null): string[] {
+export function classesOf(items: PanelItem[], classOf: (path: string) => string | null): string[] {
   const classes = new Set<string>();
-  for (const item of items) for (const c of classesOfItem(item, all, classOf)) classes.add(c);
+  for (const item of items) for (const c of classesOfItem(item, classOf)) classes.add(c);
   return [...classes].sort((a, b) => classLabel(a).localeCompare(classLabel(b)));
 }
 
 /** Does the item have a file of class `cls`? */
-export function itemHasClass(item: PanelItem, all: LibraryEntry[], classOf: (path: string) => string | null, cls: string): boolean {
-  return classesOfItem(item, all, classOf).includes(cls);
+export function itemHasClass(item: PanelItem, classOf: (path: string) => string | null, cls: string): boolean {
+  return classesOfItem(item, classOf).includes(cls);
 }
 
 /** Visible name of the item: the file stem for files (also collapsed folders), the folder name otherwise. */

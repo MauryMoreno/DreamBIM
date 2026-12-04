@@ -5,7 +5,7 @@
 import { svgIcon } from '../shell/icons';
 import { LibraryEntry, LibraryCallbacks, LibraryPanel } from './panel/types';
 import { SEARCH_DEBOUNCE_MS, TILE_MIN, TILE_MAX, TILE_DEFAULT, el, button, parts, sep } from './panel/helpers';
-import { classLabel, classesOf, groupFolder, itemFile, itemHasClass, itemName, itemPath, type PanelItem } from './panel/grouping';
+import { classLabel, classesOf, countLabel, groupFolder, itemFile, itemHasClass, itemName, itemPath, parentOf, type PanelItem } from './panel/grouping';
 import { createTree } from './panel/tree';
 import { createDetails } from './panel/details';
 export type { LibraryEntry, LibraryCallbacks, LibraryPanel } from './panel/types';
@@ -85,6 +85,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   let query = '';
   /** Active type chip ('' = All). */
   let activeClass = '';
+  let chipsKey: string | null = null; // the chips last drawn (active class + classes): unchanged ones are not rebuilt
   /** Chosen card (path); its data is shown in the details column. */
   let selected: string | null = null;
   /** Visited folders (the last one is the current) and position in them, for Back and Forward. */
@@ -97,11 +98,6 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   let ticket = 0;
   const catalogAll = (): LibraryEntry[] => cb.catalog?.files() ?? [];
   const classOf = (path: string): string | null => cb.catalog?.record(path)?.info?.ifcClass ?? null;
-  const parentOf = (p: string): string => {
-    const s = sep(p);
-    const i = p.replace(/[\\/]+$/, '').lastIndexOf(s);
-    return i > 0 ? p.slice(0, i) : p;
-  };
 
   /** Folders from the root to the parent of `dir`. */
   const ancestors = (dir: string): string[] => {
@@ -249,7 +245,8 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     li.append(icon, el('span', 'lib-name', itemName(item)));
     if (isFolder) {
       if (item.count >= 2) icon.append(el('span', 'lib-badge', String(item.count)));
-      if (cb.catalog) li.append(el('span', 'lib-sub', `${item.count} sizes`));
+      const sub = cb.catalog ? countLabel(item) : null;
+      if (sub) li.append(el('span', 'lib-sub', sub));
     }
     const activate = () => {
       if (isFolder) return void go(item.entry.path);
@@ -289,8 +286,10 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   };
 
   const renderChips = (): void => {
-    const all = catalogAll();
-    const classes = classesOf(items, all, classOf);
+    const classes = classesOf(items, classOf);
+    const key = `${activeClass}|${classes.join()}`;
+    if (key === chipsKey) return; // most indexed cards add no new class: nothing to rebuild
+    chipsKey = key;
     chips.replaceChildren();
     chips.hidden = !classes.length;
     if (!classes.length) return;
@@ -311,7 +310,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     treeView.renderCrumbs();
     treeView.renderTree();
     items = groupFolder(entries, catalogAll());
-    if (activeClass && !classesOf(items, catalogAll(), classOf).includes(activeClass)) activeClass = '';
+    if (activeClass && !classesOf(items, classOf).includes(activeClass)) activeClass = '';
     if (selected && !items.some((i) => itemPath(i) === selected)) selected = null;
     renderChips();
     renderDetails();
@@ -320,9 +319,8 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     forward.disabled = at >= trail.length - 1;
     reload.disabled = !cwd;
     search.disabled = !cwd;
-    const all = catalogAll();
     const shown = items.filter((item) => {
-      if (activeClass && !itemHasClass(item, all, classOf, activeClass)) return false;
+      if (activeClass && !itemHasClass(item, classOf, activeClass)) return false;
       return !query || itemName(item).toLowerCase().includes(query);
     });
     observer?.disconnect();

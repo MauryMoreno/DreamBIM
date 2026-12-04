@@ -479,6 +479,7 @@ describe('Library panel preview and full view', () => {
     tiles(host)[0].click();
     await flush();
     expect(host.querySelector<HTMLElement>('.lib-details')!.textContent).toContain('2 sizes');
+    expect(host.querySelector('.lib-place')).toBeNull(); // a folder is not placed: which of its parts would be a guess
     expect(p.load).toHaveBeenCalledWith('C:\\prev3\\Pipes\\A.ifcx');
     expect(p.viewers[0].setModel).toHaveBeenCalledTimes(1);
   });
