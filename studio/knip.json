@@ -3,7 +3,7 @@
   "ignoreExportsUsedInFile": true,
   "entry": ["scripts/fetch-schemas.mjs", "scripts/perf/budget.ts", "scripts/perf/vite.config.ts"],
   "project": ["src/**/*.ts", "scripts/**/*.{ts,mjs}", "test/**/*.ts"],
-  "ignore": ["scripts/compare-ifcx.ts", "test/ifcx-compose.test.ts", "test/structure-unit-price.test.ts"],
+  "ignore": ["scripts/compare-ifcx.ts", "test/ifcx-compose.test.ts", "test/structure-unit-price.test.ts", "test/budget-snowdon.test.ts"],
   "ignoreDependencies": ["@tesseract.js-data/eng", "@tesseract.js-data/spa", "tesseract.js-core"],
   "rules": {
     "exports": "error",
