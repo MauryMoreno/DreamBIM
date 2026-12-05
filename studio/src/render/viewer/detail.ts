@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { ComposedNode } from '../../ifcx/types';
 import { meshGeometryOf, surfaceMaterial } from '../geometry';
 import { texturesLoaded, texturesOf } from '../textures';
-import { perfSpanAsync } from '../perf';
+import { perfMark, perfSpanAsync } from '../perf';
 
 /** Real material and geometry of a mesh drawn with a stand-in. */
 export interface DetailSwap {
@@ -89,6 +89,7 @@ async function run(meshes: readonly THREE.Mesh[], host: DetailHost, cancelled: (
   }
   if (cancelled()) return false;
   host.commit(swaps);
+  perfMark('detail-done');
   return true;
 }
 
