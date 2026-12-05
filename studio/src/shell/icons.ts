@@ -19,6 +19,7 @@ export const ICONS = {
   minimize: '<path d="M6 17h12"/>',
   maximize: '<rect x="6" y="6" width="12" height="12"/>',
   restore: '<rect x="5" y="9" width="10" height="10"/><path d="M9 9V5h10v10h-4"/>',
+  warning: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   pickWalls: '<rect x="3" y="6" width="9" height="12"/><path d="M12 12h9M18 9l3 3-3 3"/>',

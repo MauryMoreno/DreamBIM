@@ -441,6 +441,7 @@
 }
 
 .ws-status-msg {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -449,6 +450,181 @@
 .ws-status-level {
   flex: none;
   color: var(--text-muted);
+}
+
+/* Diagnostics: counter in the status bar and the panel above it */
+.ws-status-diag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  background: transparent;
+  color: var(--warn-fg);
+  font: inherit;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+/* their display would override the hidden attribute */
+.ws-status-diag[hidden],
+.diag-panel[hidden] {
+  display: none;
+}
+
+.ws-status-diag.has-errors {
+  color: var(--danger-fg);
+}
+
+.ws-status-diag:hover,
+.ws-status-diag[aria-expanded="true"] {
+  background: var(--hover-bg);
+  border-color: var(--border);
+}
+
+.diag-panel {
+  position: fixed;
+  right: 8px;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 16px));
+  max-height: min(60vh, 520px);
+  background: var(--panel-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-menu);
+}
+
+.diag-panel:focus {
+  outline: none;
+}
+
+.diag-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--panel-header-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.diag-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.diag-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diag-summary {
+  color: var(--text-muted);
+}
+
+.diag-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.diag-btn:hover {
+  background: var(--accent-hover-bg);
+  border-color: var(--accent-hover-border);
+}
+
+.diag-close {
+  padding: 0 4px;
+}
+
+.diag-body {
+  overflow: auto;
+  padding: 4px 0;
+}
+
+.diag-group + .diag-group {
+  border-top: 1px solid var(--border);
+}
+
+.diag-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.diag-group-head:hover {
+  background: var(--hover-bg);
+}
+
+.diag-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn-fg);
+}
+
+.diag-error .diag-dot {
+  background: var(--danger-fg);
+}
+
+.diag-group-title {
+  font-weight: 600;
+}
+
+.diag-group-count {
+  padding: 0 6px;
+  background: var(--chip-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.diag-severity {
+  margin-left: auto;
+  color: var(--warn-fg);
+}
+
+.diag-error .diag-severity {
+  color: var(--danger-fg);
+}
+
+.diag-hint {
+  margin: 0 10px 4px 26px;
+  color: var(--text-muted);
+}
+
+.diag-items {
+  margin: 0 0 6px;
+  padding: 0 10px 0 26px;
+  list-style: none;
+}
+
+.diag-item {
+  padding: 2px 0;
+  font-family: ui-monospace, Consolas, monospace;
+  word-break: break-word;
+  user-select: text;
+}
+
+.diag-more {
+  color: var(--text-muted);
+  font-family: inherit;
 }
 
 /* ViewCube: top right of the view */

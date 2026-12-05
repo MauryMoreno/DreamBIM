@@ -539,8 +539,8 @@ describe('DocumentController: capas', () => {
     const t = composer(files);
     const session = sessionFromFile(JSON.parse(text), 'C:/p/casa.ifcx')!;
     const model = await sessionModel(session);
-    await t.ctrl.opened(model, session);
-    return t;
+    const shown = await t.ctrl.opened(model, session);
+    return { ...t, shown };
   }
 
   it('linking in an editable document marks it dirty and the stack is saved', async () => {
@@ -649,7 +649,9 @@ describe('DocumentController: capas', () => {
     first.ctrl.session!.doc.composer.layers[0].edits.push(edit);
 
     const t = await reopen(await first.ctrl.session!.serialize(), { 'C:/p/b.ifcx': ifcx('b') });
-    expect(t.deps.toast).toHaveBeenCalledWith('File not found: ./a.ifcx', 'info');
+    // not a notice of its own: a load warning of the model, for the Diagnostics panel
+    expect(t.deps.toast).not.toHaveBeenCalledWith('File not found: ./a.ifcx', 'info');
+    expect(t.shown.warnings).toContain('File not found: ./a.ifcx');
     const [row] = t.fileRows();
     expect(row).toMatchObject({ name: 'a.ifcx', missing: true, editCount: 1 });
     expect(t.ctrl.composerLayers[0].edits).toEqual([edit]);

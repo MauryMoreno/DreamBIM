@@ -222,6 +222,30 @@ textarea {
   border-color: var(--error-border);
 }
 
+.toast-with-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.toast-action {
+  flex: none;
+  padding: 2px 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.toast-action:hover {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+
 /* Loading notice: it covers the content (not the title bar, so the window can be closed) */
 #app {
   position: relative;

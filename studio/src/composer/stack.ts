@@ -26,13 +26,13 @@ export interface ComposerLayer {
 export const BASE_URI = 'ifcx-studio:base';
 
 const NOT_FOUND = 'File not found: ';
+const IMPORT_UNAVAILABLE = 'Import unavailable: ';
 /** Composition warning for a linked file that was not found. */
 export const notFoundWarning = (uri: string): string => `${NOT_FOUND}${uri}`;
-/**
- * Load warnings not yet said: those of files not found are already reported by the controller on opening,
- * uno por capa, y no se cuentan otra vez en el resumen de avisos.
- */
-export const unreportedWarnings = (warnings: readonly string[]): string[] => warnings.filter((w) => !w.startsWith(NOT_FOUND));
+export const isNotFoundWarning = (w: string): boolean => w.startsWith(NOT_FOUND);
+/** Composition warning for an import that could not be read (`error` is the reason, if known). */
+export const importWarning = (uri: string, error?: string): string => `${IMPORT_UNAVAILABLE}${uri}${error ? ` (${error})` : ''}`;
+export const isImportWarning = (w: string): boolean => w.startsWith(IMPORT_UNAVAILABLE);
 
 /** uri -> archivo (null = no encontrado). */
 export type LinkedFiles = Map<string, IfcxFile | null>;
@@ -111,7 +111,7 @@ export async function composeStack(
 
   const resolved = await resolveStack(stack, fetcher, locateImport);
   for (const imp of resolved.imports) {
-    if (!imp.ok) warnings.push(`Import unavailable: ${imp.uri}${imp.error ? ` (${imp.error})` : ''}`);
+    if (!imp.ok) warnings.push(importWarning(imp.uri, imp.error));
   }
   // the provenance of each file (layer, edit, import) comes from the resolved stack
   const payloadKey = (uri: string, i: number) => resolveUri(resolved.sources[i].location ?? path, uri);

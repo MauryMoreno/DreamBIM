@@ -1,4 +1,4 @@
-import { DOCUMENT_COLOR, nextColor, notFoundWarning, type ComposerLayer } from '../composer/stack';
+import { DOCUMENT_COLOR, nextColor, type ComposerLayer } from '../composer/stack';
 import { loadLinked } from '../composer/uri';
 import type { LoadedModel } from '../model/load';
 import { errorMessage, fileName } from '../model/open';
@@ -129,7 +129,7 @@ export class LifecycleService {
       if (gen !== this.ctx.state.generation) return model;
       this.ctx.state.files = files;
       if (session instanceof ForeignSession) files.set(BASE_URI, session.source);
-      for (const l of layers) if (!files.get(l.uri)) this.ctx.d.toast(notFoundWarning(l.uri), 'info');
+      // a missing file is not announced here: it is a load warning of the model (Diagnostics panel)
       // the file may have gained or lost roots since it was placed: the document is recomposed with the
       // current ones (without marking changes; they are saved with the next Save)
       const rooted = session ? layers.map((l) => this.ctx.stack.refreshRoots(session, l)).some(Boolean) : false;
@@ -145,6 +145,8 @@ export class LifecycleService {
     if (session && Object.keys(legacyClass).length) await this.ctx.classification.migrateLegacyClassification(session, legacyClass, legacyClassName);
     const migratedSchedule = await this.ctx.libraryFiles.loadLibDoc(this.ctx.state.scheduleSlot, session, docPath, gen);
     if (gen !== this.ctx.state.generation) return model;
+    // show() already refreshed the active mode, before the schedule arrived: an open Schedule mode must see it
+    if (this.ctx.state.scheduleSlot.file) this.ctx.d.ws.dataChanged?.();
     if (session && docPath) {
       const files = [
         ...(Object.keys(legacy).length ? [sidecarFor(docPath, LEGACY_MATERIALS)] : []),

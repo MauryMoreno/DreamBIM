@@ -14,6 +14,7 @@ import { setDocumentTitle } from '../shell/screens';
 import type { Toggle } from './constants';
 import { NOT_STUDIO } from './constants';
 import type { WorkspaceContext } from './context';
+import type { DiagnosticsPanel } from './diagnostics-panel';
 import type { DropController } from './drop';
 import { el } from './layout';
 import type { ModesHostController } from './modes-host';
@@ -37,6 +38,7 @@ export interface ModelBindingDeps {
   isScheduleDoc(): boolean;
   syncCostsRibbon(): void;
   setToggle(t: Toggle, on: boolean): void;
+  diagnostics: DiagnosticsPanel;
 }
 
 export interface ModelBindingController {
@@ -103,9 +105,7 @@ export function mountModelBinding(ctx: WorkspaceContext, deps: ModelBindingDeps)
     clearAssistantColors();
     selection.select(null);
     status.setMessage(null);
-    if (stats.failed > 0) {
-      status.setMessage(`${stats.failed} ${stats.failed === 1 ? 'element' : 'elements'} could not be drawn (see console)`);
-    }
+    deps.diagnostics.setModel(m?.name ?? null, m?.warnings ?? [], stats.failed);
     tabs.clear();
     tabs.open({ kind: '3d' });
     viewer.setProjection('perspective');
@@ -140,9 +140,7 @@ export function mountModelBinding(ctx: WorkspaceContext, deps: ModelBindingDeps)
       deps.syncCostsRibbon();
     }
     if (modes.switcher.current === 'schedule') modes.schedule?.refresh();
-    if (stats.failed > 0) {
-      status.setMessage(`${stats.failed} ${stats.failed === 1 ? 'element' : 'elements'} could not be drawn (see console)`);
-    }
+    deps.diagnostics.updateModel(m.warnings, stats.failed);
   }
 
   function dataChanged(): void {

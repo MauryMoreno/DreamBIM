@@ -8,8 +8,10 @@ import {
   editsFile,
   layerTree,
   nextColor,
+  importWarning,
+  isImportWarning,
+  isNotFoundWarning,
   notFoundWarning,
-  unreportedWarnings,
   type ComposerLayer,
   type LinkedFiles,
 } from '../src/composer/stack';
@@ -119,9 +121,12 @@ describe('composeStack', () => {
     expect(nOf(m)).toBe(3);
   });
 
-  it('the load warnings toast leaves out missing files (each one already has its own toast)', () => {
-    expect(unreportedWarnings([notFoundWarning('./x.ifcx'), 'Unknown node: q', notFoundWarning('../y.ifcx')])).toEqual(['Unknown node: q']);
-    expect(unreportedWarnings([])).toEqual([]);
+  it('missing files and unreadable imports are told apart from the other warnings', () => {
+    expect(isNotFoundWarning(notFoundWarning('./x.ifcx'))).toBe(true);
+    expect(isNotFoundWarning('Unknown node "q"')).toBe(false);
+    expect(importWarning('../z.ifcx', 'Missing z.ifcx')).toBe('Import unavailable: ../z.ifcx (Missing z.ifcx)');
+    expect(isImportWarning(importWarning('../z.ifcx'))).toBe(true);
+    expect(isImportWarning(notFoundWarning('./x.ifcx'))).toBe(false);
   });
 
   it('shared UUIDs: the edits of a layer stay in its own editsFile', async () => {

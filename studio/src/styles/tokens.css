@@ -62,6 +62,7 @@
   --contextual-bg: #d8ecd6;
   --ok-fg: #1e7e34;
   --danger-fg: #c42b1c;
+  --warn-fg: #9a6700; /* load warnings (Diagnostics panel) */
 
   /* Notices, loading overlay and menus */
   --toast-bg: #333333;
@@ -170,6 +171,7 @@
   --contextual-bg: #33523b;
   --ok-fg: #5bd17a;
   --danger-fg: #ff7b72;
+  --warn-fg: #e3b341;
 
   --toast-bg: #3c424b;
   --toast-fg: #f2f2f2;

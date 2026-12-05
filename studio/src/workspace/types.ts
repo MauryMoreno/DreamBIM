@@ -1,3 +1,4 @@
+import type { DiagnosticsPanel } from './diagnostics-panel';
 import type * as THREE from 'three';
 import type { WorkspaceAgentApi } from '../assistant/studio/host';
 import type { LayerPanelCallbacks } from '../composer/layerpanel';
@@ -185,6 +186,8 @@ export interface Workspace<V extends WorkspaceViewer = Viewer> {
   setDirty(on: boolean): void;
   /** Costs or schedule changed without the model changing: repaints the active mode without rebuilding the viewer. */
   dataChanged(): void;
+  /** Load warnings of the open model, behind the counter in the status bar. */
+  readonly diagnostics: Pick<DiagnosticsPanel, 'groups' | 'add' | 'open'>;
   /** Layer panel stack (null without a document: hides the list and disables «+») and Stage data. */
   setComposer(rows: StackRow[] | null, stage: StageData): void;
   /** Places (or only links, in read-only mode) a library file, like double-clicking its card. */

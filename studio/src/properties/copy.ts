@@ -1,14 +1,18 @@
-// Copies a path to the clipboard and reports the result; it never throws.
+// Copies text to the clipboard and reports the result; it never throws.
 import { toast } from '../shell/toast';
 
-export function copyPath(text: string, notify: typeof toast = toast): void {
-  const fail = () => notify('Could not copy the path', 'error');
+export function copyText(text: string, done: string, failed: string, notify: typeof toast = toast): void {
+  const fail = () => notify(failed, 'error');
   try {
     // sin API de portapapeles (contexto no seguro) o con writeText que lanza: mismo aviso
-    const done = navigator.clipboard?.writeText(text);
-    if (!done) return fail();
-    done.then(() => notify('Path copied', 'info'), fail);
+    const written = navigator.clipboard?.writeText(text);
+    if (!written) return fail();
+    written.then(() => notify(done, 'info'), fail);
   } catch {
     fail();
   }
+}
+
+export function copyPath(text: string, notify: typeof toast = toast): void {
+  copyText(text, 'Path copied', 'Could not copy the path', notify);
 }

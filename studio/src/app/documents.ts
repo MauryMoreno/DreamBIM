@@ -1,7 +1,6 @@
 // Ciclo de vida del documento abierto: abrir, nuevo, cerrar, Inicio con recientes y recarga en vivo
 // when the file changes on disk. What is done with the already open document belongs to the controller.
 
-import { unreportedWarnings } from '../composer/stack';
 import { loadAddin, showAddinDialog, type AddinInfo } from '../home/addin';
 import { exampleOf, renderHome, type ExampleEntry } from '../home/home';
 import { openRecentsSafe, type RecentsLike } from '../home/safe-recents';
@@ -10,7 +9,7 @@ import { errorMessage, fileMtime, fileName, openPath, pathExists } from '../mode
 import { isWeb } from '../platform/env';
 import { files } from '../platform/files';
 import { convertIfc, ifcxPathOf, loadConverter, stageText, type ConverterInfo } from '../platform/ifc-convert';
-import { isSchemaWarning } from '../model/validate';
+import { loadSummary } from '../model/diagnostics';
 import { createFileWatcher } from '../model/watch';
 import type { DocumentController } from '../document/controller';
 import type { EditSession } from '../modeling/session';
@@ -18,14 +17,13 @@ import { hideLoading, nextPaint, setLoadingText, showLoading } from '../shell/lo
 import { setDocumentTitle, type Screen } from '../shell/screens';
 import { toast } from '../shell/toast';
 import type { Workspace } from '../workspace/workspace';
-import { importWarningToast } from './load-warnings';
 import { pickIfcOrWarn, pickModelOrWarn } from './pickers';
 
 export interface DocumentFlowDeps {
   /** The controller is created later (it needs `saved`): it is queried when used. */
   doc(): DocumentController;
   /** It is read when used: the workspace is mounted later. */
-  readonly ws: Pick<Workspace, 'viewer' | 'agent'>;
+  readonly ws: Pick<Workspace, 'viewer' | 'agent' | 'diagnostics'>;
   home: HTMLElement;
   goScreen(s: Screen): void;
   showCollection(): void;
@@ -128,28 +126,18 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
     }
   }
 
-  /** Shows the model and returns the one left on screen (with the linked layers composed). */
-  async function showModel(loaded: LoadedModel, session: EditSession | null): Promise<LoadedModel> {
+  /**
+   * Shows the model and returns the one left on screen (with the linked layers composed). Its load warnings
+   * go to the Diagnostics panel (with `conversion`, those of the IFC conversion) and one notice summarizes them.
+   */
+  async function showModel(loaded: LoadedModel, session: EditSession | null, conversion: readonly string[] = []): Promise<LoadedModel> {
     // reads and composes the linked files; it also sets the title with the {3D} view
     const m = await d.doc().opened(loaded, session);
     goScreen('workspace');
-    // the linked files that were not found were already reported, one by one
-    const warnings = unreportedWarnings(m.warnings);
-    // the buildingSMART viewer would not open the file: the first failure is reported
-    const schema = warnings.filter(isSchemaWarning);
-    if (schema.length) {
-      for (const w of schema) console.warn(`${m.name}: ${w}`);
-      const more = schema.length > 1 ? ` (+${schema.length - 1} more, see console)` : '';
-      toast(`${m.name} is not valid IFCX: ${schema[0]}${more}`, 'error');
-    }
-    // web demo: a model opened on its own without its companions looks incomplete; the missing ones are named
-    const missing = isWeb() ? importWarningToast(m.name, warnings) : null;
-    if (missing) {
-      for (const w of missing.log) console.warn(`${m.name}: ${w}`);
-      toast(missing.message, 'error');
-    }
-    const rest = warnings.length - schema.length - (missing?.log.length ?? 0);
-    if (rest) toast(`${m.name}: ${rest} ${rest === 1 ? 'warning' : 'warnings'} on load`, 'info');
+    const diagnostics = d.ws.diagnostics;
+    diagnostics.add('conversion', conversion);
+    const summary = loadSummary(m.name, diagnostics.groups());
+    if (summary) toast(summary.message, summary.kind, { label: 'View', run: () => diagnostics.open() });
     return m;
   }
 
@@ -199,6 +187,7 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
     if (!(await d.doc().confirmDiscard())) return;
     busy = true;
     let converted: string | null = null;
+    let conversion: string[] = [];
     try {
       showLoading(`Uploading ${name}…`);
       await nextPaint();
@@ -207,9 +196,10 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
       converted = ifcxPathOf(path);
       const store = files();
       await (store.keep ? store.keep(converted, r.text) : store.writeText(converted, r.text));
-      const warned = r.status.warningCount ?? 0;
-      for (const w of r.status.warnings ?? []) console.warn(`${name}: ${w}`);
-      if (warned) toast(`${name}: ${warned} ${warned === 1 ? 'warning' : 'warnings'} during the conversion (see console)`, 'info');
+      conversion = r.status.warnings ?? [];
+      // the service may count more than it lists
+      const unlisted = (r.status.warningCount ?? 0) - conversion.length;
+      if (unlisted > 0) conversion = [...conversion, `${unlisted} more ${unlisted === 1 ? 'warning' : 'warnings'} not listed by the service`];
     } catch (e) {
       toast(`Could not convert ${name}: ${errorMessage(e)}`, 'error');
     } finally {
@@ -217,10 +207,10 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
       busy = false;
     }
     // the open document was already discarded above: it is not asked again
-    if (converted) await openFile(converted, { confirmed: true });
+    if (converted) await openFile(converted, { confirmed: true, conversion });
   }
 
-  async function openFile(path: string, opts: { confirmed?: boolean } = {}): Promise<void> {
+  async function openFile(path: string, opts: { confirmed?: boolean; conversion?: readonly string[] } = {}): Promise<void> {
     if (/\.ifc$/i.test(path)) return importIfc(path);
     if (busy) {
       toast('A model is already opening', 'info');
@@ -235,7 +225,7 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
       const { model, session, studioUnreadable } = await openPath(path);
       setLoadingText('Building geometry…');
       await nextPaint();
-      const shown = await showModel(model, session);
+      const shown = await showModel(model, session, opts.conversion);
       fileWatcher.watch(model.path);
       if (studioUnreadable) {
         toast(`${name} was created in Dream BIM but could not be read for editing; opened read-only.`, 'info');

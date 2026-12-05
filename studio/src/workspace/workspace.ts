@@ -8,6 +8,8 @@ import { RIBBON } from '../ribbon/definition';
 import { MODES } from '../modes/definition';
 import { CUT_COLORS, GRID_COLORS, HIDDEN_FACE_COLORS, getTheme, onThemeChange } from '../shell/theme';
 import { mountStatusBar } from './statusbar';
+import { mountDiagnosticsPanel } from './diagnostics-panel';
+import { copyText } from '../properties/copy';
 import { buildLayout, el } from './layout';
 import { ViewTabs } from './viewtabs';
 import { createPaneLayout } from './pane-layout';
@@ -55,6 +57,8 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
   paintGrid();
   dispose.add(onThemeChange((_pref, theme) => paintGrid(theme)));
   const status = mountStatusBar(statusEl);
+  const diagnostics = mountDiagnosticsPanel(statusEl, { copy: (t) => copyText(t, 'Report copied', 'Could not copy the report') }, statusEl.querySelector('.ws-status-level'));
+  dispose.add(() => diagnostics.dispose());
 
   // --- State ------------------------------------------------------------------
   const state = new WorkspaceState();
@@ -249,6 +253,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
     isScheduleDoc: () => opts.schedule?.isScheduleDoc?.() === true,
     syncCostsRibbon: viewActions.syncCostsRibbon,
     setToggle,
+    diagnostics,
   });
 
   renderTabs();
@@ -258,6 +263,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
     setModel: binding.setModel, viewer, show3D, showPlan: openPlan,
     setEditable: binding.setEditable, updateModel: binding.updateModel, setDirty: binding.setDirty,
     dataChanged: binding.dataChanged, setComposer: binding.setComposer,
+    diagnostics: { groups: diagnostics.groups, add: diagnostics.add, open: diagnostics.open },
     placeAsset: (path) => drop.placeAsset(path),
     setLibraryFolder: (dir) => drop.setLibraryFolder(dir),
     setMode: (id) => modes.switcher.set(id),
