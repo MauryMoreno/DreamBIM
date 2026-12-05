@@ -117,6 +117,20 @@ describe('cronograma IFCx en el controlador', () => {
     expect(t.deps.toast).not.toHaveBeenCalledWith(expect.stringContaining('Could not'), expect.anything());
   });
 
+  it('once the imported schedule is read, the workspace is told, so an open Schedule mode shows it', async () => {
+    const disk = new Map<string, string>([
+      [EST, estFile(['S-0001.cronograma.ifcx'])],
+      [EST_CRONO, JSON.stringify(scheduleToFile(EST_STATE, { root: 'ws-est', title: 'S-0001' }))],
+    ]);
+    const ws = new FakeWs();
+    const ctrl = new DocumentController(deps(disk, ws));
+    const seen: number[] = [];
+    (ws as FakeWs & { dataChanged(): void }).dataChanged = () => seen.push(ctrl.schedule.tasks.length);
+    const { model, session } = await openPath(EST);
+    await ctrl.opened(model, session);
+    expect(seen.at(-1)).toBe(1); // the last refresh already sees the task (setModel came before it was read)
+  });
+
   it('it is in the composition (the Stage hides it) …', async () => {
     const t = await openEst();
     const before = t.disk.get(EST);

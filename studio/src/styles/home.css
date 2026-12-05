@@ -95,6 +95,64 @@
   border-top: 1px solid var(--border);
 }
 
+/* "Start here" (web demo): the newcomer's way in, above Recent; it keeps its height, the halves below share the rest. */
+.home-start {
+  flex: none;
+  padding: 24px 32px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-start-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.home-start-text {
+  margin: 0 0 14px;
+  max-width: 60ch;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.home-start-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.home-start-tour,
+.home-start-open {
+  padding: 7px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: default;
+}
+
+.home-start-tour {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+.home-start-tour:hover {
+  background: var(--accent-solid-hover);
+}
+
+.home-start-open:hover {
+  border-color: var(--accent);
+}
+
+.home-start-tour:focus-visible,
+.home-start-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .home-empty {
   margin: 8px 0;
   color: var(--text-muted);

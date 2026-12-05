@@ -4,6 +4,7 @@
   "skipFolders": ["Microsoft", "__pycache__", "node_modules"],
   "fullFolders": ["06_LIBRARY"],
   "thumbnails": "deploy/thumbs",
+  "tour": "02_SHARED/STR/PRJ-MMA-ZZ-ZZ-M3-S-0001.work-schedule.ifcx",
   "models": [
     "02_SHARED/FED/PRJ-MMA-ZZ-ZZ-M3-Z-0002.ifcx",
     "02_SHARED/ARCH/PRJ-MMA-ZZ-ZZ-M3-A-0001.ifcx",

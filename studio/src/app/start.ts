@@ -57,7 +57,7 @@ export async function start(rootEl: HTMLElement): Promise<void> {
   };
 
   // Help (the button and F1): the layers guide, with the entry to the guided tour
-  const help = () => void openHelp({ onTour: () => void openTour() });
+  const help = () => void openHelp({ onTour: () => void openTour({ prepare: (c) => flow.prepareTour(c) }) });
 
   // The title bar goes before the workspace: it gives it the slot of the mode tabs.
   const titlebar = mountTitlebar(shell.titlebar, {
@@ -162,7 +162,7 @@ export async function start(rootEl: HTMLElement): Promise<void> {
   setDocumentTitle(null, null);
   await flow.startHome();
   // primera vez: se ofrece el recorrido (solo en la ventana principal, no sobre un modelo que ya se abre)
-  if (!secondary) offerTourOnce();
+  if (!secondary) offerTourOnce({ prepare: (c) => flow.prepareTour(c) });
 
   if (startup) {
     // another window asked for this one again: if with File › Open it moved to another model, the request is opened

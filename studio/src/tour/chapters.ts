@@ -1,32 +1,14 @@
 // The tour itself: short chapters, each a list of steps over the real interface. The steps only know
 // the app through its DOM (selectors and a few attributes), so the tour depends on no other feature.
-import type { TourStep } from './engine';
+import { QUICK } from './quick';
+import { inWorkspace, modeIs, OPEN_MODEL, type TourChapter } from './shared';
 
-export interface TourChapter {
-  id: string;
-  title: string;
-  /** One line for the chapter list. */
-  summary: string;
-  steps: TourStep[];
-}
+export type { TourChapter } from './shared';
 
-const inWorkspace = (): boolean => document.body.dataset.screen === 'workspace';
-const modeIs = (label: string) => (): boolean => document.querySelector('.tb-mode.active')?.textContent?.trim() === label;
 const selected = (selector: string) => (): boolean => document.querySelector(selector)?.getAttribute('aria-selected') === 'true';
 const assistantOpen = (): boolean => {
   const pane = document.querySelector('.ws-assistant');
   return !!pane && !pane.classList.contains('is-collapsed') && inWorkspace();
-};
-
-/** Chapters about the workspace start here when no model is open yet. */
-const OPEN_MODEL: TourStep = {
-  id: 'open-model',
-  title: 'Open a model',
-  text: ['The rest of the tour happens inside a model. Pick an example or a recent model, or use Open… to choose an .ifcx file.'],
-  target: ['.home-examples .recent-card', '.home-recents .recent-card:not(.missing)', '.home-side .home-action'],
-  prefer: 'right',
-  task: { hint: 'Open a model from Home.', until: inWorkspace },
-  when: () => !inWorkspace(),
 };
 
 const GETTING_STARTED: TourChapter = {
@@ -213,7 +195,7 @@ const MODES: TourChapter = {
       title: 'Materials tools',
       text: [
         'Create a material, then assign it to the selection or by a rule that picks the elements for you.',
-        'It saves to a sibling file: <model>.materials.ifcx.',
+        'The materials themselves live in a library file; which element has which is saved in the model.',
       ],
       target: '.ws-ribbon',
     },
@@ -229,7 +211,7 @@ const MODES: TourChapter = {
       title: 'Costs tools',
       text: [
         'Edit the items and the cost system, assign items to the selection, and color the model by item or by cost. The budget exports to CSV and XLSX.',
-        'It saves to <model>.costs.ifcx and <model>.classification.ifcx.',
+        'New Budget creates <model>.budget.ifcx next to the model: a file of its own that imports the model.',
       ],
       target: '.ws-ribbon',
     },
@@ -245,7 +227,7 @@ const MODES: TourChapter = {
       title: 'Schedule tools',
       text: [
         'Link tasks to elements and press Play to watch the building go up in 3D. Critical Path and the S-curve show how the plan is doing.',
-        'It saves to <model>.schedule.ifcx.',
+        'New Schedule creates <model>.work-schedule.ifcx, which imports the budget (or the model when there is none).',
       ],
       target: '.ws-ribbon',
     },
@@ -253,7 +235,7 @@ const MODES: TourChapter = {
       id: 'model-back',
       title: 'Files that travel together',
       text: [
-        'When you open a model, Dream BIM finds its sibling files and stacks them by itself.',
+        'The schedule imports the budget and the budget imports the model: open the top one and Dream BIM stacks the rest by itself.',
         'To share a model, send those files together.',
       ],
       target: '.tb-mode-list',
@@ -304,4 +286,4 @@ const MORE: TourChapter = {
   ],
 };
 
-export const CHAPTERS: readonly TourChapter[] = [GETTING_STARTED, WORKSPACE, LAYERS, MODES, MORE];
+export const CHAPTERS: readonly TourChapter[] = [QUICK, GETTING_STARTED, WORKSPACE, LAYERS, MODES, MORE];

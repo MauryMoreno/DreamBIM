@@ -57,6 +57,8 @@ export interface Files {
   keep?(path: string, text: string): Promise<void>;
   /** Example models that Home offers (only the web demo has them). */
   examples?(): Promise<FileEntry[]>;
+  /** Web demo: the document the first-run tour opens, so that every mode has something to show; null without one. */
+  tourModel?(): Promise<string | null>;
   /**
    * Web demo: the cards of the published library computed at deploy time, by the key of the Collection's cache
    * (records of src/collection/store.ts). {} if there are none.

@@ -18,6 +18,11 @@ export interface SampleConfig {
   fullFolders?: string[];
   /** Folder (relative to studio/) with a `<model name>.png` per model of `models`: Home shows it as its thumbnail. */
   thumbnails?: string;
+  /**
+   * Document the first-run tour opens (relative to `source`): the top of a stack, so that every mode has data
+   * (the schedule imports the budget, which imports the model). Published and preloaded like a model.
+   */
+  tour?: string;
 }
 
 export interface SampleResult {
@@ -107,7 +112,8 @@ export function buildSample(cfg: SampleConfig, sourceDir: string, outDir: string
     for (const k of kids) visit(k);
   }
 
-  for (const model of cfg.models) {
+  const roots = cfg.tour ? [...cfg.models, cfg.tour] : cfg.models;
+  for (const model of roots) {
     visit(model);
     if (!exists(model)) continue;
     if (statSync(join(sourceDir, model)).size > cfg.maxModelMB * 1024 * 1024) tooBig.push(model);
@@ -124,7 +130,7 @@ export function buildSample(cfg: SampleConfig, sourceDir: string, outDir: string
 
   /** Everything a model loads when it opens, not itself: the web preloads it in parallel (requesting one by one takes minutes). */
   const closure: Record<string, string[]> = {};
-  for (const model of cfg.models) {
+  for (const model of roots) {
     if (!copied.has(model)) continue;
     const reach = new Set<string>();
     const stack = [...(graph.get(model) ?? [])];
@@ -167,7 +173,8 @@ export function buildSample(cfg: SampleConfig, sourceDir: string, outDir: string
       thumbnails[`${SAMPLE_ROOT}/${m}`] = `${SAMPLE_ROOT}/${THUMBS_DIR}/${png}`;
     }
   }
-  writeFileSync(join(outDir, 'index.json'), JSON.stringify({ featured, closure, thumbnails, entries: sorted }));
+  const tour = cfg.tour && copied.has(cfg.tour) ? `${SAMPLE_ROOT}/${cfg.tour}` : undefined;
+  writeFileSync(join(outDir, 'index.json'), JSON.stringify({ featured, tour, closure, thumbnails, entries: sorted }));
   const cards = buildCards(sourceDir, files, outDir);
   return { files, missing: [...missing].sort(), tooBig, cards };
 }

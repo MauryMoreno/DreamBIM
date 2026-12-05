@@ -11,6 +11,8 @@ export { SAMPLE_LIBRARY, SAMPLE_ROOT };
 interface SampleIndex {
   /** Example models, in the order Home shows them. */
   featured?: string[];
+  /** Document the first-run tour opens (deploy/sample.json `tour`). */
+  tour?: string;
   /** Pre-rendered image of each example model (path relative to the app, from deploy/thumbs). */
   thumbnails?: Record<string, string>;
   /** Files each example model loads when it opens (not itself), to preload them in parallel. */
@@ -302,6 +304,10 @@ export function webFiles(deps: Partial<WebDeps> = {}): WebFiles {
         const thumb = idx.thumbnails?.[p];
         return [thumb ? { ...entryOf(e), thumbnail: urlOf(thumb) } : entryOf(e)];
       });
+    },
+    async tourModel() {
+      const { tour } = await loadIndex();
+      return tour ?? null;
     },
     async libraryCards() {
       // without the file (an old deploy, a network failure) the Collection indexes the library as on desktop

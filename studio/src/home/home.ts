@@ -19,6 +19,10 @@ export interface HomeActions {
   onRevitAddin?(): void;
   /** The dev log page (web demo); without this the button does not appear. */
   onDevLog?(): void;
+  /** The first-run tour on the example (web demo); without this the "Start here" block does not appear. */
+  onStartTour?(): void;
+  /** Opens the tour's example without the tour. */
+  onOpenTourModel?(): void;
 }
 
 type RecentItem = RecentEntry & { missing: boolean };
@@ -127,6 +131,29 @@ function exampleCard(x: ExampleEntry, a: HomeActions): HTMLElement {
   return c;
 }
 
+/** "Start here": the newcomer's way in, the four modes on the example building in two minutes (web demo). */
+function startHere(onTour: () => void, onOpen?: () => void): HTMLElement {
+  const s = el('section', 'home-start');
+  s.setAttribute('aria-labelledby', 'home-start-title');
+  s.appendChild(el('h2', 'home-heading', 'Start here'));
+  const title = el('p', 'home-start-title', 'Snowdon Towers in 2 minutes');
+  title.id = 'home-start-title';
+  const text = el('p', 'home-start-text', 'One real building, four ways to look at it: what it is, what it is made of, what it costs and how it gets built. A guided tour over the real app.');
+  const row = el('div', 'home-start-buttons');
+  const tour = el('button', 'home-start-tour', 'Take the tour');
+  tour.type = 'button';
+  tour.addEventListener('click', () => onTour());
+  row.appendChild(tour);
+  if (onOpen) {
+    const open = el('button', 'home-start-open', 'Just open it');
+    open.type = 'button';
+    open.addEventListener('click', () => onOpen());
+    row.appendChild(open);
+  }
+  s.append(title, text, row);
+  return s;
+}
+
 /**
  * Home screen: a dark column of actions, the recent models on top and, if there are any, the models of
  * example (web demo) in the lower half.
@@ -164,6 +191,8 @@ export function renderHome(root: HTMLElement, recents: RecentItem[], a: HomeActi
   if (devlog) side.append(sideButton('Dev log', 'file', () => devlog()));
 
   const main = el('section', 'home-main');
+  const startTour = a.onStartTour;
+  if (startTour) main.appendChild(startHere(startTour, a.onOpenTourModel));
   const recent = el('section', 'home-recents');
   recent.appendChild(el('h2', 'home-heading', 'Recent'));
   if (recents.length === 0) {

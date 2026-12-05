@@ -7,6 +7,13 @@ export interface OpenTourOptions {
   /** First run: greets instead of just listing. */
   welcome?: boolean;
   chapters?: readonly TourChapter[];
+  /** Id of a chapter to run at once, without the list first (Home's "Take the tour"). */
+  first?: string;
+  /**
+   * Called before a chapter runs, so the app can get it ready (the web demo opens its example model for the
+   * first chapter). Answering false leaves the tour.
+   */
+  prepare?: (chapter: TourChapter) => Promise<boolean>;
   /** Passed on to the engine (tests shorten its timers). */
   engine?: Partial<TourOptions>;
 }
@@ -37,7 +44,7 @@ function pickChapter(chapters: readonly TourChapter[], welcome: boolean): Promis
     'p',
     'tour-menu-intro',
     !pending ? 'You finished every chapter. Pick one to see it again.'
-    : welcome ? 'New here? A short guided tour shows you around the real app. Each chapter takes a couple of minutes.'
+    : welcome ? 'New here? The first chapter shows the four modes on a real building in about two minutes. The tour runs over the real app.'
     : 'Pick a chapter. Each one takes a couple of minutes.',
   );
   const list = el('div', 'tour-menu-list');
@@ -108,10 +115,13 @@ export async function openTour(o: OpenTourOptions = {}): Promise<void> {
   const chapters = o.chapters ?? CHAPTERS;
   try {
     let welcome = o.welcome ?? false;
+    let first = o.first ? chapters.find((c) => c.id === o.first) : undefined;
     for (;;) {
-      const chapter = await pickChapter(chapters, welcome);
+      const chapter = first ?? (await pickChapter(chapters, welcome));
       welcome = false;
+      first = undefined;
       if (!chapter) return;
+      if (o.prepare && !(await o.prepare(chapter))) return;
       const end = await runTour(chapter.steps, { ...o.engine, title: chapter.title });
       if (end !== 'finished') return;
       markDone(chapter.id);

@@ -81,6 +81,24 @@ describe('buildSample', () => {
     expect(idx.closure).toEqual({ '/Snowdon Towers Example/A/m.ifcx': ['/Snowdon Towers Example/A/m.costos.ifcx', '/Snowdon Towers Example/B/z.ifcx', '/Snowdon Towers Example/C/y.ifcx'] });
   });
 
+  it('the tour document is published with its stack and preloaded, and the index points to it; it is not featured', () => {
+    put('A/m.ifcx', ifcx());
+    put('A/m.budget.ifcx', ifcx(['./m.ifcx']));
+    put('A/m.work-schedule.ifcx', ifcx(['./m.budget.ifcx']));
+    const files = buildSample({ ...cfg(['A/m.ifcx']), tour: 'A/m.work-schedule.ifcx' }, src, out).files;
+    expect(files).toContain('A/m.work-schedule.ifcx');
+    const idx = JSON.parse(readFileSync(join(out, 'index.json'), 'utf8'));
+    expect(idx.tour).toBe('/Snowdon Towers Example/A/m.work-schedule.ifcx');
+    expect(idx.featured).toEqual(['/Snowdon Towers Example/A/m.ifcx']);
+    expect(idx.closure['/Snowdon Towers Example/A/m.work-schedule.ifcx']).toEqual(['/Snowdon Towers Example/A/m.budget.ifcx', '/Snowdon Towers Example/A/m.ifcx']);
+  });
+
+  it('a tour document that does not exist appears in missing and the index has no tour', () => {
+    put('A/m.ifcx', ifcx());
+    expect(buildSample({ ...cfg(['A/m.ifcx']), tour: 'A/nada.ifcx' }, src, out).missing).toEqual(['A/nada.ifcx']);
+    expect(JSON.parse(readFileSync(join(out, 'index.json'), 'utf8')).tour).toBeUndefined();
+  });
+
   it('an import that does not exist appears in missing', () => {
     put('A/m.ifcx', ifcx(['../B/falta.ifcx']));
     expect(buildSample(cfg(['A/m.ifcx']), src, out).missing).toEqual(['B/falta.ifcx']);

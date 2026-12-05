@@ -17,6 +17,9 @@ import { hideLoading, nextPaint, setLoadingText, showLoading } from '../shell/lo
 import { setDocumentTitle, type Screen } from '../shell/screens';
 import { toast } from '../shell/toast';
 import type { Workspace } from '../workspace/workspace';
+import { QUICK_ID } from '../tour/quick';
+import { inWorkspace, type TourChapter } from '../tour/shared';
+import { openTour } from '../tour/tour';
 import { pickIfcOrWarn, pickModelOrWarn } from './pickers';
 
 export interface DocumentFlowDeps {
@@ -53,6 +56,11 @@ export interface DocumentFlow {
   recents(): ReturnType<RecentsLike['list']>;
   /** Pinta Inicio y carga la lista de recientes. */
   startHome(): Promise<void>;
+  /**
+   * Gets the app ready for a tour chapter: the first one, started from Home, opens the tour's example (web demo).
+   * false when that model could not be opened.
+   */
+  prepareTour(chapter: TourChapter): Promise<boolean>;
 }
 
 export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
@@ -61,6 +69,8 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
   let busy = false;
   let addin: AddinInfo | null = null;
   let addinLoaded = false;
+  /** Read with the examples when Home is painted: the Home's "Start here" block shows only with it. */
+  let tourPath: string | null = null;
 
   const homeActions = () => {
     const current = addin;
@@ -71,6 +81,7 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
       onOpenRecent: (e: { path: string }) => void openFile(e.path),
       onRemoveRecent: (path: string) => void removeRecent(path),
       onOpenExample: (e: ExampleEntry) => void openFile(e.path),
+      ...(tourPath ? { onStartTour: () => void openTour({ first: QUICK_ID, prepare: prepareTour }), onOpenTourModel: () => void openFile(tourPath!) } : {}),
       onCollection: () => d.showCollection(),
       onDocuments: () => d.showDocuments(),
       // The key is the extensionless `devlog` (see scripts/web/deploy.ts): on the S3 origin `/devlog/` would 404.
@@ -86,6 +97,23 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
     addin = await loadAddin(import.meta.env.BASE_URL);
   }
 
+  /** The document the first-run tour opens (web demo only); null without one or when it cannot be read. */
+  async function loadTourPath(): Promise<string | null> {
+    try {
+      return (await files().tourModel?.()) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function prepareTour(chapter: TourChapter): Promise<boolean> {
+    if (chapter.id !== QUICK_ID || inWorkspace()) return true;
+    const path = tourPath ?? (await loadTourPath());
+    if (!path) return true; // no example: the chapter's first step asks to open a model
+    await openFile(path);
+    return inWorkspace();
+  }
+
   /** Example models on Home (web demo only); if they cannot be read, they are not shown. */
   async function loadExamples(): Promise<ExampleEntry[]> {
     try {
@@ -99,7 +127,9 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
   async function refreshHome(): Promise<void> {
     const list = recents?.list() ?? [];
     const marked = await Promise.all(list.map(async (r) => ({ ...r, missing: !(await pathExists(r.path)) })));
-    renderHome(d.home, marked, homeActions(), await loadExamples());
+    const examples = await loadExamples();
+    tourPath = await loadTourPath();
+    renderHome(d.home, marked, homeActions(), examples);
   }
 
   async function removeRecent(path: string): Promise<void> {
@@ -294,6 +324,7 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
       return remember(m).then(refreshHome);
     },
     recents: () => recents?.list() ?? [],
+    prepareTour,
     startHome: async () => {
       // it is painted empty at once; the recents arrive when its store opens
       renderHome(d.home, [], { ...homeActions(), onOpenRecent: () => {}, onRemoveRecent: () => {} });

@@ -77,7 +77,7 @@ describe('tour chapters', () => {
 
   it('chapters about the workspace start by opening a model, and only when none is open', () => {
     for (const c of CHAPTERS.filter((x) => x.id !== 'start')) expect(c.steps[0].id, c.id).toBe('open-model');
-    const open = CHAPTERS[1].steps[0];
+    const open = CHAPTERS.find((c) => c.id === 'workspace')!.steps[0];
     expect(open.when!()).toBe(true);
     expect(open.task!.until!()).toBe(false);
     document.body.dataset.screen = 'workspace';

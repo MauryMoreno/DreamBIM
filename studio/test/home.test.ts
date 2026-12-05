@@ -184,6 +184,20 @@ describe('pantalla de inicio', () => {
       expect(exampleOf({ name: 'M.ifcx', path: '/P/A/M.ifcx', isDir: false, thumbnail: 'https://x/t.png' }).thumbnail).toBe('https://x/t.png');
     });
 
+    it('"Start here" shows only with onStartTour, above Recent, and its buttons call the tour and the plain open', () => {
+      renderHome(el, [], actions());
+      expect(el.querySelector('.home-start')).toBeNull();
+      const a = { ...actions(), onStartTour: vi.fn(), onOpenTourModel: vi.fn() };
+      renderHome(el, [], a);
+      const main = el.querySelector('.home-main')!;
+      expect(main.firstElementChild!.classList.contains('home-start')).toBe(true);
+      expect(main.textContent).toContain('Snowdon Towers in 2 minutes');
+      btn('Take the tour')!.click();
+      btn('Just open it')!.click();
+      expect(a.onStartTour).toHaveBeenCalledTimes(1);
+      expect(a.onOpenTourModel).toHaveBeenCalledTimes(1);
+    });
+
     it('without examples there is no section (desktop)', () => {
       renderHome(el, [], actions());
       expect(el.querySelector('.home-examples')).toBeNull();

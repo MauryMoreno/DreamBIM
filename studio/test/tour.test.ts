@@ -111,6 +111,26 @@ describe('openTour', () => {
     expect(reached).toBe(false);
   });
 
+  it('first runs that chapter at once, without the list, and the list comes after it', async () => {
+    void openTour({ ...OPTS, first: 'two' });
+    await settle();
+    expect(menu()).toBeNull();
+    expect(card()!.querySelector('.tour-title')!.textContent).toBe('B');
+    button(card()!, 'Finish').click();
+    await settle();
+    expect(loadProgress().done).toEqual(['two']);
+    expect(menu()).not.toBeNull();
+  });
+
+  it('prepare runs before each chapter; answering false leaves the tour', async () => {
+    const asked: string[] = [];
+    const p = openTour({ ...OPTS, first: 'one', prepare: async (c) => (asked.push(c.id), false) });
+    await p;
+    expect(asked).toEqual(['one']);
+    expect(card()).toBeNull();
+    expect(menu()).toBeNull();
+  });
+
   it('does not open twice', () => {
     void openTour(OPTS);
     void openTour(OPTS);
