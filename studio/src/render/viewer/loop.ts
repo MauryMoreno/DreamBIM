@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { perfAdd, perfEnabled } from '../perf';
+import { perfAdd, perfEnabled, perfMark } from '../perf';
 import type { ViewerCore } from './core';
 
 /**
@@ -51,6 +51,7 @@ export class ViewerLoop {
     if (this.pendingFirstFrame) {
       this.pendingFirstFrame = false;
       perfAdd('viewer.firstFrame', dt);
+      perfMark('first-frame');
     }
   }
 
