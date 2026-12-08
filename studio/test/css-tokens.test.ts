@@ -193,7 +193,7 @@ describe('tokens de movimiento', () => {
     const css = read(MOTION_FILE);
     for (const k of ['motion-fade', 'motion-rise', 'motion-pop']) expect(css, k).toMatch(new RegExp(`@keyframes\\s+${k}\\s*\\{`));
     const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].split(',').map((s) => s.trim()), body: m[2] }));
-    for (const s of ['.file-menu', '.ribbon-menu', '.modal', '.toast', '.render-overlay', '.col-overlay']) {
+    for (const s of ['.file-menu', '.ribbon-menu', '.theme-menu', '.diag-panel', '.modal', '.toast', '.render-overlay', '.col-overlay']) {
       const r = rules.find((x) => x.sel.includes(s) && /animation\s*:/.test(x.body));
       expect(r, s).toBeDefined();
       expect(r!.body, s).toMatch(/animation\s*:[^;]*var\(--dur-[^;]*var\(--ease-/);
