@@ -1146,7 +1146,7 @@
   pointer-events: none;
   opacity: 0.6;
   rotate: -18deg;
-  transition: rotate 0.12s, opacity 0.12s;
+  transition: rotate var(--dur-fast) var(--ease-in-out), opacity var(--dur-fast) var(--ease-out);
 }
 
 .pegman-ghost svg {
