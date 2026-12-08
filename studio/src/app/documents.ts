@@ -20,6 +20,7 @@ import type { Workspace } from '../workspace/workspace';
 import { QUICK_ID } from '../tour/quick';
 import { inWorkspace, type TourChapter } from '../tour/shared';
 import { openTour } from '../tour/tour';
+import { perfMark } from '../render/perf';
 import { pickIfcOrWarn, pickModelOrWarn } from './pickers';
 
 export interface DocumentFlowDeps {
@@ -247,6 +248,7 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
       return;
     }
     busy = true;
+    perfMark('open-start');
     const name = fileName(path);
     try {
       if (!opts.confirmed && !(await d.doc().confirmDiscard())) return;

@@ -1,5 +1,6 @@
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/motion.css';
 import './styles/home.css';
 import './ribbon/ribbon.css';
 import './properties/properties.css';

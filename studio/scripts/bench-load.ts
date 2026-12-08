@@ -1,6 +1,7 @@
 // Banco de carga: lee, parsea, compone y construye en Node los .ifcx dados (en orden de pila).
 //
 //   npm run bench -- ruta1.ifcx ruta2.ifcx ...
+//   npm run bench -- --open fed.ifcx      (the real open: imports, library and materials resolved)
 //   (con muchos nodos conviene: node --max-old-space-size=8000 node_modules/vite-node/vite-node.mjs scripts/bench-load.ts ...)
 //
 // Prints a read/parse/compose/build/bounds/batches table and the size of the model. build repeats what
@@ -15,9 +16,18 @@ import type { ComposedNode } from '../src/ifcx/types';
 import { SceneBatches } from '../src/render/batches';
 import { buildObject, geometryKind, isInvisible, transformOf } from '../src/render/geometry';
 
-const paths = process.argv.slice(2).filter((a) => a !== '--');
+const args = process.argv.slice(2).filter((a) => a !== '--');
+// --open fed.ifcx: the real open (imports, library and materials resolved), as the app does it
+if (args[0] === '--open' && args[1]) {
+  const { profileOpen } = await import('./perf/open-pipeline');
+  const p = await profileOpen(args[1]);
+  console.table(Object.fromEntries(Object.entries(p.ms).map(([k, v]) => [k, { ms: Math.round(v) }])));
+  console.log({ ...p.counts, inputMB: p.inputMB, ...Object.fromEntries(Object.entries(p.heapMB).map(([k, v]) => [`heapMB.${k}`, v])) });
+  process.exit(0);
+}
+const paths = args;
 if (!paths.length) {
-  console.error('uso: vite-node scripts/bench-load.ts a.ifcx [b.ifcx ...]  (en orden de pila)');
+  console.error('uso: vite-node scripts/bench-load.ts a.ifcx [b.ifcx ...]  (en orden de pila)  |  --open fed.ifcx');
   process.exit(1);
 }
 

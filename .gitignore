@@ -12,3 +12,5 @@ studio/public/builtbot/
 *.local
 # Demo video recordings and scripts: local only, never synced
 demo-video/
+# Browser performance reports (npm run perf:browser)
+studio/perf-reports/

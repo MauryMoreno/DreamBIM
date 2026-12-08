@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { observeLongTasks, perfEnabled, perfReport, perfReset, perfSpan, perfSpanAsync } from '../src/render/perf';
+import { observeLongTasks, perfEnabled, perfMark, perfReport, perfReset, perfSpan, perfSpanAsync } from '../src/render/perf';
 
 describe('perf', () => {
   afterEach(() => {
@@ -16,6 +16,20 @@ describe('perf', () => {
     const r = perfReport();
     expect(r.map((x) => [x.name, x.count])).toEqual([['a', 2], ['b', 1]]);
     expect(r.every((x) => x.ms >= 0)).toBe(true);
+  });
+
+  it('perfMark leaves an ifcx: performance mark only with the measurement on, and perfReset clears it', () => {
+    const marks = () => performance.getEntriesByType('mark').map((m) => m.name).filter((n) => n.startsWith('ifcx:'));
+    (globalThis as any).__IFCX_PERF__ = false;
+    perfReset();
+    perfMark('first-frame');
+    expect(marks()).toEqual([]);
+    (globalThis as any).__IFCX_PERF__ = true;
+    perfMark('open-start');
+    perfMark('first-frame');
+    expect(marks()).toEqual(['ifcx:open-start', 'ifcx:first-frame']);
+    perfReset();
+    expect(marks()).toEqual([]);
   });
 
   it('without the measurement on it records nothing and returns the value', () => {
