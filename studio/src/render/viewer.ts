@@ -265,17 +265,24 @@ export class Viewer {
   /** Are there storeys to separate? (if not, only 'elements' makes sense) */
   get storeyCount() { return this.explodeSub.storeyCount; }
 
-  // First-person walk
+  // First-person walk and drone
 
   get walking() { return this.cameraSub.walking; }
   get walkLocked() { return this.cameraSub.walkLocked; }
   get walkFlying() { return this.cameraSub.walkFlying; }
+  /** Flying the drone (walking is also true then: the orbit is off either way). */
+  get droning() { return this.cameraSub.droning; }
+  /** Drone cruise speed in m/s (0 when not flying it). */
+  get droneSpeed() { return this.cameraSub.droneSpeed; }
   /** Enters the walk on foot: at `at` (a floor point) or over the floor being looked at. */
   enterWalk(at?: THREE.Vector3): boolean { return this.cameraSub.enterWalk(at); }
   /** Floor point under a screen point (only surfaces facing up), for dropping the pegman. */
   walkFloorAt(clientX: number, clientY: number): THREE.Vector3 | null { return this.cameraSub.walkFloorAt(clientX, clientY); }
   /** Previews the pegman drop point on the floor; null hides it. */
   setWalkMarker(at: THREE.Vector3 | null) { this.cameraSub.setWalkMarker(at); }
+  /** Takes off with the drone from where the camera is. */
+  enterDrone(): boolean { return this.cameraSub.enterDrone(); }
+  /** Leaves the walk or the drone. */
   exitWalk() { this.cameraSub.exitWalk(); }
 
   // Grid and frame stats

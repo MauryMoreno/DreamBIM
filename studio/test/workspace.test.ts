@@ -37,6 +37,8 @@ class FakeViewer implements WorkspaceViewer {
   walking = false;
   walkLocked = false;
   walkFlying = false;
+  droning = false;
+  droneSpeed = 0;
   levelsOut: LevelInfo[] = LEVELS;
   modelFootprint: { minX: number; minY: number; maxX: number; maxY: number } | null = { minX: 0, minY: 0, maxX: 10, maxY: 4 };
   cam: CameraState = { position: [1, 1, 1], target: [0, 0, 0], fov: 45, projection: 'perspective' };
@@ -102,9 +104,19 @@ class FakeViewer implements WorkspaceViewer {
     this.onWalkChange();
     return true;
   }
+  enterDrone() {
+    this.log('enterDrone');
+    this.walking = true;
+    this.droning = true;
+    this.droneSpeed = 5;
+    this.onWalkChange();
+    return true;
+  }
   exitWalk() {
     this.log('exitWalk');
     this.walking = false;
+    this.droning = false;
+    this.droneSpeed = 0;
     this.onWalkChange();
   }
   screenshot() { this.log('screenshot'); return 'data:image/png;base64,'; }
@@ -363,6 +375,16 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
     action('walk').click();
     expect(fake.walking).toBe(false);
     expect(action('walk').getAttribute('aria-pressed')).toBe('false');
+    // the drone: its own button, and switching from walking to the drone leaves only one pressed
+    action('walk').click();
+    action('drone').click();
+    expect(fake.droning).toBe(true);
+    expect(action('drone').getAttribute('aria-pressed')).toBe('true');
+    expect(action('walk').getAttribute('aria-pressed')).toBe('false');
+    expect($('.ws-status').textContent).toContain('Drone 5.0 m/s');
+    action('drone').click();
+    expect(fake.walking).toBe(false);
+    expect(action('drone').getAttribute('aria-pressed')).toBe('false');
     action('screenshot').click();
     expect(fake.named('screenshot')).toHaveLength(1);
   });

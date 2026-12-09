@@ -42,6 +42,7 @@ export const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   pegman: '<circle cx="12" cy="5" r="2.6"/><path d="M8.5 21v-6H7v-4.5a2.5 2.5 0 0 1 2.5-2.5h5a2.5 2.5 0 0 1 2.5 2.5V15h-1.5v6z"/>',
   walk: '<circle cx="13" cy="5" r="1.8"/><path d="M13 8l-2 5 3 3v5M11 13l-3 2M13 9l3 3 3 1M14 16l3 4"/>',
+  drone: '<rect x="9" y="10" width="6" height="4" rx="1"/><path d="M9 10L6.5 7.5M15 10l2.5-2.5M9 14l-2.5 2.5M15 14l2.5 2.5"/><circle cx="5.5" cy="6.5" r="2"/><circle cx="18.5" cy="6.5" r="2"/><circle cx="5.5" cy="17.5" r="2"/><circle cx="18.5" cy="17.5" r="2"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   plan: '<rect x="4" y="4" width="16" height="16"/><path d="M4 12h8V4M12 12v8M16 12h4"/>',
   elevation: '<path d="M3 20h18"/><rect x="6" y="8" width="12" height="12"/><path d="M4 8l8-4 8 4"/>',

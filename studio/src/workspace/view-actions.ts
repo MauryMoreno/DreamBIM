@@ -40,6 +40,8 @@ export interface ViewActionsController {
   readonly actions: Record<ViewAction, ViewActionHandler>;
   action(a: ViewAction, pressed: boolean, value?: string): void;
   toggleWalk(): void;
+  /** Takes off with the drone, or lands it (back to the orbit). */
+  toggleDrone(): void;
   /** Enters the walk standing on a floor point (the pegman drop). */
   walkAt(at: THREE.Vector3): void;
   syncCostsRibbon(): void;
@@ -57,20 +59,36 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
     ribbon.setMenuValue('costColor', costColor);
   }
 
+  function syncNavigation(): void {
+    ribbon.setPressed('walk', viewer.walking && !viewer.droning);
+    ribbon.setPressed('drone', viewer.droning);
+  }
+
   function toggleWalk(): void {
-    if (viewer.walking) viewer.exitWalk();
+    if (viewer.walking && !viewer.droning) viewer.exitWalk();
     else {
+      if (viewer.droning) viewer.exitWalk(); // from the drone straight to walking
       deps.wall.stop(); // walking and the Wall tool do not coexist
       if (!viewer.enterWalk()) toast('Open a model to walk through it', 'info');
     }
-    ribbon.setPressed('walk', viewer.walking);
+    syncNavigation();
+  }
+
+  function toggleDrone(): void {
+    if (viewer.droning) viewer.exitWalk();
+    else {
+      if (viewer.walking) viewer.exitWalk(); // from walking straight to the drone
+      deps.wall.stop();
+      if (!viewer.enterDrone()) toast('Open a model to fly over it', 'info');
+    }
+    syncNavigation();
   }
 
   function walkAt(at: THREE.Vector3): void {
     if (viewer.walking) return;
     deps.wall.stop();
     viewer.enterWalk(at);
-    ribbon.setPressed('walk', viewer.walking);
+    syncNavigation();
   }
 
   function screenshot(): void {
@@ -167,6 +185,7 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
     shadows: (pressed) => deps.setToggle('shadows', pressed),
     grid: (pressed) => deps.setToggle('grid', pressed),
     walk: () => toggleWalk(),
+    drone: () => toggleDrone(),
     screenshot: () => screenshot(),
     render: (_pressed, value) => void render(false, value),
     renderSettings: () => void render(true),
@@ -198,6 +217,7 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
     actions,
     action: (a, pressed, value) => actions[a]?.(pressed, value),
     toggleWalk,
+    toggleDrone,
     walkAt,
     syncCostsRibbon,
     scheduleFuture: () => scheduleFuture,

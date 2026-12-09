@@ -11,6 +11,7 @@ export interface KeyboardDeps {
   toggleAssistant(): void;
   toggleFocus(): void;
   toggleWalk(): void;
+  toggleDrone(): void;
   setToggle(t: Toggle, on: boolean): void;
   floor: FloorController;
   wall: WallController;
@@ -51,13 +52,17 @@ export function mountKeyboard(ctx: WorkspaceContext, deps: KeyboardDeps): void {
     if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (assistantHost.contains(e.target as Node)) return; // focus may be on a panel button: not the viewer's
     const k = e.key.toLowerCase();
-    // while walking the keyboard belongs to the walker: only P / Esc (mouse released) leave
+    // while walking or flying the keyboard belongs to the walker / drone: P switches to walking (or
+    // leaves it), O to the drone (or lands it), Esc with the mouse released goes back to the orbit
     if (viewer.walking) {
-      if (k === 'p' || (k === 'escape' && !viewer.walkLocked)) {
+      if (k === 'p') deps.toggleWalk();
+      else if (k === 'o') deps.toggleDrone();
+      else if (k === 'escape' && !viewer.walkLocked) {
         viewer.exitWalk();
         ribbon.setPressed('walk', false);
-        e.preventDefault();
-      }
+        ribbon.setPressed('drone', false);
+      } else return;
+      e.preventDefault();
       return;
     }
     // two-key shortcuts: the second key wins over its own single-key one (IC is not the section)
@@ -85,6 +90,7 @@ export function mountKeyboard(ctx: WorkspaceContext, deps: KeyboardDeps): void {
       g: () => deps.setToggle('grid', !state.toggles.grid),
       s: () => deps.setToggle('shadows', !state.toggles.shadows),
       p: () => deps.toggleWalk(),
+      o: () => deps.toggleDrone(),
       escape: () => (deps.floor.active() ? deps.floor.escape() : deps.wall.active() ? deps.wall.escape() : deps.selection.select(null, 'keyboard')),
       delete: () => deps.wall.deleteSelected(),
     };

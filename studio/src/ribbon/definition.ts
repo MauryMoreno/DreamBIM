@@ -13,6 +13,7 @@ export type ViewAction =
   | 'shadows'
   | 'grid'
   | 'walk'
+  | 'drone'
   | 'screenshot'
   | 'render'
   | 'renderSettings'
@@ -250,6 +251,7 @@ export const RIBBON: RibbonTab[] = [
         buttons: [
           { id: 'vis-encuadrar', label: 'Fit to View', icon: 'fit', action: 'fit' },
           { id: 'vis-recorrido', label: 'Walk', icon: 'walk', action: 'walk', toggle: true },
+          { id: 'vis-dron', label: 'Drone', icon: 'drone', action: 'drone', toggle: true },
           { id: 'vis-captura', label: 'Screenshot', icon: 'camera', action: 'screenshot' },
         ],
       },

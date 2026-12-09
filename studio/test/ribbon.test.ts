@@ -6,7 +6,7 @@ import { getThemePref, initTheme, setThemePref } from '../src/shell/theme';
 import type { RecentEntry } from '../src/home/recents';
 
 const ALL_ACTIONS: ViewAction[] = [
-  'view3d', 'plan', 'front', 'side', 'fit', 'xray', 'section', 'shadows', 'grid', 'levels', 'walk', 'screenshot',
+  'view3d', 'plan', 'front', 'side', 'fit', 'xray', 'section', 'shadows', 'grid', 'levels', 'walk', 'drone', 'screenshot',
 ];
 
 const tab = (id: string) => RIBBON.find((t) => t.id === id)!;
@@ -103,7 +103,7 @@ describe('mountRibbon', () => {
     xray.click();
     expect(xray.getAttribute('aria-pressed')).toBe('false');
     expect(onAction).toHaveBeenLastCalledWith('xray', false);
-    for (const a of ['section', 'shadows', 'grid', 'walk']) {
+    for (const a of ['section', 'shadows', 'grid', 'walk', 'drone']) {
       expect(btn(el, a).getAttribute('aria-pressed')).toBe('false');
     }
   });

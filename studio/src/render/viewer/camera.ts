@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { animOffset, clipRange, orthoDistance, type CameraState } from '../levels';
+import { DroneMode, droneSpeedFor } from '../drone';
 import { WALK_EYE, WalkMode } from '../walk';
 import { shownBox } from '../worldbox';
 import type { ViewerCore } from './core';
+import { floorUnderView, lowestFloor, placeWalkMarker, upward } from './walk-marker';
 
 export type ViewName = 'iso' | 'top' | 'front' | 'right';
 
@@ -36,7 +38,8 @@ interface CameraPeers {
  * perspective camera with a 2 degree fov pulled back far enough that the framing does not change.
  */
 export class ViewerCamera {
-  private walk: WalkMode | null = null;
+  /** First-person navigation under way: on foot or by drone. */
+  private walk: WalkMode | DroneMode | null = null;
   private orbitState: { position: THREE.Vector3; target: THREE.Vector3; fov: number } | null = null;
   private proj: 'perspective' | 'orthographic' = 'perspective';
   private anim: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; start: number } | null = null;
@@ -221,24 +224,21 @@ export class ViewerCamera {
     this.anim = null;
   }
 
+  /** In first person: walking or flying the drone (both take the mouse and keyboard from the orbit). */
   get walking() { return this.walk !== null; }
   get walkLocked() { return this.walk?.locked ?? false; }
-  get walkFlying() { return this.walk?.fly ?? false; }
+  get walkFlying() { return this.walk instanceof WalkMode && this.walk.fly; }
+  /** Flying the drone (a kind of walking for everything that only asks whether the orbit is off). */
+  get droning() { return this.walk instanceof DroneMode; }
+  /** Drone cruise speed (m/s); 0 when not flying it. */
+  get droneSpeed() { return this.walk instanceof DroneMode ? this.walk.speed : 0; }
 
   /**
    * Enters the walk on foot. With `at` (a floor point, from walkFloorAt) the walker stands there looking
    * the way the camera looks; without it, over the floor being looked at (or the lowest one under the centre).
    */
   enterWalk(at?: THREE.Vector3): boolean {
-    if (this.walk || this.peers.bbox.isEmpty()) return false;
-    if (this.proj === 'orthographic') this.setProjection('perspective'); // walking is always perspective
-    if (this.peers.explodeAmount()) this.peers.resetExplode(); // walk over the assembled model
-    this.peers.onExplodeReset();
-    this.peers.clearHover();
-    this.orbitState = { position: this.core.camera.position.clone(), target: this.core.controls.target.clone(), fov: this.core.camera.fov };
-    this.core.controls.enabled = false;
-    this.anim = null;
-
+    if (!this.leaveOrbit()) return false;
     const walk = new WalkMode({
       camera: this.core.camera,
       element: this.core.renderer.domElement,
@@ -249,7 +249,8 @@ export class ViewerCamera {
     });
     this.walk = walk;
     const colliders = this.peers.colliders();
-    const floor = at?.clone() ?? this.floorUnderView(colliders) ?? this.lowestFloor(colliders, this.core.controls.target);
+    const floor = at?.clone() ?? floorUnderView(this.raycaster, this.core.camera, colliders)
+      ?? lowestFloor(this.raycaster, colliders, this.core.controls.target, this.peers.bbox);
     this.setWalkMarker(null);
     const dir = this.core.controls.target.clone().sub(this.core.camera.position);
     this.core.camera.fov = 70;
@@ -260,6 +261,40 @@ export class ViewerCamera {
     return true;
   }
 
+  /** Takes off with the drone where the camera is, looking the same way, at a speed suiting the model. */
+  enterDrone(): boolean {
+    if (!this.leaveOrbit()) return false;
+    const cam = this.core.camera;
+    const dir = this.core.controls.target.clone().sub(cam.position).normalize();
+    const drone = new DroneMode({
+      camera: cam, element: this.core.renderer.domElement, groundZ: () => this.peers.bbox.min.z,
+      requestRender: () => this.peers.requestRender(), onChange: () => this.peers.onWalkChange(),
+    });
+    this.walk = drone;
+    this.setWalkMarker(null);
+    cam.fov = 60;
+    cam.near = 0.05;
+    cam.updateProjectionMatrix();
+    const diag = this.peers.bbox.getSize(new THREE.Vector3()).length();
+    drone.start(cam.position.clone(), Math.atan2(dir.y, dir.x), Math.asin(THREE.MathUtils.clamp(dir.z, -1, 1)), droneSpeedFor(diag));
+    this.peers.onWalkChange();
+    return true;
+  }
+
+  /** Common start of walk and drone: perspective, assembled model, orbit off and remembered. */
+  private leaveOrbit(): boolean {
+    if (this.walk || this.peers.bbox.isEmpty()) return false;
+    if (this.proj === 'orthographic') this.setProjection('perspective'); // first person is always perspective
+    if (this.peers.explodeAmount()) this.peers.resetExplode(); // walk over the assembled model
+    this.peers.onExplodeReset();
+    this.peers.clearHover();
+    this.orbitState = { position: this.core.camera.position.clone(), target: this.core.controls.target.clone(), fov: this.core.camera.fov };
+    this.core.controls.enabled = false;
+    this.anim = null;
+    return true;
+  }
+
+  /** Leaves the first person, on foot or by drone. */
   exitWalk() {
     if (!this.walk) return;
     const view = this.walk.view();
@@ -294,20 +329,7 @@ export class ViewerCamera {
 
   /** Shows where the walker would stand (a ring on the floor) while dragging the pegman; null hides it. */
   setWalkMarker(at: THREE.Vector3 | null): void {
-    if (!at) {
-      if (this.marker) {
-        this.marker.visible = false;
-        this.peers.requestRender();
-      }
-      return;
-    }
-    if (!this.marker) this.marker = walkMarker();
-    if (!this.marker.parent) this.core.scene.add(this.marker);
-    // the ring keeps a readable size on screen from far away, but never smaller than a person
-    const d = this.core.camera.position.distanceTo(at);
-    this.marker.scale.setScalar(Math.max(1, d * 0.03));
-    this.marker.position.set(at.x, at.y, at.z + 0.02);
-    this.marker.visible = true;
+    this.marker = placeWalkMarker(this.marker, at, this.core.scene, this.core.camera.position);
     this.peers.requestRender();
   }
 
@@ -345,45 +367,4 @@ export class ViewerCamera {
     this.core.camera.far = far;
     this.core.camera.updateProjectionMatrix();
   }
-
-  /** Floor (almost horizontal face) at the centre of the screen, if one is being looked at. */
-  private floorUnderView(colliders: THREE.Object3D[]): THREE.Vector3 | null {
-    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.core.camera);
-    const hit = this.raycaster.intersectObjects(colliders, false)[0];
-    return hit && Math.abs(upward(hit)) > 0.7 ? hit.point : null;
-  }
-
-  /** The lowest floor under a point (ground floor), or the model base if there is none. */
-  private lowestFloor(colliders: THREE.Object3D[], at: THREE.Vector3): THREE.Vector3 {
-    this.raycaster.set(new THREE.Vector3(at.x, at.y, this.peers.bbox.max.z + 1), new THREE.Vector3(0, 0, -1));
-    const floors = this.raycaster.intersectObjects(colliders, false).filter(h => upward(h) > 0.7);
-    const z = floors.length ? floors[floors.length - 1].point.z : this.peers.bbox.min.z;
-    return new THREE.Vector3(at.x, at.y, z);
-  }
-}
-
-/** Drop marker: a translucent disc with a ring, 0.4 m radius at scale 1, drawn over the floor. */
-function walkMarker(): THREE.Group {
-  const g = new THREE.Group();
-  g.name = 'walk-marker';
-  const disc = new THREE.Mesh(
-    new THREE.CircleGeometry(0.4, 40),
-    new THREE.MeshBasicMaterial({ color: 0xf4b400, transparent: true, opacity: 0.35, depthWrite: false }),
-  );
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.36, 0.42, 40),
-    new THREE.MeshBasicMaterial({ color: 0xf4b400, transparent: true, opacity: 0.95, depthWrite: false }),
-  );
-  for (const m of [disc, ring]) {
-    m.renderOrder = 10;
-    m.raycast = () => {}; // never picked
-    g.add(m);
-  }
-  return g;
-}
-
-/** Z component of the hit face normal, in world coordinates. */
-function upward(hit: THREE.Intersection): number {
-  if (!hit.face) return 0;
-  return hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize().z;
 }
