@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { perfAdd, perfEnabled, perfMark } from '../perf';
-import type { ViewerCore } from './core';
+import { fullPixelRatio, type ViewerCore } from './core';
+import { MotionQuality } from './motion';
 
 /**
  * Per-frame work that still lives in the viewer facade while the camera and walk subsystems are
@@ -20,8 +21,11 @@ export class ViewerLoop {
   private frameMs: number[] = [];
   /** The first render after setModel is recorded as viewer.firstFrame. */
   private pendingFirstFrame = false;
+  /** Lighter drawing while the camera moves (see motion.ts). */
+  readonly motion: MotionQuality;
 
   constructor(private core: ViewerCore, private host: ViewerLoopHost) {
+    this.motion = new MotionQuality(core.renderer, core.camera, fullPixelRatio);
     new ResizeObserver(() => this.resize()).observe(core.host);
     this.resize();
     this.loop();
@@ -45,6 +49,7 @@ export class ViewerLoop {
     const t0 = performance.now();
     this.host.prepareRender();
     this.core.renderer.render(this.core.scene, this.core.camera);
+    this.motion.afterRender();
     const dt = performance.now() - t0;
     this.frameMs.push(dt);
     if (this.frameMs.length > 60) this.frameMs.shift();
@@ -69,6 +74,10 @@ export class ViewerLoop {
     requestAnimationFrame(this.loop);
     const dt = this.clock.getDelta();
     if (this.host.advance(dt)) this.core.needsRender = true;
+    // after advance, so this frame already draws light; settling asks for one full-quality frame
+    const { camera, controls, host } = this.core;
+    const view = { heightPx: host.clientHeight, focusDistance: camera.position.distanceTo(controls.target) };
+    if (this.motion.tick(performance.now(), view)) this.core.needsRender = true;
     if (!this.core.needsRender) return;
     this.core.needsRender = false;
     this.renderNow();

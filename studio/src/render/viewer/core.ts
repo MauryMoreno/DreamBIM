@@ -4,6 +4,11 @@ import type { ComposedNode } from '../../ifcx/types';
 import { setTextureListener } from '../textures';
 import { DAYLIGHT, daylightEnvironment } from './environment';
 
+/** Full-quality canvas resolution: the screen's, capped at 2 (more costs a lot and shows little). */
+export function fullPixelRatio(): number {
+  return Math.min(window.devicePixelRatio || 1, 2);
+}
+
 /**
  * Objects and services the viewer subsystems share: the three.js scene, camera, renderer and orbit
  * controls, the host element, the logical object index, and the render/dispose hooks.
@@ -24,7 +29,7 @@ export class ViewerCore {
 
   constructor(readonly host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(fullPixelRatio());
     this.renderer.localClippingEnabled = false;
     this.renderer.toneMapping = DAYLIGHT.toneMapping;
     this.renderer.toneMappingExposure = DAYLIGHT.exposure;
