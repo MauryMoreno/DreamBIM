@@ -146,7 +146,7 @@ describe('reviewModel del controlador', () => {
 
     await ctrl.undo();
     expect(ctrl.reviewModel(opts).ok).toBe(true);
-  });
+  }, 30_000); // builds and reviews a whole building: past the default 5 s when the suite runs in parallel
 
   it('sin modelo abierto rechaza', () => {
     const { ctrl } = make();

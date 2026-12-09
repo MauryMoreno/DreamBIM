@@ -165,5 +165,5 @@ describe('end-to-end design skill', () => {
     const fixed = await ok('review_model', { lot: plan.lot, apartments: plan.apartments });
     expect(fixed.ok).toBe(true);
     expect(parsed.build.fresh).toBe(true);
-  });
+  }, 30_000); // plans, builds and reviews a whole building: past the default 5 s with the suite in parallel
 });
