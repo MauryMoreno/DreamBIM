@@ -9,6 +9,10 @@ Two handlers in the same container image:
   (converting, done or error) and ``jobs/<job>/<name>.ifcx`` (JSON, gzip content encoding), then deletes the upload.
 
 The bucket deletes everything after one day (lifecycle rule in deploy/converter.yaml).
+
+The endpoint has no accounts, so two guards keep a stranger from running up the bill: ``sign`` refuses new jobs once
+``MAX_JOBS_PER_DAY`` jobs are in the bucket (that is, started in the last day), and ``convert`` runs each job once:
+uploading again with the same presigned POST (valid two hours) does not convert again.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ from botocore.config import Config
 BUCKET = os.environ.get("BUCKET", "")
 MAX_BYTES = int(os.environ.get("MAX_UPLOAD_MB", "300")) * 1024 * 1024
 URL_TTL = 2 * 3600  # seconds the presigned URLs stay valid
+MAX_JOBS_PER_DAY = int(os.environ.get("MAX_JOBS_PER_DAY", "200"))
 UPLOAD_KEY = re.compile(r"^uploads/([0-9a-f]{32})/([^/]+)\.ifc$")
 
 _s3 = None
@@ -82,6 +87,9 @@ def sign(event, _context=None):
     if size > MAX_BYTES:
         return _response(413, {"error": f"The file is larger than {MAX_BYTES // 1048576} MB"})
 
+    if jobs_today() >= MAX_JOBS_PER_DAY:
+        return _response(429, {"error": "The conversion service has reached its daily limit. Try again tomorrow."})
+
     job = uuid.uuid4().hex
     stem = safe_stem(name)
     key = f"uploads/{job}/{stem}.ifc"
@@ -101,6 +109,24 @@ def sign(event, _context=None):
     })
 
 
+def jobs_today() -> int:
+    """Jobs in the bucket: uploads waiting or converting plus finished jobs. The lifecycle rule deletes everything
+    after a day, so this counts the jobs of the last day (a job converting right now counts twice: a safe excess)."""
+    n = 0
+    for prefix in ("uploads/", "jobs/"):
+        token = None
+        while True:
+            args = {"Bucket": BUCKET, "Prefix": prefix, "Delimiter": "/"}
+            if token:
+                args["ContinuationToken"] = token
+            page = s3().list_objects_v2(**args)
+            n += len(page.get("CommonPrefixes", []))
+            if n >= MAX_JOBS_PER_DAY or not page.get("IsTruncated"):
+                break
+            token = page["NextContinuationToken"]
+    return n
+
+
 # ---------------------------------------------------------------- convert
 
 
@@ -113,8 +139,32 @@ def convert(event, context=None):
     for rec in event.get("Records", []):
         key = urllib.parse.unquote_plus(rec["s3"]["object"]["key"])
         m = UPLOAD_KEY.match(key)
-        if m:
-            _convert_one(m.group(1), m.group(2), key, context)
+        if not m:
+            continue
+        job = m.group(1)
+        if _has_status(job):  # the same presigned POST used again: convert each job once
+            print(f"job {job} already started: the new upload is ignored")
+            _delete_quietly(key)
+            continue
+        _convert_one(job, m.group(2), key, context)
+
+
+def _has_status(job: str) -> bool:
+    from botocore.exceptions import ClientError
+    try:
+        s3().head_object(Bucket=BUCKET, Key=f"jobs/{job}/status.json")
+        return True
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+            return False
+        raise
+
+
+def _delete_quietly(key: str) -> None:
+    try:
+        s3().delete_object(Bucket=BUCKET, Key=key)
+    except Exception:
+        traceback.print_exc()
 
 
 def _convert_one(job: str, stem: str, key: str, context) -> None:
@@ -154,10 +204,7 @@ def _convert_one(job: str, stem: str, key: str, context) -> None:
         if watchdog:
             watchdog.cancel()
         shutil.rmtree(work, ignore_errors=True)
-        try:
-            s3().delete_object(Bucket=BUCKET, Key=key)
-        except Exception:
-            traceback.print_exc()
+        _delete_quietly(key)
     _put_status(job, status)
 
 

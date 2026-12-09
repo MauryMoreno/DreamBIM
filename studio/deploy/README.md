@@ -78,8 +78,10 @@ npm run deploy:web         # publishes converter.json with the endpoint
   Import IFC… says the service is not available.
 - Parameters of `converter.yaml`: `MemoryMB` (default 3008, the most a new account allows; with a quota increase from AWS, up to 10240 for big models),
   `MaxUploadMB` (300), `ConvertConcurrency` (0 = not reserved: an account with 10 concurrent executions cannot
-  reserve any) and `SiteOrigins` (CORS: the domain and the local dev/preview servers).
-- The endpoint has no accounts: anyone can convert. The account's concurrency limit and the 10 USD alert are the cap.
+  reserve any), `MaxJobsPerDay` (200) and `SiteOrigins` (CORS: the domain and the local dev/preview servers).
+- The endpoint has no accounts: anyone can convert, and CORS does not stop a script. `MaxJobsPerDay` is the hard cap:
+  past it the endpoint answers 429 until the lifecycle rule clears the jobs of the day (worst case about 9 USD a day
+  at the defaults). A presigned POST converts once: uploading again with it is ignored. The 10 USD alert only warns.
   A conversion costs about 0.01–0.05 USD.
 - Logs: CloudWatch `/aws/lambda/ifcx-converter-convert` and `-sign`, 14 days.
 

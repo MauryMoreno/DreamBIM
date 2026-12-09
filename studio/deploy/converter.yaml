@@ -26,6 +26,13 @@ Parameters:
     Type: Number
     Default: 0
     Description: Reserved concurrency of the conversion function (0 = not reserved; the account limit applies).
+  MaxJobsPerDay:
+    Type: Number
+    Default: 200
+    MinValue: 1
+    Description: >-
+      Conversions accepted per day (the endpoint is public: this caps what a stranger can spend). At the default
+      memory and the 15 minute timeout, 200 jobs cost at most about 9 USD a day.
 
 Conditions:
   HasConcurrency: !Not [!Equals [!Ref ConvertConcurrency, 0]]
@@ -90,9 +97,13 @@ Resources:
               - Effect: Allow
                 Action: [s3:GetObject, s3:DeleteObject]
                 Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}/uploads/*'
+              # read the status (and list, so a missing one is 404, not 403) to convert each job once
               - Effect: Allow
-                Action: [s3:PutObject]
+                Action: [s3:PutObject, s3:GetObject]
                 Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}/jobs/*'
+              - Effect: Allow
+                Action: [s3:ListBucket]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}'
 
   SignRole:
     Type: AWS::IAM::Role
@@ -117,7 +128,7 @@ Resources:
               - Effect: Allow
                 Action: [s3:GetObject]
                 Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}/jobs/*'
-              # so that a status not written yet answers 404 instead of 403
+              # so that a status not written yet answers 404 instead of 403, and to count the jobs of the day
               - Effect: Allow
                 Action: [s3:ListBucket]
                 Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-jobs-${AWS::AccountId}'
@@ -186,6 +197,7 @@ Resources:
         Variables:
           BUCKET: !Sub '${AWS::StackName}-jobs-${AWS::AccountId}'
           MAX_UPLOAD_MB: !Ref MaxUploadMB
+          MAX_JOBS_PER_DAY: !Ref MaxJobsPerDay
 
   SignUrl:
     Type: AWS::Lambda::Url
