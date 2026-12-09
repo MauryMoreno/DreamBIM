@@ -15,6 +15,7 @@ import type { ViewerCore } from './core';
 import type { ViewerExplode } from './explode';
 import type { ViewerGrid } from './grid';
 import type { ViewerLod } from './lod';
+import { ModelMirrors } from './mirrors';
 import type { ViewerSection } from './section';
 import type { ViewerSun } from './sun';
 import type { ViewerVisibility } from './visibility';
@@ -58,7 +59,7 @@ export class ViewerModel {
   readonly batches = new SceneBatches();
   readonly extrasRoot = new THREE.Group();
   readonly edgeLines: THREE.LineSegments;
-  private mirrors = new Map<THREE.Object3D, THREE.Object3D>();
+  private mirrors = new ModelMirrors(this.extrasRoot, (o) => this.isDrawn(o));
   private edgesDirty = true;
   private edgeSet: THREE.Mesh[] = [];
   private edgeLookup = new Set<THREE.Object3D>();
@@ -96,7 +97,7 @@ export class ViewerModel {
     this.root.clear();
     // what the previous model drew: the apply* syncs do nothing until the rebuild below
     this.batches.dispose();
-    this.clearMirrors();
+    this.mirrors.clear();
     this.peers.appearance.clearHighlights();
     this.edgesDirty = true;
     this.edgesMoved = true; // new model: always fused again
@@ -175,7 +176,7 @@ export class ViewerModel {
     disposeResources(res);
     for (const g of res.geometries) g.boundsTree = undefined; // the BVH does not survive in the geometry.ts caches
     this.batches.dispose();
-    this.clearMirrors();
+    this.mirrors.clear();
     this.peers.appearance.clearHighlights();
     this.edgeLines.geometry.dispose();
     this.edgeLines.geometry = new THREE.BufferGeometry();
@@ -200,24 +201,8 @@ export class ViewerModel {
     this.peers.requestRender();
   }
 
-  /** Drawn copies of curves and points (and of a mesh that does not fit in a batch), with their world matrix. */
   private buildMirrors() {
-    this.clearMirrors();
-    for (const o of this.core.pickables) {
-      if (o instanceof THREE.Mesh && this.batches.batchOf(o)) continue;
-      const m = mirrorOf(o, o instanceof THREE.Mesh ? this.batches.geometryOf(o) : undefined);
-      if (!m) continue;
-      m.matrixAutoUpdate = false;
-      m.raycast = () => {};
-      this.mirrors.set(o, m);
-      this.extrasRoot.add(m);
-    }
-    this.syncMirrors();
-  }
-
-  private clearMirrors() {
-    this.extrasRoot.clear();
-    this.mirrors.clear();
+    this.mirrors.build(this.core.pickables, (o) => o instanceof THREE.Mesh && !!this.batches.batchOf(o), (m) => this.batches.geometryOf(m));
   }
 
   /**
@@ -227,16 +212,7 @@ export class ViewerModel {
   syncMirrors(only?: Iterable<THREE.Object3D>) {
     const list = only ? [...only] : undefined;
     this.peers.appearance.highlights.sync(isShown, list);
-    if (!this.mirrors.size) return;
-    for (const o of list ?? this.mirrors.keys()) {
-      const m = this.mirrors.get(o) as THREE.Mesh | undefined;
-      if (!m) continue;
-      m.material = (o as THREE.Mesh).material;
-      m.castShadow = o.castShadow;
-      m.receiveShadow = o.receiveShadow;
-      m.visible = this.isDrawn(o);
-      m.matrix.copy(o.matrixWorld);
-    }
+    this.mirrors.sync(list);
   }
 
   private build(node: ComposedNode, parent: THREE.Object3D, stats: ModelStats, deferTextures: boolean) {
@@ -374,18 +350,6 @@ export class ViewerModel {
       && !(o.userData.baseMaterial as THREE.Material).transparent
       && !WALK_THROUGH.has(o.userData.cls));
   }
-}
-
-/** Drawable copy (same material; same geometry or, for a mesh, the one drawn in its place) of a curve, point cloud or mesh. */
-function mirrorOf(o: THREE.Object3D, drawn?: THREE.BufferGeometry): THREE.Object3D | null {
-  const g = drawn ?? (o as THREE.Mesh).geometry;
-  const m = (o as THREE.Mesh).material;
-  if (o instanceof THREE.LineSegments) return new THREE.LineSegments(g, m);
-  if (o instanceof THREE.LineLoop) return new THREE.LineLoop(g, m);
-  if (o instanceof THREE.Line) return new THREE.Line(g, m);
-  if (o instanceof THREE.Points) return new THREE.Points(g, m);
-  if (o instanceof THREE.Mesh) return new THREE.Mesh(g, m);
-  return null;
 }
 
 const WALK_THROUGH = new Set(['IfcSpace', 'IfcDoor', 'IfcOpeningElement', 'IfcVirtualElement']);

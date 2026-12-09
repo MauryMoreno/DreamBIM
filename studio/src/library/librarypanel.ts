@@ -8,6 +8,7 @@ import { SEARCH_DEBOUNCE_MS, TILE_MIN, TILE_MAX, TILE_DEFAULT, el, button, parts
 import { classLabel, classesOf, countLabel, groupFolder, itemFile, itemHasClass, itemName, itemPath, parentOf, type PanelItem } from './panel/grouping';
 import { createTree } from './panel/tree';
 import { createDetails } from './panel/details';
+import { createThumbs } from './panel/thumbs';
 export type { LibraryEntry, LibraryCallbacks, LibraryPanel } from './panel/types';
 export { stem, parts, sep } from './panel/helpers';
 
@@ -194,41 +195,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
     render();
   };
 
-  const paintThumb = (li: HTMLElement, url: string): void => {
-    const icon = li.querySelector('.lib-icon');
-    if (!icon || icon.querySelector('img')) return;
-    icon.querySelector('svg')?.remove();
-    const img = el('img', 'lib-thumb');
-    img.src = url;
-    img.alt = '';
-    img.draggable = false;
-    icon.prepend(img);
-  };
-
-  const requestThumb = (li: HTMLElement): void => {
-    const path = li.dataset.thumbPath;
-    const catalog = cb.catalog;
-    if (!path || !catalog || li.querySelector('img')) return;
-    const cached = catalog.record(path)?.thumb;
-    if (cached) return paintThumb(li, cached);
-    void catalog
-      .thumb(path, () => li.isConnected)
-      .then((url) => {
-        if (url && li.isConnected) paintThumb(li, url);
-      })
-      .catch(() => {});
-  };
-
-  const observer =
-    typeof IntersectionObserver === 'undefined'
-      ? null
-      : new IntersectionObserver((list) => {
-          for (const o of list) {
-            if (!o.isIntersecting) continue;
-            observer?.unobserve(o.target);
-            requestThumb(o.target as HTMLElement);
-          }
-        });
+  const thumbs = createThumbs(() => cb.catalog);
 
   const tile = (item: PanelItem): HTMLElement => {
     const isFolder = item.kind === 'folder';
@@ -323,14 +290,8 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
       if (activeClass && !itemHasClass(item, classOf, activeClass)) return false;
       return !query || itemName(item).toLowerCase().includes(query);
     });
-    observer?.disconnect();
     grid.replaceChildren(...shown.map(tile));
-    for (const li of grid.children) {
-      const thumbPath = (li as HTMLElement).dataset.thumbPath;
-      if (!thumbPath || !cb.catalog) continue;
-      if (observer) observer.observe(li);
-      else requestThumb(li as HTMLElement);
-    }
+    thumbs.watch(grid.children);
     const msg =
       !root ? 'Choose a folder with .ifcx files to use as the library'
       : error ? error
@@ -357,12 +318,7 @@ export function mountLibraryPanel(host: HTMLElement, cb: LibraryCallbacks): Libr
   /** A record arrived: refresh the chips and the thumbnail of the affected tiles. */
   const onCard = (path: string): void => {
     renderChips();
-    for (const li of grid.children) {
-      const t = li as HTMLElement;
-      if (t.dataset.thumbPath !== path) continue;
-      const thumb = cb.catalog?.record(path)?.thumb;
-      if (thumb) paintThumb(t, thumb);
-    }
+    thumbs.refresh(grid.children, path);
     if (selected) {
       const item = itemFor(selected);
       if (item && itemFile(item) === path) renderDetails();

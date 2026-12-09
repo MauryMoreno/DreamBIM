@@ -10,6 +10,7 @@ import { readLegacyClassification, type ClassAssign } from '../classification/st
 import { sidecarFor } from '../modeling/sidecars';
 import { newSession, type EditSession } from '../modeling/session';
 import type { DocumentContext } from './context';
+import { migrateLegacyAssignments } from './legacy-materials';
 import { SCHEDULE_LIB } from './shared';
 
 /** Legacy materials sidecar: read only, to migrate it. */
@@ -141,7 +142,7 @@ export class LifecycleService {
       if (gen !== this.ctx.state.generation) return model;
     }
     this.show(shown, session, opts.keepView ?? false);
-    if (session && Object.keys(legacy).length) await this.ctx.materials.migrateLegacyAssignments(session, legacy, legacyName);
+    if (session && Object.keys(legacy).length) await migrateLegacyAssignments(this.ctx, session, legacy, legacyName);
     if (session && Object.keys(legacyClass).length) await this.ctx.classification.migrateLegacyClassification(session, legacyClass, legacyClassName);
     const migratedSchedule = await this.ctx.libraryFiles.loadLibDoc(this.ctx.state.scheduleSlot, session, docPath, gen);
     if (gen !== this.ctx.state.generation) return model;

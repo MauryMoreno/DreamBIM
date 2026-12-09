@@ -6,10 +6,9 @@ import { fileName } from '../model/open';
 import { NOT_EDITABLE } from '../ribbon/filemenu';
 import { BASE_URI, ForeignSession, importsFor } from '../modeling/foreign';
 import type { MaterialDef } from '../materials/state';
-import { K_DENSITY, K_DIFFUSE, K_OPACITY, materialNodes, modelColor, type MaterialNode } from '../materials/nodes';
+import { K_DENSITY, K_DIFFUSE, K_OPACITY, materialNodes, type MaterialNode } from '../materials/nodes';
 import { assignTo, checkDef, clearKeys, defChanges, elementMaterial, newMaterialNode, OVERRIDABLE_KEYS, resyncPresentation, syncPresentation, writeAttrs, type AssignTarget } from '../materials/overs';
 import { assignmentUri, emptyAssignment } from '../costs/assign';
-import type { EditSession } from '../modeling/session';
 import type { DocumentContext } from './context';
 import { LibraryMaterials } from './library-materials';
 import { OverEdit, OverResult, DOCUMENT_LAYER } from './shared';
@@ -55,46 +54,6 @@ export class MaterialsService {
     return code !== null && this.materialNodes.some((n) => n.def.code === code && n.pending) ? PENDING_EDIT : null;
   }
 
-  /**
-   * The assignments of the legacy `*.materials.ifcx` move to `inherits.material` in the over
-   * layer of the document (their colors are discarded). A code without a node is created as a new material. It is not a
-   * history step: it leaves the document with changes and warns.
-   */
-  async migrateLegacyAssignments(s: EditSession, assign: Record<string, string>, file: string): Promise<void> {
-    const result = this.ctx.state.shown?.result;
-    if (!result) return;
-    const nodes = this.composedMaterialNodes;
-    const elements = this.elementsByEditPath(result);
-    const made = new Map<string, string>();
-    let overs = this.docOvers();
-    let converted = 0;
-    for (const [ep, code] of Object.entries(assign)) {
-      const el = elements.get(ep);
-      if (!el) continue;
-      let path = nodes.find((n) => n.def.code === code)?.path ?? made.get(code);
-      let withNode = overs;
-      if (!path) {
-        const fresh = newMaterialNode({ name: code, code, color: modelColor(code), opacity: 1 });
-        withNode = [...overs, fresh];
-        path = fresh.path;
-      }
-      const next = assignTo(withNode, ep, { node: path, code }, elementMaterial(el, result));
-      if (next === withNode) continue;
-      made.set(code, path);
-      overs = next;
-      converted++;
-    }
-    if (!converted) return;
-    this.setDocOvers(overs);
-    s.dirty = true;
-    this.ctx.state.version = this.ctx.state.nextVersion++;
-    if (s instanceof ForeignSession) {
-      this.ctx.stack.writeMeta(s);
-      await this.ctx.stack.recompose();
-    } else await this.ctx.stack.refresh(s, true);
-    this.ctx.d.toast(`Converted ${converted} material assignment${converted === 1 ? '' : 's'} from ${file}; its colors are no longer used`, 'info');
-  }
-
   /** The materials of the model plus those of the library file it does not import yet (`pending`). */
   get materialNodes(): (MaterialNode & { overridden: string[]; pending?: boolean })[] {
     const composed = this.composedMaterialNodes;
@@ -105,7 +64,7 @@ export class MaterialsService {
   }
 
   /** The materials of the shown model (IFCX nodes), with what the document overrides of each one. */
-  private get composedMaterialNodes(): (MaterialNode & { overridden: string[] })[] {
+  get composedMaterialNodes(): (MaterialNode & { overridden: string[] })[] {
     const result = this.ctx.state.shown?.result;
     if (!result?.provenance) return [];
     return materialNodes(result, (src) => this.isDocumentSource(src)).map((n) => {
