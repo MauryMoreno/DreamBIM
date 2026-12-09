@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type { ViewerCore } from './core';
+import { DAYLIGHT } from './environment';
 
 /** Sun, ambient lights and the shadow-only ground under the model. */
 export class ViewerSun {
-  readonly sun = new THREE.DirectionalLight(0xffffff, 1.2);
-  readonly hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 0.6);
+  readonly sun = new THREE.DirectionalLight(DAYLIGHT.sunColor, DAYLIGHT.sunIntensity);
+  readonly hemi = new THREE.HemisphereLight(DAYLIGHT.hemiSky, DAYLIGHT.hemiGround, DAYLIGHT.hemiIntensity);
   // Shaded light (like Revit): ambient plus a view-relative sun; off in the other styles
   readonly shadeAmbient = new THREE.AmbientLight(0xffffff, 0);
   readonly shadeSun = new THREE.DirectionalLight(0xffffff, 0);
@@ -37,8 +38,8 @@ export class ViewerSun {
     if (this.bbox.isEmpty()) return;
     const center = this.bbox.getCenter(new THREE.Vector3());
     const radius = Math.max(this.bbox.getSize(new THREE.Vector3()).length() / 2, 1);
-    // a high sun from the south-east (with Y = north), about 50 degrees above the horizon
-    const dir = new THREE.Vector3(0.55, -0.6, 0.95).normalize();
+    // the same sun the sky environment shows (south-east, about 50 degrees up)
+    const dir = DAYLIGHT.sunDir;
     this.sun.position.copy(center).addScaledVector(dir, radius * 2);
     this.sun.target.position.copy(center);
     this.sun.target.updateMatrixWorld();

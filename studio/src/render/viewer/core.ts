@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { ComposedNode } from '../../ifcx/types';
 import { setTextureListener } from '../textures';
+import { DAYLIGHT, daylightEnvironment } from './environment';
 
 /**
  * Objects and services the viewer subsystems share: the three.js scene, camera, renderer and orbit
@@ -26,14 +26,16 @@ export class ViewerCore {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.localClippingEnabled = false;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = DAYLIGHT.toneMapping;
+    this.renderer.toneMappingExposure = DAYLIGHT.exposure;
     // the shadow map is always enabled; sun.castShadow turns it on or off per style
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(this.renderer.domElement);
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    // outdoor daylight: a sky with the sun where the sun light is (see environment.ts)
+    this.scene.environment = daylightEnvironment(this.renderer);
+    this.scene.environmentIntensity = DAYLIGHT.environmentIntensity;
 
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1e6);
     this.camera.up.set(0, 0, 1); // IFC / USD: Z up

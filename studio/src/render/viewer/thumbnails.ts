@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ViewerCore } from './core';
+import { DAYLIGHT } from './environment';
 
 type Textured = THREE.Material & { map?: THREE.Texture | null; color?: THREE.Color };
 
@@ -40,7 +41,8 @@ export class ViewerThumbnails {
     if (!objs.length) return null;
     if (!this.renderer) {
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMapping = DAYLIGHT.toneMapping;
+      this.renderer.toneMappingExposure = DAYLIGHT.exposure;
       this.renderer.setPixelRatio(1);
     }
     const r = this.renderer;
@@ -48,8 +50,9 @@ export class ViewerThumbnails {
 
     const scene = new THREE.Scene();
     scene.environment = this.core.scene.environment;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.7));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.3);
+    scene.environmentIntensity = DAYLIGHT.environmentIntensity;
+    scene.add(new THREE.HemisphereLight(DAYLIGHT.hemiSky, DAYLIGHT.hemiGround, DAYLIGHT.hemiIntensity));
+    const sun = new THREE.DirectionalLight(DAYLIGHT.sunColor, DAYLIGHT.sunIntensity);
     scene.add(sun);
     // light copy that shares geometry and materials (Object3D.clone would serialize userData,
     // which holds the material with its textures: too slow)
