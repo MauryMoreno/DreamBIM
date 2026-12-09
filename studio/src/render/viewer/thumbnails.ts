@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ViewerCore } from './core';
 import { DAYLIGHT } from './environment';
+import { makeGlass } from '../glass';
 
 type Textured = THREE.Material & { map?: THREE.Texture | null; color?: THREE.Color };
 
@@ -21,6 +22,8 @@ export function thumbMaterial(base: THREE.Material): THREE.Material {
     for (const [k, v] of Object.entries(c)) if (v instanceof THREE.Texture) (c as unknown as Record<string, unknown>)[k] = null;
     const shade = base.userData.shadeColor as number[] | undefined;
     if (shade && c.color) c.color.setRGB(shade[0], shade[1], shade[2]).convertSRGBToLinear();
+    // clone() drops onBeforeCompile but keeps the premultiplied blending: glass needs its shader again
+    if (base.userData.glass && c instanceof THREE.MeshStandardMaterial) makeGlass(c);
     standIns.set(base, (m = c));
   }
   return m;

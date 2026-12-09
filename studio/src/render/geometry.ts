@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { PCDLoader } from 'three/addons/loaders/PCDLoader.js';
 import type { ComposedNode } from '../ifcx/types';
+import { isGlassLike, makeGlass } from './glass';
 import { applyNoTile, noTileStep } from './notile';
 import { loadTexture, registerTextures, texUri, textureId, texturesSettled } from './textures';
 
@@ -98,6 +99,7 @@ export function surfaceMaterial(node: ComposedNode, opts: { deferTextures?: bool
       mat.userData.needsUV = !!(colorTex || normalTex);
       registerTextures(mat, [colorTex, normalTex]);
       if (tileStep) applyNoTile(mat, tileStep); // a repeated tile on a large wall shows the grid
+      if (isGlassLike(mat)) makeGlass(mat); // after notile: it wraps its shader patch
       if (shadeColor) mat.userData.shadeColor = shadeColor; // sRGB, like every IFC diffuseColor
       materialCache.set(key, m = mat);
     }
@@ -143,6 +145,7 @@ function standIn(key: string, c: number[], pbr: Attrs, doubleSided: unknown, alp
     side: doubleSided ? THREE.DoubleSide : THREE.FrontSide,
   });
   m.userData.standIn = true;
+  if (isGlassLike(m as THREE.MeshStandardMaterial)) makeGlass(m as THREE.MeshStandardMaterial);
   if (shade) {
     m.userData.shadeColor = shade; // the colour styles paint the same as with the real material
   }
