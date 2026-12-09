@@ -76,16 +76,15 @@ function derive(base: WithColor, style: VisualStyle, hiddenColor: number): THREE
 }
 
 /**
- * Shading colour: the IFC diffuseColor comes in sRGB (Revit's), but the viewer loads it as linear;
- * here it is reinterpreted so 0.75 grey looks 0.75 and not almost white. A glTF material with a
+ * Shading colour: the material's own colour (geometry.ts already reads the sRGB IFC diffuseColor
+ * as sRGB, so 0.75 grey looks 0.75). A glTF material with a
  * texture brings its node's diffuseColor in `shadeColor`: its own colour is the white that does not
  * tint the image, and in the colour styles the IFC colour shows.
  */
 function shadingColor(base: WithColor): THREE.Color {
   const shade = base.userData.shadeColor as number[] | undefined;
   if (shade) return new THREE.Color(shade[0], shade[1], shade[2]).convertSRGBToLinear();
-  const c = base.color?.clone() ?? new THREE.Color(0xffffff);
-  return base.userData.srgbColor ? c.convertSRGBToLinear() : c;
+  return base.color?.clone() ?? new THREE.Color(0xffffff);
 }
 
 /**

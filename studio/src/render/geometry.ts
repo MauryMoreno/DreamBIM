@@ -109,7 +109,8 @@ export function surfaceMaterial(node: ComposedNode, opts: { deferTextures?: bool
   let m = materialCache.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(color[0], color[1], color[2]),
+      // IFC diffuseColor is sRGB (like the material panel's '#rrggbb'): read as linear it came out pale
+      color: srgb(color),
       roughness: 0.85,
       metalness: 0.0,
       transparent: opacity < 1,
@@ -117,7 +118,6 @@ export function surfaceMaterial(node: ComposedNode, opts: { deferTextures?: bool
       depthWrite: opacity >= 1,
       side: THREE.DoubleSide,
     });
-    m.userData.srgbColor = true; // IFC diffuseColor: sRGB (Shaded and Consistent Colors reinterpret it)
     materialCache.set(key, m);
   }
   return m;
@@ -132,9 +132,9 @@ function standIn(key: string, c: number[], pbr: Attrs, doubleSided: unknown, alp
   let m = materialCache.get(k);
   if (m) return m;
   const transparent = (c[3] ?? 1) < 1 || alphaMode === 'BLEND';
-  const rgb = shade ?? c;
   m = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(rgb[0], rgb[1], rgb[2]),
+    // the IFC colour is sRGB; the glTF baseColorFactor is linear
+    color: shade ? srgb(shade) : new THREE.Color(c[0], c[1], c[2]),
     metalness: pbr.metallicFactor ?? 1,
     roughness: pbr.roughnessFactor ?? 1,
     opacity: c[3] ?? 1,
@@ -145,10 +145,14 @@ function standIn(key: string, c: number[], pbr: Attrs, doubleSided: unknown, alp
   m.userData.standIn = true;
   if (shade) {
     m.userData.shadeColor = shade; // the colour styles paint the same as with the real material
-    m.userData.srgbColor = true;
   }
   materialCache.set(k, m);
   return m;
+}
+
+/** three colour (linear working space) of an IFC diffuseColor, which is sRGB. */
+function srgb(rgb: number[]): THREE.Color {
+  return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 }
 
 function lineMaterial(node: ComposedNode): THREE.LineBasicMaterial {
@@ -157,7 +161,7 @@ function lineMaterial(node: ComposedNode): THREE.LineBasicMaterial {
   const key = `line:${color}`;
   let m = materialCache.get(key) as THREE.LineBasicMaterial | undefined;
   if (!m) {
-    m = new THREE.LineBasicMaterial({ color: new THREE.Color(color[0], color[1], color[2]).multiplyScalar(0.8) });
+    m = new THREE.LineBasicMaterial({ color: srgb(color).multiplyScalar(0.8) });
     materialCache.set(key, m);
   }
   return m;

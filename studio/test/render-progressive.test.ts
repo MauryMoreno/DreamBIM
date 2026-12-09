@@ -22,7 +22,8 @@ describe('surfaceMaterial with deferTextures', () => {
     expect(m.map).toBeNull();
     expect(m.userData.needsUV).toBeFalsy(); // no UV variant: the indexed geometry as it comes
     expect(m.userData.shadeColor).toEqual([0.2, 0.4, 0.6]); // Shaded and Consistent Colors paint the same
-    expect([m.color.r, m.color.g, m.color.b]).toEqual([0.2, 0.4, 0.6]);
+    const srgb = m.color.clone().convertLinearToSRGB(); // the IFC colour is sRGB
+    expect([srgb.r, srgb.g, srgb.b].map((v) => +v.toFixed(3))).toEqual([0.2, 0.4, 0.6]);
     expect(m.roughness).toBe(0.7);
     // the real one is a different material, with its texture and its UVs
     const real = surfaceMaterial(n) as THREE.MeshStandardMaterial;

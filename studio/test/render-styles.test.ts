@@ -24,8 +24,8 @@ describe('StyleMaterials', () => {
   });
 
   it('Shaded y Consistent Colors leen el diffuseColor de IFC como sRGB (gris 0.75 = #c0c0c0)', () => {
-    const base = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.753, 0.753, 0.753) });
-    base.userData.srgbColor = true;
+    // geometry.ts reads the IFC diffuseColor as sRGB
+    const base = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.753, 0.753, 0.753, THREE.SRGBColorSpace) });
     const s = new StyleMaterials();
     for (const style of ['shaded', 'consistent'] as const) {
       expect((s.get(base, style) as THREE.MeshBasicMaterial).color.getHex()).toBe(0xc0c0c0);
