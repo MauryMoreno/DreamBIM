@@ -156,7 +156,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
     viewbarControls.syncWalk();
     refreshGizmo(); // no arrows while walking
     if (!viewer.walking) status.setMessage(null);
-    else if (viewer.droning) status.setMessage(droneMessage(viewer.droneSpeed, viewer.walkLocked));
+    else if (viewer.droning) status.setMessage(droneMessage(viewer.droneSpeed));
     else if (viewer.walkLocked) {
       status.setMessage(
         `Walk: WASD to move · Shift to run · V to ${viewer.walkFlying ? 'walk' : 'fly'} · Esc to release the mouse`,
@@ -280,10 +280,8 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
   };
 }
 
-/** Status bar text while flying the drone: speed and the controls. */
-function droneMessage(speed: number, locked: boolean): string {
+/** Status bar text while flying the drone: speed and the controls (keyboard only). */
+function droneMessage(speed: number): string {
   const s = speed < 10 ? speed.toFixed(1) : Math.round(speed).toString();
-  return locked
-    ? `Drone ${s} m/s: WASD to move · E/Q up and down · mouse or arrows to turn · wheel or +/- for speed · Shift for boost · Esc to release the mouse`
-    : `Drone ${s} m/s: click the view to look around with the mouse · arrows to turn · O or Esc to land`;
+  return `Drone ${s} m/s: WASD to move · E/Q up and down · arrows to turn · wheel or +/- for speed · Shift for boost · O or Esc to land`;
 }

@@ -76,6 +76,16 @@ describe('drone flight', () => {
       expect(camera.position.z).toBeCloseTo(9.2);
     });
 
+    it('the mouse does not turn it nor capture the pointer', () => {
+      const { camera, element, d } = fly();
+      const before = camera.getWorldDirection(new THREE.Vector3());
+      element.click();
+      document.dispatchEvent(new MouseEvent('mousemove', { movementX: 300, movementY: 200 } as MouseEventInit));
+      d.update(1 / 60);
+      expect(camera.getWorldDirection(new THREE.Vector3()).toArray()).toEqual(before.toArray());
+      expect(d.locked).toBe(false);
+    });
+
     it('turns with the arrows and changes speed with the wheel and + / -', () => {
       const { camera, element, d, changes } = fly();
       key('keydown', 'ArrowLeft');

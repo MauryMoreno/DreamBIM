@@ -1,13 +1,12 @@
 // Drone flight with Z up (IFC / USD): free flight through the model, no gravity and no collisions.
 //
-// WASD moves level (the drone keeps its height wherever the camera looks), E / Space climbs, Q / C
-// descends. The mouse (with pointer lock) or the arrow keys turn the camera. The wheel or + / - change
-// the cruise speed; Shift flies three times faster while held. The drone accelerates and brakes
-// smoothly instead of starting and stopping dead.
+// Keyboard only: WASD moves level (the drone keeps its height wherever the camera looks), E / Space
+// climbs, Q / C descends and the arrow keys turn the camera. The mouse does not turn it (the cursor stays
+// free); only its wheel, like + / -, changes the cruise speed. Shift flies three times faster while held.
+// The drone accelerates and brakes smoothly instead of starting and stopping dead.
 
 import * as THREE from 'three';
 
-const LOOK = 0.0022; // rad per mouse pixel
 const TURN = 1.6; // rad/s with the arrow keys
 const PITCH_MAX = 1.5; // rad, just short of looking straight up or down
 const BOOST = 3; // Shift multiplier
@@ -51,7 +50,7 @@ export interface DroneHost {
   /** Lowest height the drone may fly at (it does not dig under the model). */
   groundZ(): number;
   requestRender(): void;
-  /** Pointer captured or released, speed changed. */
+  /** The cruise speed changed. */
   onChange(): void;
 }
 
@@ -76,31 +75,24 @@ export class DroneMode {
     this.speed = clampSpeed(speed);
     document.addEventListener('keydown', this.onKeyDown);
     document.addEventListener('keyup', this.onKeyUp);
-    document.addEventListener('mousemove', this.onMouseMove);
-    this.host.element.addEventListener('click', this.lock);
     this.host.element.addEventListener('wheel', this.onWheel, { passive: false });
-    document.addEventListener('pointerlockchange', this.onLockChange);
     window.addEventListener('blur', this.clearKeys);
     this.applyCamera();
-    this.lock();
   }
 
   stop() {
     document.removeEventListener('keydown', this.onKeyDown);
     document.removeEventListener('keyup', this.onKeyUp);
-    document.removeEventListener('mousemove', this.onMouseMove);
-    this.host.element.removeEventListener('click', this.lock);
     this.host.element.removeEventListener('wheel', this.onWheel);
-    document.removeEventListener('pointerlockchange', this.onLockChange);
     window.removeEventListener('blur', this.clearKeys);
-    if (document.pointerLockElement === this.host.element) document.exitPointerLock();
     this.keys.clear();
   }
 
   /** The drone collides with nothing: nothing to recompute (same interface as the walk). */
   refresh() {}
 
-  get locked() { return document.pointerLockElement === this.host.element; }
+  /** The drone never captures the pointer (same interface as the walk). */
+  get locked() { return false; }
 
   /** Changes the cruise speed by `notches` steps (positive faster). */
   changeSpeed(notches: number) {
@@ -111,12 +103,6 @@ export class DroneMode {
   }
 
   // --- input ---------------------------------------------------------------
-
-  private lock = () => {
-    if (!this.locked) this.host.element.requestPointerLock?.();
-  };
-
-  private onLockChange = () => this.host.onChange();
 
   private clearKeys = () => this.keys.clear();
 
@@ -140,11 +126,6 @@ export class DroneMode {
   };
 
   private onKeyUp = (e: KeyboardEvent) => { this.keys.delete(e.code); };
-
-  private onMouseMove = (e: MouseEvent) => {
-    if (!this.locked) return;
-    this.turn(-e.movementX * LOOK, -e.movementY * LOOK);
-  };
 
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
