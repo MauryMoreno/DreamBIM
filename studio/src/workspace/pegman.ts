@@ -16,7 +16,7 @@ export interface PegmanDeps {
 }
 
 export interface Pegman {
-  /** Hides the pegman while walking (the walker is the pegman). */
+  /** Hides the pegman while walking on foot (the walker is the pegman); it stays next to the drone. */
   sync(): void;
 }
 
@@ -108,7 +108,7 @@ export function mountPegman(host: HTMLElement, viewer: WorkspaceViewer, deps: Pe
   btn.addEventListener('pointercancel', () => { if (start) end(false); });
   btn.addEventListener('lostpointercapture', () => { if (start) end(false); });
 
-  const sync = () => { btn.hidden = viewer.walking; };
+  const sync = () => { btn.hidden = viewer.walking && !viewer.droning; };
   sync();
   return { sync };
 }

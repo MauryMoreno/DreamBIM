@@ -18,6 +18,7 @@ import type { Workspace, WorkspaceOptions, WorkspaceViewer } from './types';
 import { WorkspaceState } from './state';
 import { Disposables, type WorkspaceContext } from './context';
 import { mountSelection } from './selection';
+import { formatSpeed } from './drone-hud';
 import { mountViewbar } from './viewbar';
 import { mountPanels } from './panels';
 import { mountViews } from './views';
@@ -93,6 +94,7 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
     action: (a, value) => viewActions.action(a, false, value),
     toggleWalk: () => viewActions.toggleWalk(),
     walkAt: (at) => viewActions.walkAt(at),
+    toggleDrone: () => viewActions.toggleDrone(),
   });
   const { setToggle, showStyleIcon } = viewbarControls;
 
@@ -282,6 +284,5 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
 
 /** Status bar text while flying the drone: speed and the controls (keyboard only). */
 function droneMessage(speed: number): string {
-  const s = speed < 10 ? speed.toFixed(1) : Math.round(speed).toString();
-  return `Drone ${s} m/s: WASD to move · E/Q up and down · arrows to turn · wheel or +/- for speed · Shift for boost · O or Esc to land`;
+  return `Drone ${formatSpeed(speed)} m/s: WASD to move · E/Q up and down · arrows to turn · wheel or +/- for speed · Shift for boost · O or Esc to land`;
 }

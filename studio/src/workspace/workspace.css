@@ -1114,6 +1114,76 @@
   outline-offset: 1px;
 }
 
+/* Drone HUD: a chip in the top left corner of the view while the drone flies (under the Temporary
+   Hide/Isolate label when both show): the drone mark, its speed and an x that lands it. */
+.ws-drone-hud {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 4px;
+  border: 1px solid var(--hud-line);
+  border-radius: 16px;
+  background: var(--hud-bg);
+  color: var(--hud-fg);
+  box-shadow: var(--shadow-hud);
+  backdrop-filter: blur(10px) saturate(1.2);
+  pointer-events: auto;
+  user-select: none;
+}
+
+.ws-drone-hud[hidden] {
+  display: none;
+}
+
+.ws-view:has(> .ws-temp-frame:not([hidden])) .ws-drone-hud {
+  top: 34px;
+}
+
+.ws-drone-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-solid);
+  color: var(--accent-fg);
+}
+
+.ws-drone-speed {
+  min-width: 2ch;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-drone-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--hud-fg);
+  cursor: pointer;
+}
+
+.ws-drone-close:hover {
+  background: var(--hud-hover);
+}
+
+.ws-drone-close:focus-visible {
+  outline: 2px solid var(--focus-on-dark);
+  outline-offset: 1px;
+}
+
 /* Pegman: in the view bar; drag it onto a floor of the view to walk there */
 .ws-vb-btn.pegman {
   color: var(--pegman);

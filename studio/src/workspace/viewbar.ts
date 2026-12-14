@@ -10,6 +10,7 @@ import type { WorkspaceContext } from './context';
 import { el } from './layout';
 import { svgIcon, type StudioIcon } from '../shell/icons';
 import type { ViewTabs } from './viewtabs';
+import { mountDroneHud } from './drone-hud';
 import { mountPegman } from './pegman';
 import type { ViewAction } from '../ribbon/definition';
 
@@ -32,13 +33,15 @@ export interface ViewbarDeps {
   toggleWalk(): void;
   /** Walk standing on a floor point (pegman drop). */
   walkAt(at: THREE.Vector3): void;
+  /** Takes off with the drone, or lands it (the button next to the pegman, the Land of its HUD). */
+  toggleDrone(): void;
 }
 
 export interface ViewbarController {
   setToggle(t: Toggle, on: boolean): void;
   /** The Visual Style button carries the icon of the active view's style (like Revit). */
   showStyleIcon(style: VisualStyle): void;
-  /** Hides the pegman while walking. */
+  /** Hides the pegman while walking on foot; presses the drone button and shows its HUD while flying. */
   syncWalk(): void;
 }
 
@@ -111,7 +114,20 @@ export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarC
   );
   // pegman: drag it onto a floor of the view to walk there
   const pegman = mountPegman(layout.viewbar, viewer, { toggleWalk: () => deps.toggleWalk(), walkAt: (at) => deps.walkAt(at) });
-  layout.viewbar.append(el('span', 'ws-vb-sep'));
+  // the drone, next to the pegman; while it flies, its HUD in the top left corner of the view says so
+  const droneBtn = vbButton('drone', 'Drone (O)', () => deps.toggleDrone());
+  droneBtn.classList.add('drone');
+  droneBtn.setAttribute('aria-pressed', 'false');
+  layout.viewbar.append(droneBtn, el('span', 'ws-vb-sep'));
+  const hud = mountDroneHud(layout.view, viewer, () => deps.toggleDrone());
+
+  const syncWalk = (): void => {
+    pegman.sync();
+    const on = viewer.droning;
+    droneBtn.setAttribute('aria-pressed', String(on));
+    droneBtn.classList.toggle('pressed', on);
+    hud.sync();
+  };
 
   function setToggle(t: Toggle, on: boolean): void {
     state.toggles[t] = on;
@@ -129,5 +145,6 @@ export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarC
     }
   }
 
-  return { setToggle, showStyleIcon, syncWalk: () => pegman.sync() };
+  return { setToggle, showStyleIcon, syncWalk };
 }
+

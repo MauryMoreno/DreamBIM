@@ -29,6 +29,9 @@
 .diag-panel {
   animation: motion-rise var(--dur-base) var(--ease-out);
 }
+.ws-drone-hud {
+  animation: motion-pop var(--dur-base) var(--ease-out);
+}
 .toast {
   animation: motion-rise var(--dur-fast) var(--ease-out);
 }

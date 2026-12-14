@@ -203,7 +203,7 @@ describe('mountWorkspace: layout', () => {
     // the working buttons of the view bar
     const vb = [...document.querySelectorAll<HTMLButtonElement>('.ws-viewbar button')];
     expect(vb.filter((b) => !b.disabled).map((b) => b.getAttribute('aria-label'))).toEqual(
-      ['Visual Style', 'Shadows', 'Detail Level', 'Render', 'Walk: drag onto a floor', 'Temporary Hide/Isolate'],
+      ['Visual Style', 'Shadows', 'Detail Level', 'Render', 'Walk: drag onto a floor', 'Drone (O)', 'Temporary Hide/Isolate'],
     );
   });
 
@@ -382,6 +382,19 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
     expect(action('drone').getAttribute('aria-pressed')).toBe('true');
     expect(action('walk').getAttribute('aria-pressed')).toBe('false');
     expect($('.ws-status').textContent).toContain('Drone 5.0 m/s');
+    // next to the pegman, pressed, and the HUD in the corner of the view: the mark, the speed and an x to land
+    const droneBtn = $('.ws-viewbar button[aria-label="Drone (O)"]');
+    expect(droneBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(($('.ws-viewbar .pegman') as HTMLElement).hidden).toBe(false);
+    const hud = $('.ws-drone-hud') as HTMLElement;
+    expect(hud.hidden).toBe(false);
+    expect(hud.querySelector('.ws-drone-speed')!.textContent).toBe('5.0');
+    (hud.querySelector('.ws-drone-close') as HTMLButtonElement).click();
+    expect(fake.droning).toBe(false);
+    expect(hud.hidden).toBe(true);
+    expect(droneBtn.getAttribute('aria-pressed')).toBe('false');
+    droneBtn.click();
+    expect(fake.droning).toBe(true);
     action('drone').click();
     expect(fake.walking).toBe(false);
     expect(action('drone').getAttribute('aria-pressed')).toBe('false');
