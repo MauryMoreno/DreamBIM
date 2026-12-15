@@ -183,6 +183,7 @@ export function createViewActions(ctx: WorkspaceContext, deps: ViewActionsDeps):
     xray: (pressed) => deps.setToggle('xray', pressed),
     section: (pressed) => deps.setToggle('section', pressed),
     shadows: (pressed) => deps.setToggle('shadows', pressed),
+    ao: (pressed) => deps.setToggle('ao', pressed),
     grid: (pressed) => deps.setToggle('grid', pressed),
     walk: () => toggleWalk(),
     drone: () => toggleDrone(),

@@ -39,6 +39,8 @@ class FakeViewer implements WorkspaceViewer {
   walkFlying = false;
   droning = false;
   droneSpeed = 0;
+  aoOn = true;
+  aoApplies = true;
   levelsOut: LevelInfo[] = LEVELS;
   modelFootprint: { minX: number; minY: number; maxX: number; maxY: number } | null = { minX: 0, minY: 0, maxX: 10, maxY: 4 };
   cam: CameraState = { position: [1, 1, 1], target: [0, 0, 0], fov: 45, projection: 'perspective' };
@@ -78,6 +80,8 @@ class FakeViewer implements WorkspaceViewer {
   setGridZ(z: number | null) { this.log('setGridZ', z); }
   setXray(on: boolean) { this.log('setXray', on); }
   setShadows(on: boolean) { this.log('setShadows', on); }
+  setAo(on: boolean) { this.aoOn = on; this.log('setAo', on); }
+  setAoView3d(on: boolean) { this.aoApplies = on; this.log('setAoView3d', on); }
   setLod(o: { enabled: boolean; force?: number }) { this.log('setLod', o); }
   setGrid(on: boolean) { this.log('setGrid', on); }
   setGridColors(c: number, l: number) { this.log('setGridColors', c, l); }
@@ -203,7 +207,7 @@ describe('mountWorkspace: layout', () => {
     // the working buttons of the view bar
     const vb = [...document.querySelectorAll<HTMLButtonElement>('.ws-viewbar button')];
     expect(vb.filter((b) => !b.disabled).map((b) => b.getAttribute('aria-label'))).toEqual(
-      ['Visual Style', 'Shadows', 'Detail Level', 'Render', 'Walk: drag onto a floor', 'Drone (O)', 'Temporary Hide/Isolate'],
+      ['Visual Style', 'Shadows', 'Ambient Occlusion', 'Detail Level', 'Render', 'Walk: drag onto a floor', 'Drone (O)', 'Temporary Hide/Isolate'],
     );
   });
 
@@ -349,6 +353,36 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
     expect(fake.calls).toEqual([['setLod', { enabled: true, force: 2 }]]);
     vb('Detail Level').click();
     expect(items().find((i) => i.getAttribute('aria-checked') === 'true')?.textContent).toBe('LOD 2');
+  });
+
+  it('Ambient Occlusion starts pressed and turns the viewer AO off and on', () => {
+    const { ws, fake } = mount();
+    ws.setModel(wall);
+    const bar = () => $('.ws-viewbar button[aria-label="Ambient Occlusion"]');
+    expect(action('ao').getAttribute('aria-pressed')).toBe('true');
+    expect(bar().getAttribute('aria-pressed')).toBe('true');
+    fake.reset();
+    action('ao').click();
+    expect(fake.calls).toContainEqual(['setAo', false]);
+    expect(bar().getAttribute('aria-pressed')).toBe('false');
+    bar().click();
+    expect(fake.calls).toContainEqual(['setAo', true]);
+    expect(action('ao').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('plans and elevations tell the viewer AO does not apply', () => {
+    const { ws, fake } = mount();
+    ws.setModel(wall);
+    const bar = () => $('.ws-viewbar button[aria-label="Ambient Occlusion"]');
+    fake.reset();
+    action('front').click();
+    expect(fake.calls).toContainEqual(['setAoView3d', false]);
+    expect(bar().classList.contains('not-applicable')).toBe(true);
+    expect(bar().title).toBe('Ambient Occlusion — not in this view');
+    action('view3d').click();
+    expect(fake.calls).toContainEqual(['setAoView3d', true]);
+    expect(bar().classList.contains('not-applicable')).toBe(false);
+    expect(bar().title).toBe('Ambient Occlusion');
   });
 
   it('the View buttons call the viewer like the web viewer bar', () => {

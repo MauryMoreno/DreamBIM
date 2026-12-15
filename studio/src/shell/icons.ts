@@ -39,6 +39,8 @@ export const ICONS = {
   fit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6"/>',
   xray: '<rect x="4" y="4" width="11" height="11"/><rect x="9" y="9" width="11" height="11" stroke-dasharray="2 2"/>',
   section: '<path d="M3 12h18" stroke-dasharray="3 2"/><path d="M12 3v6M12 15v6"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3"/>',
+  // a box corner with the soft shade ambient occlusion leaves where faces meet
+  ao: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M12 12v8M12 12l8-4M12 12L4 8"/><path d="M12 12l-4.5 2.2v3.2M12 12l4.5 2.2v3.2" stroke-opacity="0.45"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   pegman: '<circle cx="12" cy="5" r="2.6"/><path d="M8.5 21v-6H7v-4.5a2.5 2.5 0 0 1 2.5-2.5h5a2.5 2.5 0 0 1 2.5 2.5V15h-1.5v6z"/>',
   walk: '<circle cx="13" cy="5" r="1.8"/><path d="M13 8l-2 5 3 3v5M11 13l-3 2M13 9l3 3 3 1M14 16l3 4"/>',

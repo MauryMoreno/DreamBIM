@@ -76,6 +76,8 @@ export function mountWorkspace<V extends WorkspaceViewer = Viewer>(
     onOpen() {}, onSave() {}, onSaveAs() {}, onClose() {}, onExit() {}, recents: () => [], onOpenRecent() {},
   });
   ribbon.setPressed('grid', state.toggles.grid);
+  state.toggles.ao = viewer.aoOn; // remembered between sessions (render/viewer/ao-policy.ts)
+  ribbon.setPressed('ao', state.toggles.ao);
   ribbon.setMenuValue('levels', state.levelsStyle);
   ribbon.setEnabled('wall', false, NOT_EDITABLE);
   ribbon.setEnabled('floor', false, NOT_EDITABLE);

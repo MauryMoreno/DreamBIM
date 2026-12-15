@@ -62,6 +62,15 @@ export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarC
     return b;
   };
   const shadowsBtn = vbButton('sun', 'Shadows', () => setToggle('shadows', !state.toggles.shadows));
+  const aoBtn = vbButton('ao', 'Ambient Occlusion', () => setToggle('ao', !state.toggles.ao));
+  /** Pressed with the toggle; dimmed, with a note, where AO is not drawn (other styles, plans, elevations). */
+  const syncAo = (): void => {
+    const off = !viewer.aoApplies;
+    aoBtn.setAttribute('aria-pressed', String(state.toggles.ao));
+    aoBtn.classList.toggle('pressed', state.toggles.ao);
+    aoBtn.classList.toggle('not-applicable', off);
+    aoBtn.title = off ? 'Ambient Occlusion — not in this view' : 'Ambient Occlusion';
+  };
   // Visual Style: each view remembers its own (ViewTabs); the menu opens upwards, over the bar
   const styleBtn = vbButton('cube3d', 'Visual Style', () => {
     const a = tabs.active;
@@ -73,6 +82,7 @@ export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarC
     }, { above: true });
   });
   const showStyleIcon = (style: VisualStyle): void => {
+    syncAo(); // the style decides whether AO applies
     if (styleBtn.dataset.style === style) return;
     styleBtn.dataset.style = style;
     styleBtn.replaceChildren(svgIcon(VISUAL_STYLES.find((s) => s.value === style)!.icon, 16));
@@ -108,6 +118,7 @@ export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarC
     el('span', 'ws-vb-sep'),
     styleBtn,
     shadowsBtn,
+    aoBtn,
     detailBtn,
     el('span', 'ws-vb-sep'),
     renderBtn,
@@ -137,6 +148,9 @@ export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarC
       viewer.setShadows(on);
       shadowsBtn.setAttribute('aria-pressed', String(on));
       shadowsBtn.classList.toggle('pressed', on);
+    } else if (t === 'ao') {
+      viewer.setAo(on);
+      syncAo();
     } else if (t === 'grid') viewer.setGrid(on);
     else {
       const v = tabs.active?.view;

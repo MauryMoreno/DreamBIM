@@ -40,7 +40,7 @@ export const CLICK_SLOP = 4;
 /** Why drawing is disabled in an IFCx that is not from Studio (you edit what it has, without Studio tools). */
 export const NOT_STUDIO = 'Walls, floors and levels can only be drawn in Dream BIM documents';
 
-export type Toggle = 'xray' | 'section' | 'shadows' | 'grid';
+export type Toggle = 'xray' | 'section' | 'shadows' | 'ao' | 'grid';
 
 /** Icon of each view kind, for its tab. */
 export const VIEW_ICON: Record<ViewRef['kind'], StudioIcon> = { '3d': 'cube3d', plan: 'plan', elevation: 'elevation', graph: 'link' };

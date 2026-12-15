@@ -18,7 +18,7 @@ export class WorkspaceState {
   levels: LevelInfo[] = [];
   /** Drawing walls, floors and Studio levels is allowed (not in an IFCx that is not from Studio). */
   tools = false;
-  readonly toggles: Record<Toggle, boolean> = { xray: false, section: false, shadows: false, grid: true };
+  readonly toggles: Record<Toggle, boolean> = { xray: false, section: false, shadows: false, ao: true, grid: true };
   /** Level style in 3D (View › Graphics › Levels ▾), remembered between sessions. */
   levelsStyle: LevelsStyle = loadLevelsStyle();
 

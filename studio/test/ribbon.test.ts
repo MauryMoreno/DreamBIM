@@ -6,7 +6,7 @@ import { getThemePref, initTheme, setThemePref } from '../src/shell/theme';
 import type { RecentEntry } from '../src/home/recents';
 
 const ALL_ACTIONS: ViewAction[] = [
-  'view3d', 'plan', 'front', 'side', 'fit', 'xray', 'section', 'shadows', 'grid', 'levels', 'walk', 'drone', 'screenshot',
+  'view3d', 'plan', 'front', 'side', 'fit', 'xray', 'section', 'shadows', 'ao', 'grid', 'levels', 'walk', 'drone', 'screenshot',
 ];
 
 const tab = (id: string) => RIBBON.find((t) => t.id === id)!;

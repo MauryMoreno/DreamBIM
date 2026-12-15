@@ -170,6 +170,7 @@ export function mountViews(ctx: WorkspaceContext, deps: ViewsDeps): ViewsControl
     view.classList.remove('graph-view');
     deps.graphHidden();
     viewer.setProjection(v.kind === '3d' ? 'perspective' : 'orthographic');
+    viewer.setAoView3d(v.kind === '3d'); // ambient occlusion only in 3D views
     viewer.setSectionAt(v.kind === 'plan', planCut(v));
     applyViewRange(v);
     viewer.setVisualStyle(a.style);

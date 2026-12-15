@@ -421,6 +421,11 @@
   opacity: 0.4;
 }
 
+/* a toggle that keeps its value but does nothing in this view (AO in a plan, for instance) */
+.ws-vb-btn.not-applicable {
+  opacity: 0.55;
+}
+
 .ws-vb-btn:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: -2px;

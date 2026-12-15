@@ -11,6 +11,7 @@ export type ViewAction =
   | 'xray'
   | 'section'
   | 'shadows'
+  | 'ao'
   | 'grid'
   | 'walk'
   | 'drone'
@@ -238,6 +239,7 @@ export const RIBBON: RibbonTab[] = [
           { id: 'vis-rayosx', label: 'X-Ray', icon: 'xray', action: 'xray', toggle: true },
           { id: 'vis-seccion', label: 'Section', icon: 'section', action: 'section', toggle: true },
           { id: 'vis-sombras', label: 'Shadows', icon: 'sun', action: 'shadows', toggle: true },
+          { id: 'vis-ao', label: 'Ambient Occlusion', icon: 'ao', action: 'ao', toggle: true },
           { id: 'vis-rejilla', label: 'Grid', icon: 'grid', action: 'grid', toggle: true },
           {
             id: 'vis-niveles', label: 'Levels', icon: 'level', action: 'levels',
