@@ -30,7 +30,7 @@ function fakePipeline() {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function setup(opts: { style?: VisualStyle; toggle?: boolean; load?: () => Promise<any> } = {}) {
+function setup(opts: { style?: VisualStyle; toggle?: boolean; view3d?: boolean; load?: () => Promise<any> } = {}) {
   const renderer = fakeRenderer();
   const scene = new THREE.Scene();
   const model = new THREE.Group();
@@ -55,7 +55,9 @@ function setup(opts: { style?: VisualStyle; toggle?: boolean; load?: () => Promi
     moving: () => state.moving,
     modelRoots: () => [model],
   }, load, null);
+  if (opts.view3d !== false) ao.setView3d(true); // the workspace says so for its 3D tabs
   if (opts.toggle === false) ao.setEnabled(false);
+  core.renders = 0;
   return { ao, core, renderer, pipe, load, state, scene, modelMesh, overlayMesh };
 }
 
@@ -80,18 +82,28 @@ describe('ViewerAo', () => {
     expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'High', halfRes: false }]);
   });
 
-  it('uses Performance while moving and Ultra for a capture', async () => {
+  it('a viewer no 3D tab asked for (thumbnails, previews) draws plain and never loads AO', async () => {
+    const s = setup({ view3d: false });
+    s.ao.draw();
+    s.ao.preload();
+    await flush();
+    s.ao.draw();
+    expect(s.renderer.calls).toEqual(['render', 'render']);
+    expect(s.load).not.toHaveBeenCalled();
+  });
+
+  it('uses the motion quality while moving and Ultra for a capture', async () => {
     const s = setup();
     s.ao.draw();
     await flush();
     s.state.moving = true;
     s.ao.draw();
-    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'Performance', halfRes: false }]);
+    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'High', halfRes: false }]);
     s.ao.draw('capture');
     expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'Ultra', halfRes: false }]);
     s.ao.escalation = 1;
     s.ao.draw();
-    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'Performance', halfRes: true }]);
+    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'High', halfRes: true }]);
   });
 
   it('Shaded draws through the pipeline too', async () => {

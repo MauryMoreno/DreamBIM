@@ -58,6 +58,8 @@ export class ViewerSun {
       new THREE.ShadowMaterial({ opacity: 0.25 }));
     ground.position.set(center.x, center.y, this.bbox.min.z - 0.005);
     ground.receiveShadow = true;
+    // transparent for three, but ambient occlusion treats it as the ground it stands for (contact shadow)
+    ground.userData.treatAsOpaque = true;
     ground.visible = this.shadows;
     this.ground = ground;
     this.core.scene.add(ground);

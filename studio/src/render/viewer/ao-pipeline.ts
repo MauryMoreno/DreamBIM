@@ -46,9 +46,22 @@ export function createAoPipeline(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   ao.beautyRenderTarget = beautyTarget(size.x, size.y);
   const cfg = ao.configuration;
   cfg.gammaCorrection = false; // the beauty is already in display space
-  // overlays (userData.cannotReceiveAO) are redrawn on top only in transparency mode, which N8AO turns on
-  // by itself only when it finds transparent materials: always on, so an opaque overlay is never darkened
+  // overlays (userData.cannotReceiveAO) are redrawn on top only in transparency mode: always on, so an
+  // opaque overlay is never darkened, and without N8AO walking the whole scene each frame to detect it
   cfg.transparencyAware = true;
+  ao.autoDetectTransparency = false;
+  // its transparency passes draw the scene again with the opaque model hidden: each draw would redo the
+  // shadow map from what is visible and leave it empty (MotionQuality then reuses it while moving)
+  const renderTransparency = ao.renderTransparency.bind(ao);
+  ao.renderTransparency = (r) => {
+    const auto = r.shadowMap.autoUpdate;
+    r.shadowMap.autoUpdate = false;
+    try {
+      renderTransparency(r);
+    } finally {
+      r.shadowMap.autoUpdate = auto;
+    }
+  };
   cfg.aoRadius = AO_LOOK.aoRadius;
   cfg.distanceFalloff = AO_LOOK.distanceFalloff;
   cfg.intensity = AO_LOOK.intensity;

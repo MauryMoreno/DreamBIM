@@ -37,16 +37,16 @@ export function aoActive(c: AoConditions): boolean {
 }
 
 /**
- * Quality of a frame. While moving the canvas is already at motionPixelRatio, so N8AO's own half
- * resolution stays off; `escalation` (1, then 2) lightens only the moving frames if the performance
- * target is missed.
+ * Quality of a frame. Moving and still share the High preset: a preset change recompiles N8AO's shaders,
+ * a hitch each time the camera starts or stops; while moving the canvas is already at motionPixelRatio,
+ * which makes the AO about four times cheaper by itself. `escalation` (1, then 2) lightens only the
+ * moving frames if the performance target is missed.
  */
 export function aoQualityFor(frame: AoFrame, escalation: 0 | 1 | 2): AoQuality {
   if (frame === 'capture') return { mode: 'Ultra', halfRes: false };
-  if (frame === 'still') return { mode: 'High', halfRes: false };
-  if (escalation === 0) return { mode: 'Performance', halfRes: false };
-  if (escalation === 1) return { mode: 'Performance', halfRes: true };
-  return { mode: 'Performance', halfRes: true, aoSamples: 4 };
+  if (frame === 'still' || escalation === 0) return { mode: 'High', halfRes: false };
+  if (escalation === 1) return { mode: 'High', halfRes: true };
+  return { mode: 'High', halfRes: true, aoSamples: 8 };
 }
 
 /** Look of the AO at building scale, in metres. */

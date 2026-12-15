@@ -30,7 +30,8 @@ export class ViewerAo {
   /** Lightens the moving frames if the performance target is missed (see ao-policy.ts). */
   escalation: 0 | 1 | 2 = 0;
   private toggle: boolean;
-  private view3d = true;
+  /** Off until the workspace says the active tab is a 3D view: thumbnail and preview viewers never draw AO. */
+  private view3d = false;
   private pipeline: AoPipeline | null = null;
   private loading = false;
   private failed = false;
@@ -70,7 +71,7 @@ export class ViewerAo {
 
   /** Starts loading the AO code now (a model was opened), so the first captures already have it. */
   preload(): void {
-    if (this.toggle && !this.failed) this.startLoad();
+    if (this.toggle && this.view3d && !this.failed) this.startLoad();
   }
 
   /** Draws the scene once, through AO when it is active. `capture`: a screenshot, at the best quality. */

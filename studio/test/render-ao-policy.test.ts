@@ -39,15 +39,15 @@ describe('aoApplies', () => {
 });
 
 describe('aoQualityFor', () => {
-  it('Performance at the motion canvas while moving, High when still, Ultra for captures', () => {
-    expect(aoQualityFor('moving', 0)).toEqual({ mode: 'Performance', halfRes: false });
+  it('High at the motion canvas while moving (no shader recompile when the camera starts or stops), Ultra for captures', () => {
+    expect(aoQualityFor('moving', 0)).toEqual({ mode: 'High', halfRes: false });
     expect(aoQualityFor('still', 0)).toEqual({ mode: 'High', halfRes: false });
     expect(aoQualityFor('capture', 0)).toEqual({ mode: 'Ultra', halfRes: false });
   });
 
   it('escalation only lightens the moving frames', () => {
-    expect(aoQualityFor('moving', 1)).toEqual({ mode: 'Performance', halfRes: true });
-    expect(aoQualityFor('moving', 2)).toEqual({ mode: 'Performance', halfRes: true, aoSamples: 4 });
+    expect(aoQualityFor('moving', 1)).toEqual({ mode: 'High', halfRes: true });
+    expect(aoQualityFor('moving', 2)).toEqual({ mode: 'High', halfRes: true, aoSamples: 8 });
     expect(aoQualityFor('still', 2)).toEqual({ mode: 'High', halfRes: false });
     expect(aoQualityFor('capture', 2)).toEqual({ mode: 'Ultra', halfRes: false });
   });
