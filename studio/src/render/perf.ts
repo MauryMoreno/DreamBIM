@@ -45,8 +45,17 @@ export function perfAdd(name: string, ms: number): void {
   if (perfEnabled()) add(name, ms);
 }
 
+/**
+ * Leaves the performance mark `ifcx:<name>` (open-start, first-frame, detail-done), only while measurement is
+ * on: the browser profile (scripts/perf/browser-profile.ts) reads the time between them.
+ */
+export function perfMark(name: string): void {
+  if (perfEnabled()) performance.mark(`ifcx:${name}`);
+}
+
 export function perfReset(): void {
   spans.clear();
+  for (const m of performance.getEntriesByType('mark')) if (m.name.startsWith('ifcx:')) performance.clearMarks(m.name);
 }
 
 export function perfReport(): { name: string; ms: number; count: number }[] {

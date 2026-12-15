@@ -1,0 +1,32 @@
+{
+  "scale": 0.25,
+  "seed": 1,
+  "runs": 3,
+  "tolerance": {
+    "heap": 0.1,
+    "time": 2,
+    "timeFloor": 0.5
+  },
+  "counts": {
+    "files": 187,
+    "nodes": 14307,
+    "meshes": 4864,
+    "geometries": 1950,
+    "materials": 24,
+    "drawCalls": 24,
+    "warnings": 0
+  },
+  "heapMB": {
+    "composed": 135.8,
+    "built": 169.7
+  },
+  "units": {
+    "read": 2.69,
+    "parse": 3.51,
+    "compose": 7.01,
+    "build": 4.36,
+    "bounds": 0.3,
+    "batches": 0.56,
+    "total": 18.47
+  }
+}

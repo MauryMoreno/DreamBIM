@@ -18,7 +18,9 @@
     "knip": "knip",
     "sync-builtbot": "vite-node scripts/sync-builtbot.ts",
     "tauri": "tauri",
-    "bench": "vite-node scripts/bench-load.ts"
+    "bench": "vite-node scripts/bench-load.ts",
+    "perf:budget": "node --expose-gc node_modules/vite-node/vite-node.mjs --config scripts/perf/vite.config.ts scripts/perf/budget.ts",
+    "perf:browser": "vite-node --config scripts/perf/vite.config.ts scripts/perf/browser-profile.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
@@ -42,6 +44,7 @@
     "@types/three": "0.171.0",
     "happy-dom": "^21.0.4",
     "knip": "^6.45.1",
+    "playwright-core": "^1.65.2",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
     "vite-node": "^3.2.4",

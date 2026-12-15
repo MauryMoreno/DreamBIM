@@ -39,6 +39,11 @@ jobs:
       - name: Test
         run: npm test
 
+      # Opens a synthetic federation shaped like Snowdon Towers (scripts/perf/synthetic-federation.ts) and compares
+      # time, heap and counts with scripts/perf/budget.json. The table goes to the job summary.
+      - name: Performance budget (federated open)
+        run: npm run perf:budget
+
       - name: Knip
         run: npm run knip
 

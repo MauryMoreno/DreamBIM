@@ -1,0 +1,86 @@
+/* Shared motion: entrance keyframes, eased hover colours and the only reduced-motion rule.
+   Durations and easings come from the --dur-* and --ease-* tokens in tokens.css. Only opacity,
+   transform and colours are animated here, and closing is always instant (no exit animations). */
+
+/* Entrances. They run each time the element is shown (also after display: none / hidden), and the
+   last frame is the element's own style, so nothing is held afterwards. Opacity does not block input:
+   a dialog accepts clicks and keys from its first frame. */
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.file-menu,
+.ribbon-menu,
+.theme-menu,
+.diag-panel {
+  animation: motion-rise var(--dur-base) var(--ease-out);
+}
+.toast {
+  animation: motion-rise var(--dur-fast) var(--ease-out);
+}
+/* every own dialog carries .modal: Save changes…, the material preview and both cost dialogs */
+.modal {
+  animation: motion-pop var(--dur-slow) var(--ease-emphasized);
+}
+.modal-scrim,
+.render-overlay,
+.col-overlay {
+  animation: motion-fade var(--dur-slow) var(--ease-emphasized);
+}
+
+/* Hover and focus colours ease in instead of snapping. Not the ViewCube, which sits over the 3D view. */
+.ribbon-tab,
+.ribbon-btn,
+.file-tab,
+.file-menu-item,
+.file-menu-recent,
+.ribbon-minimize,
+.tb-btn,
+.tb-win,
+.theme-radio,
+.toast-action,
+.modal-btn,
+.help-close,
+.help-tab,
+.ws-ctab,
+.ws-tab,
+.ws-tab-close,
+.ws-vb-btn,
+.diag-btn,
+.diag-group-head {
+  transition:
+    background-color var(--dur-instant) var(--ease-out),
+    border-color var(--dur-instant) var(--ease-out),
+    color var(--dur-instant) var(--ease-out);
+}
+
+/* Reduced motion: everything is instant, except the loading spinner, which keeps turning slowly so
+   loading never looks frozen. !important because this file loads before the feature CSS. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+  .loading-spinner {
+    animation-duration: calc(var(--dur-slow) * 9) !important;
+  }
+  .card-small:hover {
+    transform: none !important;
+  }
+}

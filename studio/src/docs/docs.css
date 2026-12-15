@@ -70,15 +70,11 @@
   font: inherit;
   line-height: 1;
   cursor: default;
-  transition: transform 0.12s;
+  transition: transform var(--dur-fast) var(--ease-in-out);
 }
 
 .doc-tree-chevron.is-open {
   transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .doc-tree-chevron { transition: none; }
 }
 
 /* --- Tabla (centro) --------------------------------------------------------------- */

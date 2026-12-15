@@ -173,16 +173,22 @@ export async function start(rootEl: HTMLElement): Promise<void> {
   }
 }
 
-/** Timing measurement (enabled with localStorage 'ifcx.perf' = '1'): __ifcxPerf.report() / reset() / frame(). */
+/** Timing measurement (enabled with localStorage 'ifcx.perf' = '1'): __ifcxPerf.report() / reset() / frame() / memory(). */
 function exposePerf(ws: Workspace): void {
   (globalThis as any).__ifcxPerf = {
-    report: () => console.table(perfReport()),
+    report: () => {
+      const rows = perfReport();
+      console.table(rows);
+      return rows; // also for scripts/perf/browser-profile.ts
+    },
     reset: perfReset,
     frame: () => {
       const s = ws.viewer.frameStats();
       console.table([s]);
       return s;
     },
+    /** What the renderer holds on the GPU: geometries and textures. */
+    memory: () => ({ ...ws.viewer.renderer.info.memory }),
   };
   observeLongTasks(); // tareas largas (>= 50 ms) como fila `longtask` en report()
 }

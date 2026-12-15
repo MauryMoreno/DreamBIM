@@ -111,6 +111,15 @@
   --titlebar-height: 32px;
   --radius: 2px;
 
+  /* Motion: the only durations and easings in the CSS (same in both themes) */
+  --dur-instant: 80ms; /* hover, focus, colour changes */
+  --dur-fast: 120ms; /* small controls, chevrons, toasts */
+  --dur-base: 180ms; /* menus, cards, panel collapse */
+  --dur-slow: 260ms; /* dialogs, modals, overlays */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* entrances and most transitions */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* things that move in place */
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1); /* dialogs and overlays */
+
   /* Frame of the Collection cards, by discipline */
   --disc-arch: #b98a3e;
   --disc-str: #3f7aa8;
