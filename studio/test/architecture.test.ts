@@ -71,8 +71,8 @@ describe('architecture', () => {
     expect(bad((e) => e.from.startsWith('ifcx/') && e.to !== 'ifcx')).toEqual([]);
   });
 
-  it('render/ only depends on ifcx/ and three.js', () => {
-    const ok = new Set(['render', 'ifcx', 'three', 'three-mesh-bvh']);
+  it('render/ only depends on ifcx/, three.js and the N8AO ambient occlusion', () => {
+    const ok = new Set(['render', 'ifcx', 'three', 'three-mesh-bvh', 'n8ao']);
     expect(bad((e) => e.from.startsWith('render/') && !ok.has(e.to))).toEqual([]);
   });
 

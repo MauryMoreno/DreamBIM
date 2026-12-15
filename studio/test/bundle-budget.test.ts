@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Size budget of the web build. It runs against dist/ (npm run build:web) and is skipped when dist/ is missing.
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -17,6 +17,12 @@ describe.skipIf(!existsSync(ASSETS))('bundle budget', () => {
 
   it('the 3D engine libraries have their own chunk', () => {
     expect(chunks.some((f) => f.startsWith('three-'))).toBe(true);
+  });
+
+  it('N8AO and postprocessing are loaded on demand, not in the entry chunk', () => {
+    expect(chunks.some((f) => f.startsWith('ao-pipeline-'))).toBe(true);
+    const entry = chunks.find((f) => f.startsWith('index-'))!;
+    expect(readFileSync(join(ASSETS, entry), 'utf8')).not.toContain('N8AOPass');
   });
 
   it('PDF and OCR code are loaded on demand, not in the entry chunk', () => {

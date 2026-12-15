@@ -29,6 +29,24 @@ The Spanish and English models used by the OCR (`best_int`).
 - Packaging: MIT licence — https://github.com/naptha/tessdata
 - Models: Apache License 2.0, from https://github.com/tesseract-ocr/tessdata
 
+## N8AO (`n8ao`)
+
+Draws the ambient occlusion (the soft darkening in corners and joints) of the 3D view.
+
+- Copyright: N8python and contributors
+- Licence: CC0 1.0 Universal (public domain dedication) — https://creativecommons.org/publicdomain/zero/1.0/
+- Source: https://github.com/N8python/n8ao
+
+## postprocessing (`postprocessing`)
+
+Required by N8AO, which imports its pass class.
+
+- Copyright: © 2015 Raoul van Rüschen
+- Licence: zlib License — https://opensource.org/license/zlib
+- Source: https://github.com/pmndrs/postprocessing
+
+The full licence text ships with the package in `node_modules/postprocessing/LICENSE.md`.
+
 ## Descarga del add-in de Revit
 
 El zip que ofrece la demo es un fork no oficial de Autodesk `revit-ifc` empaquetado con:
