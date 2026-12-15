@@ -17,6 +17,24 @@ export interface ViewerLoopHost {
   draw(frame?: 'capture'): void;
 }
 
+/** What countedDraw uses of renderer.info. */
+interface FrameInfo { autoReset: boolean; reset(): void }
+
+/**
+ * Runs one frame's drawing with renderer.info counting all its passes: three resets the counters on each
+ * render() call, so with ambient occlusion (several passes) only the last full-screen pass was left.
+ */
+export function countedDraw(info: FrameInfo, draw: () => void): void {
+  const auto = info.autoReset;
+  info.reset();
+  info.autoReset = false;
+  try {
+    draw();
+  } finally {
+    info.autoReset = auto;
+  }
+}
+
 /** Render loop, frame timing, resize observer and first-frame metric. */
 export class ViewerLoop {
   private clock = new THREE.Clock();
@@ -66,7 +84,7 @@ export class ViewerLoop {
     this.host.prepareRender();
     if (this.gpu === undefined) this.gpu = perfEnabled() ? new GpuTimer(this.core.renderer.getContext() as TimerGl) : null;
     this.gpu?.begin();
-    this.host.draw(frame);
+    countedDraw(this.core.renderer.info, () => this.host.draw(frame));
     this.gpu?.end();
     this.motion.afterRender();
     const dt = performance.now() - t0;

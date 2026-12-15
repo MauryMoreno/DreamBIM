@@ -203,3 +203,15 @@ describe('ViewerAo', () => {
     expect(on.load).toHaveBeenCalledOnce();
   });
 });
+
+describe('countedDraw', () => {
+  it('counts every pass of a frame, not only the last one', async () => {
+    const { countedDraw } = await import('../src/render/viewer/loop');
+    const info = { autoReset: true, render: { calls: 0, triangles: 0 }, reset() { this.render.calls = 0; this.render.triangles = 0; } };
+    const pass = (calls: number) => { if (info.autoReset) info.reset(); info.render.calls += calls; };
+    info.render.calls = 7; // the previous frame
+    countedDraw(info, () => { pass(3000); pass(1); pass(1); });
+    expect(info.render.calls).toBe(3002);
+    expect(info.autoReset).toBe(true);
+  });
+});

@@ -76,10 +76,10 @@ async function profileRun(page: Page, url: string): Promise<Run> {
     const p = (globalThis as any).__ifcxPerf;
     return { spans: p.report(), gpu: p.memory(), frame: p.frame() };
   });
-  const orbit = await page.evaluate(async () => {
+  const orbit = await page.evaluate(async (seconds) => {
     const p = (globalThis as any).__ifcxPerf;
-    return { off: await p.orbit(ORBIT_S, false), on: await p.orbit(ORBIT_S, true) };
-  });
+    return { off: await p.orbit(seconds, false), on: await p.orbit(seconds, true) };
+  }, ORBIT_S);
   const metric = async () => Object.fromEntries(((await cdp.send('Performance.getMetrics')).metrics as { name: string; value: number }[]).map((m) => [m.name, m.value]));
   const before = await metric();
   await cdp.send('HeapProfiler.collectGarbage');
