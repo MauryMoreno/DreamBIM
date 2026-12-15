@@ -40,6 +40,9 @@ export function createAoPipeline(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   ao.beautyRenderTarget = beautyTarget(size.x, size.y);
   const cfg = ao.configuration;
   cfg.gammaCorrection = false; // OutputPass does it, after tone mapping
+  // overlays (userData.cannotReceiveAO) are redrawn on top only in transparency mode, which N8AO turns on
+  // by itself only when it finds transparent materials: always on, so an opaque overlay is never darkened
+  cfg.transparencyAware = true;
   cfg.aoRadius = AO_LOOK.aoRadius;
   cfg.distanceFalloff = AO_LOOK.distanceFalloff;
   cfg.intensity = AO_LOOK.intensity;

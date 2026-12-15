@@ -12,6 +12,7 @@ import { ViewerLod } from './viewer/lod';
 import { ViewerLoop } from './viewer/loop';
 import { ViewerQuantities, type QuantityRow } from './viewer/quantities';
 import { ViewerAppearance } from './viewer/appearance';
+import { ViewerAo } from './viewer/ao';
 import { ViewerCamera, type ViewName } from './viewer/camera';
 import { ViewerInteraction } from './viewer/interaction';
 import { ViewerModel, type ModelStats } from './viewer/model';
@@ -47,6 +48,7 @@ export class Viewer {
   private readonly appearanceSub: ViewerAppearance;
   private readonly interactionSub: ViewerInteraction;
   private readonly modelSub: ViewerModel;
+  private readonly aoSub: ViewerAo;
 
   /** What the view shows changed (hide, isolate, classes, new model). */
   onVisibilityChange: () => void = () => {};
@@ -144,9 +146,17 @@ export class Viewer {
       requestRender: () => this.requestRender(),
     });
     this.scene.add(this.modelSub.batches.root, this.modelSub.extrasRoot, this.appearanceSub.highlights.root, this.modelSub.edgeLines, this.sectionSub.box.root);
+    this.aoSub = new ViewerAo(this.core, {
+      style: () => this.appearanceSub.style,
+      moving: () => this.loopSub.motion.moving,
+      modelRoots: () => [this.modelSub.batches.root, this.modelSub.extrasRoot, this.appearanceSub.highlights.root,
+        this.modelSub.edgeLines, ...(this.sunSub.groundMesh ? [this.sunSub.groundMesh] : [])],
+    });
+    this.core.onDispose(() => this.aoSub.dispose());
     this.loopSub = new ViewerLoop(this.core, {
       advance: (dt) => this.cameraSub.advance(dt),
       prepareRender: () => this.prepareRender(),
+      draw: (frame) => this.aoSub.draw(frame),
     });
     this.interactionSub = new ViewerInteraction(this.core, {
       container: this.container,
@@ -159,7 +169,7 @@ export class Viewer {
       onPick: (path, toggle) => this.onPick(path, toggle),
       onHover: (path) => this.onHover(path),
       fit: (path) => this.cameraSub.fit(path),
-      renderNow: () => this.loopSub.renderNow(),
+      renderNow: (frame) => this.loopSub.renderNow(frame),
       requestRender: () => this.requestRender(),
     });
   }
@@ -170,7 +180,10 @@ export class Viewer {
    * `progressive`: drawn at once without textures (flat IFC colours) and at the original level of
    * detail; textures and the chosen level of detail arrive in the background (`whenDetailed`).
    */
-  setModel(root: ComposedNode | null, opts: { progressive?: boolean } = {}): ModelStats { return this.modelSub.setModel(root, opts); }
+  setModel(root: ComposedNode | null, opts: { progressive?: boolean } = {}): ModelStats {
+    if (root) this.aoSub.preload();
+    return this.modelSub.setModel(root, opts);
+  }
   /** Settles when the background part of the last progressive load ends (true if it was applied). */
   whenDetailed(): Promise<boolean> { return this.modelSub.whenDetailed(); }
   /** Removes the model and frees its GPU resources (call before loading another one). */
@@ -250,6 +263,16 @@ export class Viewer {
 
   get shadowsOn() { return this.sunSub.shadowsOn; }
   setShadows(on: boolean) { this.sunSub.setShadows(on); }
+
+  // Ambient occlusion
+
+  get aoOn() { return this.aoSub.enabled; }
+  /** Turns ambient occlusion on or off (remembered between sessions). */
+  setAo(on: boolean) { this.aoSub.setEnabled(on); }
+  /** Does AO apply to the current style and view tab, whatever the toggle? */
+  get aoApplies() { return this.aoSub.applies; }
+  /** The active tab is a 3D view: AO is only drawn there. */
+  setAoView3d(on: boolean) { this.aoSub.setView3d(on); }
   thumbnail(paths: string[], width = 320, height = 220): string | null { return this.thumbSub.thumbnail(paths, width, height); }
   /** Volume and area in m³ / m², one row per drawn mesh, visible only when `onlyVisible`. */
   quantities(onlyVisible = true): QuantityRow[] { return this.quantitySub.quantities(onlyVisible); }

@@ -20,6 +20,8 @@ export class ViewerSun {
   }
 
   get shadowsOn() { return this.shadows; }
+  /** The shadow-only ground under the model (null before a model): part of the model for AO. */
+  get groundMesh(): THREE.Mesh | null { return this.ground; }
 
   setShadows(on: boolean) {
     this.shadows = on;

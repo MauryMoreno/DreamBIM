@@ -12,6 +12,8 @@ export interface ViewerLoopHost {
   advance(dt: number): boolean;
   /** Runs just before drawing: edge rebuild, shaded sun and section box scale. */
   prepareRender(): void;
+  /** Draws the scene (through ambient occlusion when it applies). `capture`: a screenshot frame. */
+  draw(frame?: 'capture'): void;
 }
 
 /** Render loop, frame timing, resize observer and first-frame metric. */
@@ -44,11 +46,11 @@ export class ViewerLoop {
     return { drawCalls: info.calls, triangles: info.triangles, avgFrameMs };
   }
 
-  /** Draws the scene once, with the same work and timing as a loop frame. */
-  renderNow(): void {
+  /** Draws the scene once, with the same work and timing as a loop frame. `capture`: a screenshot. */
+  renderNow(frame?: 'capture'): void {
     const t0 = performance.now();
     this.host.prepareRender();
-    this.core.renderer.render(this.core.scene, this.core.camera);
+    this.host.draw(frame);
     this.motion.afterRender();
     const dt = performance.now() - t0;
     this.frameMs.push(dt);

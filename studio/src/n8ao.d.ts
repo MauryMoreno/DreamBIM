@@ -12,6 +12,7 @@ declare module 'n8ao' {
       aoSamples: number;
       halfRes: boolean;
       gammaCorrection: boolean;
+      transparencyAware: boolean;
       [key: string]: unknown;
     };
     beautyRenderTarget: WebGLRenderTarget;

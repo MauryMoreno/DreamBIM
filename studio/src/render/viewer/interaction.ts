@@ -19,7 +19,7 @@ interface InteractionPeers {
   onPick(path: string | null, toggle: boolean): void;
   onHover(path: string | null): void;
   fit(path: string): void;
-  renderNow(): void;
+  renderNow(frame?: 'capture'): void;
   requestRender(): void;
 }
 
@@ -37,7 +37,7 @@ export class ViewerInteraction {
     const box = this.peers.section.box;
     const boxShown = box.visible;
     box.root.visible = false; // the box drawing (edges and handles) does not appear in the capture
-    this.peers.renderNow();
+    this.peers.renderNow('capture');
     box.root.visible = boxShown;
     this.peers.requestRender();
     return this.peers.renderer.domElement.toDataURL('image/png');

@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ASSETS = join(__dirname, '..', 'dist', 'assets');
-const BUDGET_KB = 850;
+// 850 until the ambient occlusion controller (render/viewer/ao.ts, ~3 kB) arrived with the entry already at 849.7 kB
+const BUDGET_KB = 860;
 
 describe.skipIf(!existsSync(ASSETS))('bundle budget', () => {
   const chunks = existsSync(ASSETS) ? readdirSync(ASSETS).filter((f) => f.endsWith('.js') && !f.includes('.worker')) : [];
