@@ -21,7 +21,7 @@ function fakePipeline() {
   const calls: unknown[][] = [];
   const pipe: AoPipeline & { calls: unknown[][] } = {
     calls,
-    render: (q, toneMapped) => { calls.push(['render', q, toneMapped]); },
+    render: (q) => { calls.push(['render', q]); },
     setSize: (w, h, r) => { calls.push(['setSize', w, h, r]); },
     dispose: () => { calls.push(['dispose']); },
   };
@@ -77,7 +77,7 @@ describe('ViewerAo', () => {
     expect(s.core.renders).toBe(1); // the load asks for a frame
     s.ao.draw();
     expect(s.renderer.calls).toEqual(['render']);
-    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'High', halfRes: false }, true]);
+    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'High', halfRes: false }]);
   });
 
   it('uses Performance while moving and Ultra for a capture', async () => {
@@ -86,20 +86,20 @@ describe('ViewerAo', () => {
     await flush();
     s.state.moving = true;
     s.ao.draw();
-    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'Performance', halfRes: false }, true]);
+    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'Performance', halfRes: false }]);
     s.ao.draw('capture');
-    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'Ultra', halfRes: false }, true]);
+    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'Ultra', halfRes: false }]);
     s.ao.escalation = 1;
     s.ao.draw();
-    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'Performance', halfRes: true }, true]);
+    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'Performance', halfRes: true }]);
   });
 
-  it('Shaded draws without tone mapping', async () => {
+  it('Shaded draws through the pipeline too', async () => {
     const s = setup({ style: 'shaded' });
     s.ao.draw();
     await flush();
     s.ao.draw();
-    expect(s.pipe.calls.at(-1)?.[2]).toBe(false);
+    expect(s.pipe.calls.at(-1)).toEqual(['render', { mode: 'High', halfRes: false }]);
   });
 
   it('is off in plans and elevations and while the toggle is off', async () => {

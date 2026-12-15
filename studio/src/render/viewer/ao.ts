@@ -87,7 +87,7 @@ export class ViewerAo {
       this.markOverlays();
       this.syncSize(this.pipeline);
       const kind = frame ?? (this.peers.moving() ? 'moving' : 'still');
-      this.pipeline.render(aoQualityFor(kind, this.escalation), style === 'textures');
+      this.pipeline.render(aoQualityFor(kind, this.escalation));
     } catch (e) {
       this.fail(e);
       renderer.render(scene, camera);
