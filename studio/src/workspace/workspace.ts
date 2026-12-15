@@ -18,7 +18,7 @@ import type { Workspace, WorkspaceOptions, WorkspaceViewer } from './types';
 import { WorkspaceState } from './state';
 import { Disposables, type WorkspaceContext } from './context';
 import { mountSelection } from './selection';
-import { formatSpeed } from './drone-hud';
+import { formatSpeed } from './nav-hud';
 import { mountViewbar } from './viewbar';
 import { mountPanels } from './panels';
 import { mountViews } from './views';

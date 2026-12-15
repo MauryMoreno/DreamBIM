@@ -372,6 +372,7 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
     action('walk').click();
     expect(fake.walking).toBe(true);
     expect(action('walk').getAttribute('aria-pressed')).toBe('true');
+    expect($('.ws-nav-hud .ws-nav-label').textContent).toBe('Walk mode');
     action('walk').click();
     expect(fake.walking).toBe(false);
     expect(action('walk').getAttribute('aria-pressed')).toBe('false');
@@ -386,10 +387,11 @@ describe('mountWorkspace: ribbon, keyboard, selection and state', () => {
     const droneBtn = $('.ws-viewbar button[aria-label="Drone (O)"]');
     expect(droneBtn.getAttribute('aria-pressed')).toBe('true');
     expect(($('.ws-viewbar .pegman') as HTMLElement).hidden).toBe(false);
-    const hud = $('.ws-drone-hud') as HTMLElement;
+    const hud = $('.ws-nav-hud') as HTMLElement;
     expect(hud.hidden).toBe(false);
-    expect(hud.querySelector('.ws-drone-speed')!.textContent).toBe('5.0');
-    (hud.querySelector('.ws-drone-close') as HTMLButtonElement).click();
+    expect(hud.querySelector('.ws-nav-label')!.textContent).toBe('Drone mode');
+    expect(hud.querySelector('.ws-nav-value')!.textContent).toBe('5.0');
+    (hud.querySelector('.ws-nav-close') as HTMLButtonElement).click();
     expect(fake.droning).toBe(false);
     expect(hud.hidden).toBe(true);
     expect(droneBtn.getAttribute('aria-pressed')).toBe('false');

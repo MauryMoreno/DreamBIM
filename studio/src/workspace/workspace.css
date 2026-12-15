@@ -1114,9 +1114,9 @@
   outline-offset: 1px;
 }
 
-/* Drone HUD: a chip in the top left corner of the view while the drone flies (under the Temporary
-   Hide/Isolate label when both show): the drone mark, its speed and an x that lands it. */
-.ws-drone-hud {
+/* Navigation HUD: a chip in the top left corner of the view while walking or flying the drone (under the
+   Temporary Hide/Isolate label when both show): the mode's mark and name, its state and an x that leaves it. */
+.ws-nav-hud {
   position: absolute;
   top: 8px;
   left: 8px;
@@ -1124,10 +1124,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 4px;
+  height: 34px;
+  padding: 0 5px;
   border: 1px solid var(--hud-line);
-  border-radius: 16px;
+  border-radius: 17px;
   background: var(--hud-bg);
   color: var(--hud-fg);
   box-shadow: var(--shadow-hud);
@@ -1136,15 +1136,15 @@
   user-select: none;
 }
 
-.ws-drone-hud[hidden] {
+.ws-nav-hud[hidden] {
   display: none;
 }
 
-.ws-view:has(> .ws-temp-frame:not([hidden])) .ws-drone-hud {
+.ws-view:has(> .ws-temp-frame:not([hidden])) .ws-nav-hud {
   top: 34px;
 }
 
-.ws-drone-mark {
+.ws-nav-mark {
   display: grid;
   place-items: center;
   width: 24px;
@@ -1154,7 +1154,32 @@
   color: var(--accent-fg);
 }
 
-.ws-drone-speed {
+/* walking: the pegman, in its own yellow */
+.ws-nav-hud[data-mode='walk'] .ws-nav-mark {
+  background: var(--pegman);
+  color: var(--pegman-fg);
+}
+
+.ws-nav-hud[data-mode='walk'] .ws-nav-mark svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+.ws-nav-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.ws-nav-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 8px 0;
+  background: var(--hud-line);
+}
+
+.ws-nav-value {
   min-width: 2ch;
   font-size: 15px;
   font-weight: 600;
@@ -1162,7 +1187,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ws-drone-close {
+/* walking shows a state (On foot / Flying), not a number */
+.ws-nav-hud[data-mode='walk'] .ws-nav-value {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.ws-nav-close {
   display: grid;
   place-items: center;
   width: 24px;
@@ -1175,11 +1207,11 @@
   cursor: pointer;
 }
 
-.ws-drone-close:hover {
+.ws-nav-close:hover {
   background: var(--hud-hover);
 }
 
-.ws-drone-close:focus-visible {
+.ws-nav-close:focus-visible {
   outline: 2px solid var(--focus-on-dark);
   outline-offset: 1px;
 }

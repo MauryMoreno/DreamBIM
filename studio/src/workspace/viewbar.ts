@@ -10,7 +10,7 @@ import type { WorkspaceContext } from './context';
 import { el } from './layout';
 import { svgIcon, type StudioIcon } from '../shell/icons';
 import type { ViewTabs } from './viewtabs';
-import { mountDroneHud } from './drone-hud';
+import { mountNavHud } from './nav-hud';
 import { mountPegman } from './pegman';
 import type { ViewAction } from '../ribbon/definition';
 
@@ -119,7 +119,7 @@ export function mountViewbar(ctx: WorkspaceContext, deps: ViewbarDeps): ViewbarC
   droneBtn.classList.add('drone');
   droneBtn.setAttribute('aria-pressed', 'false');
   layout.viewbar.append(droneBtn, el('span', 'ws-vb-sep'));
-  const hud = mountDroneHud(layout.view, viewer, () => deps.toggleDrone());
+  const hud = mountNavHud(layout.view, viewer, { exitWalk: () => deps.toggleWalk(), land: () => deps.toggleDrone() });
 
   const syncWalk = (): void => {
     pegman.sync();
