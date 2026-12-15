@@ -317,6 +317,9 @@ export class Viewer {
   setGrid(on: boolean) { this.gridSub.setGrid(on); }
   /** Draw calls and triangles of the last frame plus the mean render time of the last 60 frames. */
   frameStats(): { drawCalls: number; triangles: number; avgFrameMs: number } { return this.loopSub.frameStats(); }
+  /** Mean GPU time per frame (ms) since resetGpuFrameMs, while measuring (localStorage 'ifcx.perf' = '1'). */
+  gpuFrameMs(): number | null { return this.loopSub.gpuFrameMs(); }
+  resetGpuFrameMs(): void { this.loopSub.resetGpuFrameMs(); }
 
   /** Runs just before drawing; in Shaded the sun is placed relative to the view first. */
   private prepareRender() {

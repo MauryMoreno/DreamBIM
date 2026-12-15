@@ -44,8 +44,20 @@ interface Run {
   jsHeapMB: { used: number; total: number; usedAfterGc: number };
   gpu: { geometries: number; textures: number };
   frame: { drawCalls: number; triangles: number; avgFrameMs: number };
+  /** A 5 s camera turn without and with ambient occlusion (src/app/perf-orbit.ts). */
+  orbit: { off: OrbitResult; on: OrbitResult };
   spans: { name: string; ms: number; count: number }[];
 }
+
+interface OrbitResult { gpuMs: number | null; rafMs: number; frames: number }
+
+const ORBIT_S = 5;
+const round1 = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10);
+/** How much AO adds to the GPU frame while orbiting (the spec's target: at most 25 %). */
+const aoCost = (r: Run) => {
+  const { off, on } = r.orbit;
+  return off.gpuMs && on.gpuMs !== null ? Math.round((on.gpuMs / off.gpuMs - 1) * 1000) / 10 : null;
+};
 
 async function profileRun(page: Page, url: string): Promise<Run> {
   const cdp = await page.context().newCDPSession(page);
@@ -64,6 +76,10 @@ async function profileRun(page: Page, url: string): Promise<Run> {
     const p = (globalThis as any).__ifcxPerf;
     return { spans: p.report(), gpu: p.memory(), frame: p.frame() };
   });
+  const orbit = await page.evaluate(async () => {
+    const p = (globalThis as any).__ifcxPerf;
+    return { off: await p.orbit(ORBIT_S, false), on: await p.orbit(ORBIT_S, true) };
+  });
   const metric = async () => Object.fromEntries(((await cdp.send('Performance.getMetrics')).metrics as { name: string; value: number }[]).map((m) => [m.name, m.value]));
   const before = await metric();
   await cdp.send('HeapProfiler.collectGarbage');
@@ -78,6 +94,7 @@ async function profileRun(page: Page, url: string): Promise<Run> {
     gpu: app.gpu,
     frame: app.frame,
     spans: app.spans,
+    orbit,
   };
 }
 
@@ -97,6 +114,11 @@ function markdown(results: Run[], meta: Record<string, string>): string {
     ['Draw calls', (r) => r.frame.drawCalls],
     ['Triangles', (r) => r.frame.triangles],
     ['Mean of the last 60 frames, load included (ms)', (r) => Math.round(r.frame.avgFrameMs * 10) / 10],
+    ['Orbit GPU frame, AO off (ms)', (r) => round1(r.orbit.off.gpuMs)],
+    ['Orbit GPU frame, AO on (ms)', (r) => round1(r.orbit.on.gpuMs)],
+    ['AO cost (% of the GPU frame)', (r) => aoCost(r)],
+    ['Orbit frame interval, AO off (ms, vsync-capped)', (r) => round1(r.orbit.off.rafMs)],
+    ['Orbit frame interval, AO on (ms, vsync-capped)', (r) => round1(r.orbit.on.rafMs)],
   ];
   const spanNames = [...new Set(results.flatMap((r) => r.spans.map((s) => s.name)))];
   const span = (r: Run, n: string) => r.spans.find((s) => s.name === n);

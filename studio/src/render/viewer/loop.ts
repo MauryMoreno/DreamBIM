@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { perfAdd, perfEnabled, perfMark } from '../perf';
+import { GpuTimer, type TimerGl } from './gputimer';
 import { fullPixelRatio, type ViewerCore } from './core';
 import { MotionQuality } from './motion';
 
@@ -25,6 +26,8 @@ export class ViewerLoop {
   private pendingFirstFrame = false;
   /** Lighter drawing while the camera moves (see motion.ts). */
   readonly motion: MotionQuality;
+  /** GPU time of each frame, only while measuring (perfEnabled); undefined until the first frame. */
+  private gpu: GpuTimer | null | undefined;
 
   constructor(private core: ViewerCore, private host: ViewerLoopHost) {
     this.motion = new MotionQuality(core.renderer, core.camera, fullPixelRatio);
@@ -46,11 +49,25 @@ export class ViewerLoop {
     return { drawCalls: info.calls, triangles: info.triangles, avgFrameMs };
   }
 
+  /** Mean GPU time per frame (ms) since the last reset; null when not measuring or not supported. */
+  gpuFrameMs(): number | null {
+    this.gpu?.poll();
+    return this.gpu?.meanMs ?? null;
+  }
+
+  resetGpuFrameMs(): void {
+    this.gpu?.poll();
+    this.gpu?.reset();
+  }
+
   /** Draws the scene once, with the same work and timing as a loop frame. `capture`: a screenshot. */
   renderNow(frame?: 'capture'): void {
     const t0 = performance.now();
     this.host.prepareRender();
+    if (this.gpu === undefined) this.gpu = perfEnabled() ? new GpuTimer(this.core.renderer.getContext() as TimerGl) : null;
+    this.gpu?.begin();
     this.host.draw(frame);
+    this.gpu?.end();
     this.motion.afterRender();
     const dt = performance.now() - t0;
     this.frameMs.push(dt);

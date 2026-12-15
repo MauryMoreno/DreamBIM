@@ -173,7 +173,7 @@ export async function start(rootEl: HTMLElement): Promise<void> {
   }
 }
 
-/** Timing measurement (enabled with localStorage 'ifcx.perf' = '1'): __ifcxPerf.report() / reset() / frame() / memory(). */
+/** Timing measurement (enabled with localStorage 'ifcx.perf' = '1'): __ifcxPerf.report() / reset() / frame() / memory() / orbit(). */
 function exposePerf(ws: Workspace): void {
   (globalThis as any).__ifcxPerf = {
     report: () => {
@@ -189,6 +189,8 @@ function exposePerf(ws: Workspace): void {
     },
     /** What the renderer holds on the GPU: geometries and textures. */
     memory: () => ({ ...ws.viewer.renderer.info.memory }),
+    /** One measured camera turn with ambient occlusion on or off (loaded on demand: not in the entry chunk). */
+    orbit: async (seconds: number, ao: boolean) => (await import('./perf-orbit')).orbit(ws.viewer, seconds, ao),
   };
   observeLongTasks(); // tareas largas (>= 50 ms) como fila `longtask` en report()
 }
