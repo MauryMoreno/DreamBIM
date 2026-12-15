@@ -881,23 +881,25 @@
   color: var(--accent);
 }
 
-/* Elevation ruler below the ViewCube (clicking a level selects it): meter numbers to the left of the axis (at 40 px),
-   levels on the right with their names; the exact elevation appears on hover. The height is set by the code. */
+/* Level list below the ViewCube, straight over the view (no box: texts with a halo, like the level labels):
+   one row per level (clicking selects it, the exact elevation shows under the pointer) and, on the left, a
+   dimensioned rail at true scale (meter ticks, a dot per level joined to its row). When the levels do not fit,
+   they scroll with the wheel or with the arrows at both ends of the rail; there is no scrollbar. */
 .level-list {
   position: absolute;
   top: 160px;
   right: 6px;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
-  width: 140px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  background: transparent; /* over the view: only the ruler and the texts */
+  width: max-content;
+  min-width: 120px;
+  max-width: 176px;
+  max-height: min(calc(100% - 172px), 222px);
   color: var(--level-label-fg);
-  font: 11px / 14px var(--font);
+  font: 11px / 1 var(--font);
   text-shadow: 0 0 2px var(--level-label-bg), 0 0 2px var(--level-label-bg); /* halo to read it over the model */
-  pointer-events: none;
   user-select: none;
 }
 
@@ -909,108 +911,166 @@
   visibility: hidden;
 }
 
-/* vertical axis */
-.level-list::before {
-  content: "";
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: 40px;
-  width: 1px;
-  background: var(--level-line);
+.level-body {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
-/* meter ticks: short without a number, long with one */
-.level-tick {
-  position: absolute;
-  left: 0;
-  width: 36px;
-  height: 14px;
-  margin-top: -7px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+.level-body::-webkit-scrollbar {
+  display: none;
 }
 
-.level-tick::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 36px;
-  width: 4px;
-  border-top: 1px solid var(--level-line);
-}
-
-.level-tick.major::after {
-  left: 32px;
-  width: 8px;
-}
-
-.level-tick.major {
-  padding-right: 6px;
-  box-sizing: border-box;
-}
-
-/* level: long tick on the axis at its elevation and its name on the right */
-.level-item {
-  position: absolute;
-  left: 36px;
-  right: 0;
-  height: 14px;
-  margin-top: -7px;
-  pointer-events: auto;
+/* the arrows sit on the rail's axis (x = 22 px in levellist.ts), only when the levels scroll */
+.level-scroll {
+  display: none;
+  flex: none;
+  box-sizing: content-box;
+  width: 10px;
+  height: 6px;
+  margin-left: 9px; /* a 26 px wide target centred on the axis */
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--level-line);
   cursor: pointer;
 }
 
-.level-item::before {
-  content: "";
+.level-list.scrolls .level-scroll {
+  display: block;
+}
+
+.level-scroll svg {
+  display: block;
+  fill: currentColor;
+  stroke: var(--level-label-bg);
+  stroke-width: 1.5;
+  paint-order: stroke;
+  overflow: visible;
+}
+
+.level-scroll:hover {
+  color: var(--accent);
+}
+
+.level-scroll:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.level-rail {
   position: absolute;
-  top: 50%;
+  top: 0;
   left: 0;
-  width: 20px;
-  margin-top: -1px;
-  border-top: 2px solid var(--level-line);
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* the rail and its numbers carry the same halo as the texts, drawn as a stroke under them */
+.level-rail-line,
+.level-rail-tick {
+  stroke: var(--level-line);
+  stroke-width: 1;
+}
+
+.level-rail-label {
+  fill: var(--level-label-fg);
+  stroke: var(--level-label-bg);
+  stroke-width: 2.5px;
+  paint-order: stroke;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  text-anchor: end;
+  dominant-baseline: central;
+}
+
+.level-mark path {
+  fill: none;
+  stroke: var(--level-line);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.level-mark circle {
+  fill: var(--level-label-bg);
+  stroke: var(--level-line);
+  stroke-width: 1.25;
+}
+
+.level-mark.hot path {
+  opacity: 1;
+}
+
+.level-mark.active path {
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  opacity: 1;
+}
+
+.level-mark.active circle {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.level-rows {
+  margin: 0 0 0 44px;
+  padding: 0;
+  list-style: none;
+}
+
+.level-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: var(--radius);
+  outline: none;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .level-item-name {
-  position: absolute;
-  left: 24px;
-  right: 4px;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
+  line-height: 16px; /* room for the descenders (and underscores) the clip would cut */
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.level-item.active::before {
-  border-top-color: var(--accent);
+/* the exact elevation: only on the row under the pointer or with the focus */
+.level-item-z {
+  display: none;
+  flex: none;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
-.level-item.active .level-item-name {
+/* under the pointer the row becomes a label, like the ones in the scene */
+.level-item:hover,
+.level-item:focus-visible {
+  background: var(--level-label-bg);
+  text-shadow: none;
+}
+
+.level-item:hover .level-item-z,
+.level-item:focus-visible .level-item-z {
+  display: block;
+}
+
+.level-item:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.level-item.active {
   color: var(--accent);
   font-weight: 600;
 }
 
-/* exact elevation: appears on hover, to the left of the ruler */
-.level-item-z {
-  display: none;
-  position: absolute;
-  top: -2px;
-  right: calc(100% + 42px);
-  padding: 1px 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--level-label-bg);
-  box-shadow: var(--shadow-menu);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.level-item:hover .level-item-z {
-  display: block;
-}
-
-.level-item:hover::before {
-  border-top-color: var(--accent);
+.level-item.active .level-item-z {
+  font-weight: 400;
 }
 
 /* Options Bar of the Wall tool: under the ribbon, only while drawing */
