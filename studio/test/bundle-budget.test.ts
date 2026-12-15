@@ -22,8 +22,10 @@ describe.skipIf(!existsSync(ASSETS))('bundle budget', () => {
 
   it('N8AO and postprocessing are loaded on demand, not in the entry chunk', () => {
     expect(chunks.some((f) => f.startsWith('ao-pipeline-'))).toBe(true);
-    const entry = chunks.find((f) => f.startsWith('index-'))!;
-    expect(readFileSync(join(ASSETS, entry), 'utf8')).not.toContain('N8AOPass');
+    // several chunks are named index-*: the entry is one of them, none may carry N8AO
+    const entries = chunks.filter((f) => f.startsWith('index-'));
+    expect(entries.length).toBeGreaterThan(0);
+    for (const f of entries) expect(readFileSync(join(ASSETS, f), 'utf8'), f).not.toContain('N8AOPass');
   });
 
   it('PDF and OCR code are loaded on demand, not in the entry chunk', () => {
