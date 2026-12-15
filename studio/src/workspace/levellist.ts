@@ -1,14 +1,15 @@
-// Level table below the ViewCube: one row per level, top to bottom, with its name (the exact elevation shows on
-// the row under the pointer), all rows the same height so names never collide. On the left a dimensioned rail keeps the true scale: meter
-// ticks with round labels, a dot at each level's exact elevation and a curve from the dot to its row.
+// Level list below the ViewCube: one row per level, top to bottom, with its name aligned to the right (the exact
+// elevation shows on the row under the pointer), all rows the same height so names never collide. On the right a
+// dimensioned rail keeps the true scale: meter ticks with round labels, a dot at each level's exact elevation and
+// a curve from the dot to its row.
 // A click, Enter or Space selects a level.
 import type { LevelInfo } from '../render/levels';
 
 /** Height of a row (px). */
 export const ROW_H = 16;
-/** Width of the rail (labels, axis and links), left of the rows (px). */
-const RAIL_W = 44;
-/** x of the axis inside the rail (px); the meter labels end just left of it. */
+/** Width of the rail (links, axis and labels), right of the rows (px). */
+const RAIL_W = 48;
+/** x of the axis inside the rail (px): the links come from the rows on its left, the meter labels go on its right. */
 const AXIS_X = 22;
 /** Margin of the axis ends from the top and bottom of the table (px). */
 const RAIL_PAD = 5;
@@ -161,9 +162,9 @@ export function mountLevelList(host: HTMLElement, onSelect?: (path: string) => v
       rail.replaceChildren(svg('line', { class: 'level-rail-line', x1: AXIS_X, x2: AXIS_X, ...ends }));
       for (const t of layout.ticks) {
         const len = t.label === null ? 2.5 : 5;
-        rail.append(svg('line', { class: 'level-rail-tick', x1: AXIS_X - len, x2: AXIS_X, y1: t.y, y2: t.y }));
+        rail.append(svg('line', { class: 'level-rail-tick', x1: AXIS_X, x2: AXIS_X + len, y1: t.y, y2: t.y }));
         if (t.label !== null) {
-          const text = svg('text', { class: 'level-rail-label', x: AXIS_X - 7, y: t.y });
+          const text = svg('text', { class: 'level-rail-label', x: AXIS_X + 7, y: t.y });
           text.textContent = t.label;
           rail.append(text);
         }
@@ -171,9 +172,9 @@ export function mountLevelList(host: HTMLElement, onSelect?: (path: string) => v
       const rows = layout.rows.map(({ level, y, markY }, i) => {
         const active = on.has(level.path);
         const mark = svg('g', { class: active ? 'level-mark active' : 'level-mark' });
-        const mid = (AXIS_X + RAIL_W) / 2;
+        const mid = AXIS_X / 2;
         mark.append(
-          svg('path', { d: `M${AXIS_X} ${markY} C ${mid} ${markY}, ${mid} ${y}, ${RAIL_W} ${y}` }),
+          svg('path', { d: `M${AXIS_X} ${markY} C ${mid} ${markY}, ${mid} ${y}, 0 ${y}` }),
           svg('circle', { cx: AXIS_X, cy: markY, r: active ? 3 : 2 }),
         );
         marks.push(mark);

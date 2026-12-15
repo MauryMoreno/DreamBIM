@@ -882,8 +882,8 @@
 }
 
 /* Level list below the ViewCube, straight over the view (no box: texts with a halo, like the level labels):
-   one row per level (clicking selects it, the exact elevation shows under the pointer) and, on the left, a
-   dimensioned rail at true scale (meter ticks, a dot per level joined to its row). When the levels do not fit,
+   one row per level, its name aligned to the right (clicking selects it, the exact elevation shows under the
+   pointer) and, on the right, a dimensioned rail at true scale (meter ticks, a dot per level joined to its row). When the levels do not fit,
    they scroll with the wheel or with the arrows at both ends of the rail; there is no scrollbar. */
 .level-list {
   position: absolute;
@@ -922,14 +922,15 @@
   display: none;
 }
 
-/* the arrows sit on the rail's axis (x = 22 px in levellist.ts), only when the levels scroll */
+/* the arrows sit on the rail's axis (22 px into the 48 px rail, levellist.ts), only when the levels scroll */
 .level-scroll {
   display: none;
   flex: none;
   box-sizing: content-box;
   width: 10px;
   height: 6px;
-  margin-left: 9px; /* a 26 px wide target centred on the axis */
+  align-self: flex-end;
+  margin-right: 13px; /* a 26 px wide target centred on the axis */
   padding: 4px 8px;
   border: 0;
   background: none;
@@ -962,7 +963,7 @@
 .level-rail {
   position: absolute;
   top: 0;
-  left: 0;
+  right: 0;
   overflow: visible;
   pointer-events: none;
 }
@@ -981,7 +982,7 @@
   paint-order: stroke;
   font-size: 9.5px;
   font-variant-numeric: tabular-nums;
-  text-anchor: end;
+  text-anchor: start;
   dominant-baseline: central;
 }
 
@@ -1014,13 +1015,14 @@
 }
 
 .level-rows {
-  margin: 0 0 0 44px;
+  margin: 0 48px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .level-item {
   display: flex;
+  flex-direction: row-reverse; /* the name against the rail, the elevation on its left */
   align-items: center;
   gap: 8px;
   height: 16px;
@@ -1036,6 +1038,7 @@
   min-width: 0;
   overflow: hidden;
   line-height: 16px; /* room for the descenders (and underscores) the clip would cut */
+  text-align: right;
   text-overflow: ellipsis;
 }
 
