@@ -1,5 +1,5 @@
 {
-  "source": "../SnowdonTowers-Clean",
+  "source": "../../dreambim-sample",
   "maxModelMB": 250,
   "skipFolders": ["Microsoft", "__pycache__", "node_modules"],
   "fullFolders": ["06_LIBRARY"],
