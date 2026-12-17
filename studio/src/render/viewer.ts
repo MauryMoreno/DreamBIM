@@ -266,6 +266,9 @@ export class Viewer {
 
   // Ambient occlusion
 
+  /** Lighter frames (lower pixel ratio, frozen shadows) while the camera moves; on by default. */
+  get lightMotion() { return this.loopSub.motion.enabled; }
+  set lightMotion(on: boolean) { this.loopSub.motion.enabled = on; }
   get aoOn() { return this.aoSub.enabled; }
   /** Turns ambient occlusion on or off (remembered between sessions). */
   setAo(on: boolean) { this.aoSub.setEnabled(on); }

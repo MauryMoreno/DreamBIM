@@ -69,24 +69,6 @@ function sampleFiles(): Plugin {
   };
 }
 
-/**
- * The dev log (public/devlog/). Vite's SPA fallback answers `/devlog` and `/devlog/` with the app's
- * index.html, so in development and preview they are pointed at the page itself; in production the deploy
- * uploads it under the extensionless key `devlog` (scripts/web/deploy.ts).
- */
-function devlogPage(): Plugin {
-  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
-    const [path, query] = (req.url ?? '').split('?');
-    if (path === '/devlog' || path === '/devlog/') req.url = `/devlog/index.html${query ? `?${query}` : ''}`;
-    next();
-  };
-  return {
-    name: 'ifcx-devlog-page',
-    configureServer: (server) => void server.middlewares.use(rewrite),
-    configurePreviewServer: (server) => void server.middlewares.use(rewrite),
-  };
-}
-
 export default defineConfig({
   base: './',
   clearScreen: false,
@@ -107,5 +89,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [devlogPage(), ocrFiles(), sampleFiles()],
+  plugins: [ocrFiles(), sampleFiles()],
 });

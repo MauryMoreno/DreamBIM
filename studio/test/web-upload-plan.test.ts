@@ -2,6 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { uploadPlan } from '../scripts/web/upload-plan';
 
+/** The excludes every sync group ends with: /home and /devlog belong to dreambim-home. */
+const OWNED = ['--exclude', 'home', '--exclude', 'home/*', '--exclude', 'devlog', '--exclude', 'devlog/*'];
+
 const find = (groups: ReturnType<typeof uploadPlan>['groups'], contentType: string, cacheControl: string) =>
   groups.find((g) => g.contentType === contentType && g.cacheControl === cacheControl);
 
@@ -11,20 +14,20 @@ describe('uploadPlan', () => {
     expect(unknown).toEqual([]);
     expect(find(groups, 'application/json', 'public,max-age=300')?.args).toEqual([
       '--exclude', '*', '--include', '*.ifcx', '--exclude', 'assets/*', '--exclude', 'index.html',
-      '--exclude', 'builtbot/_next/static/*', '--exclude', 'builtbot/*.html', '--exclude', 'devlog/*',
+      '--exclude', 'builtbot/_next/static/*', '--exclude', 'builtbot/*.html', ...OWNED,
     ]);
   });
 
   it('assets/ carries a one-year immutable cache and its explicit type', () => {
     const { groups } = uploadPlan(['assets/index-abc.js', 'assets/index-abc.css']);
-    expect(find(groups, 'text/javascript', 'public,max-age=31536000,immutable')?.args).toEqual(['--exclude', '*', '--include', 'assets/*.js']);
+    expect(find(groups, 'text/javascript', 'public,max-age=31536000,immutable')?.args).toEqual(['--exclude', '*', '--include', 'assets/*.js', ...OWNED]);
     expect(find(groups, 'text/css', 'public,max-age=31536000,immutable')).toBeDefined();
   });
 
   it('el worker de PDF (.mjs) se sirve como JavaScript, o el navegador no lo ejecuta', () => {
     const { groups, unknown } = uploadPlan(['assets/pdf.worker.min-abc.mjs']);
     expect(unknown).toEqual([]);
-    expect(find(groups, 'text/javascript', 'public,max-age=31536000,immutable')?.args).toEqual(['--exclude', '*', '--include', 'assets/*.mjs']);
+    expect(find(groups, 'text/javascript', 'public,max-age=31536000,immutable')?.args).toEqual(['--exclude', '*', '--include', 'assets/*.mjs', ...OWNED]);
   });
 
   it('a text file of more than 9 MB is precompressed and excluded from the normal sync (CloudFront does not compress beyond 10 MB)', () => {
@@ -46,15 +49,19 @@ describe('uploadPlan', () => {
 
   it('index.html no se cachea', () => {
     const { groups } = uploadPlan(['index.html']);
-    expect(find(groups, 'text/html', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'index.html']);
+    expect(find(groups, 'text/html', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'index.html', ...OWNED]);
   });
 
-  it('the dev log (/devlog) is uploaded without cache, so a hand edit shows up right away', () => {
-    const { groups, unknown } = uploadPlan(['devlog/index.html', 'devlog/devlog.md', 'devlog/devlog.js', 'devlog/devlog.d.ts']);
-    expect(unknown).toEqual([]); // the .d.ts sits next to the script for typecheck: it is not part of the site
-    expect(find(groups, 'text/html', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'devlog/*.html']);
-    expect(find(groups, 'text/markdown; charset=utf-8', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'devlog/*.md']);
-    expect(find(groups, 'text/javascript', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'devlog/*.js']);
+  it('every sync group leaves /home and /devlog alone: dreambim-home uploads them, so --delete must not remove them', () => {
+    const { groups } = uploadPlan(['index.html', 'assets/a.js', 'logo.svg', 'm.ifcx', 'builtbot/x.html', 'builtbot/_next/static/c.js']);
+    const owned = ['home', 'home/*', 'devlog', 'devlog/*'];
+    for (const g of groups) {
+      const lastInclude = g.args.lastIndexOf('--include');
+      for (const pattern of owned) {
+        const at = g.args.findIndex((a, i) => i > 0 && g.args[i - 1] === '--exclude' && a === pattern);
+        expect(at, `${g.contentType} ${g.cacheControl} excludes ${pattern}`).toBeGreaterThan(lastInclude); // the last filters win
+      }
+    }
   });
 
   it('an extension without a known type is reported instead of being uploaded with a guessed type', () => {
@@ -64,13 +71,13 @@ describe('uploadPlan', () => {
   it('el HTML de BuiltBot no se cachea, como index.html', () => {
     const { groups, unknown } = uploadPlan(['builtbot/index.html', 'builtbot/404.html']);
     expect(unknown).toEqual([]);
-    expect(find(groups, 'text/html', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'builtbot/*.html']);
+    expect(find(groups, 'text/html', 'no-cache')?.args).toEqual(['--exclude', '*', '--include', 'builtbot/*.html', ...OWNED]);
   });
 
   it('the hashed static files of BuiltBot (_next/static) carry a one-year immutable cache', () => {
     const { groups } = uploadPlan(['builtbot/_next/static/chunks/a.js', 'builtbot/_next/static/css/b.css', 'builtbot/_next/static/media/f.woff2']);
     expect(find(groups, 'text/javascript', 'public,max-age=31536000,immutable')?.args).toEqual([
-      '--exclude', '*', '--include', 'builtbot/_next/static/*.js',
+      '--exclude', '*', '--include', 'builtbot/_next/static/*.js', ...OWNED,
     ]);
     expect(find(groups, 'text/css', 'public,max-age=31536000,immutable')).toBeDefined();
     expect(find(groups, 'font/woff2', 'public,max-age=31536000,immutable')).toBeDefined();
