@@ -85,7 +85,8 @@ export function createDocumentFlow(d: DocumentFlowDeps): DocumentFlow {
       ...(tourPath ? { onStartTour: () => void openTour({ first: QUICK_ID, prepare: prepareTour }), onOpenTourModel: () => void openFile(tourPath!) } : {}),
       onCollection: () => d.showCollection(),
       onDocuments: () => d.showDocuments(),
-      // The key is the extensionless `devlog` (see scripts/web/deploy.ts): on the S3 origin `/devlog/` would 404.
+      // The dev log lives at the extensionless key `devlog`, uploaded by the dreambim-home repository: on the S3
+      // origin `/devlog/` would 404.
       ...(isWeb() ? { onDevLog: () => window.open(`${import.meta.env.BASE_URL}devlog`, '_blank', 'noopener') } : {}),
       ...(current ? { onRevitAddin: () => showAddinDialog(current) } : {}),
     };
