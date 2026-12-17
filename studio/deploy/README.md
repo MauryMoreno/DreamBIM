@@ -57,7 +57,7 @@ to its own stack, `deploy/converter.yaml`:
 1. `POST` to the `sign` function (Function URL): it returns a presigned S3 POST (`.ifc` only, at most 300 MB) and
    presigned GETs for the status and the result.
 2. The browser uploads the `.ifc` straight to S3 (`uploads/<job>/`). Lambda only accepts 6 MB per request.
-3. The upload starts the `convert` function: the container image of `converter/aws/Dockerfile`, which runs the same
+3. The upload starts the `convert` function: the container image of `aws/Dockerfile` in [ifc2ifcx](https://github.com/MauryMoreno/ifc2ifcx), which runs the same
    converter as the CLI (3 GB memory by default, 15 min timeout). It writes `jobs/<job>/status.json` and the `.ifcx` (gzip),
    and deletes the `.ifc`.
 4. The browser reads the status every 3 s, downloads the `.ifcx`, keeps it next to the `.ifc` in the tab's memory
@@ -71,6 +71,8 @@ npm run deploy:converter   # needs Docker running: image -> ECR -> stack ifcx-co
 npm run deploy:web         # publishes converter.json with the endpoint
 ```
 
+- `deploy:converter` builds the image from a checkout of [ifc2ifcx](https://github.com/MauryMoreno/ifc2ifcx)
+  next to DreamBIM (`../ifc2ifcx`) or from the folder in `IFC2IFCX_DIR`, and tags it with that checkout's commit.
 - `deploy:converter` creates the ECR repository `ifcx-converter` the first time (it keeps the last 3 images),
   deploys the stack with the image by digest and passes its `ConnectOrigins` output to `web-demo.yaml`
   (`ConverterOrigins`, added to `connect-src`).

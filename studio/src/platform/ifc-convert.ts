@@ -7,7 +7,7 @@ export interface ConverterInfo {
   signUrl: string;
 }
 
-/** Answer of the sign function (converter/aws/handler.py). */
+/** Answer of the sign function (aws/handler.py of the ifc2ifcx repository). */
 interface Job {
   job: string;
   name: string;
