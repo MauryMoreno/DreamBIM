@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apuDe, type ApuRule } from '../../Snowdon Towers Example/00_MANAGEMENT/generar_costos_estructura';
+import { apuDe, type ApuRule } from '../../../dreambim-sample/source/00_MANAGEMENT/generar_costos_estructura';
 
 const AE = 'Acero estructural';
 const HA = 'Hormigón armado';

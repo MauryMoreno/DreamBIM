@@ -9,7 +9,7 @@ import { parseIfcx } from '../src/ifcx/layers';
 import { locateImport } from '../src/model/schemas';
 import { buildFileGraph, type GraphReader } from '../src/composer/filegraph';
 
-const PROJECT = resolve(dirname(fileURLToPath(import.meta.url)), '../../Snowdon Towers Example');
+const PROJECT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../dreambim-sample/source');
 
 const reader: GraphReader = {
   read: async (location) => parseIfcx(readFileSync(location, 'utf8')), // Node accepts '/' separators on Windows
