@@ -21,9 +21,18 @@ jobs:
         working-directory: studio
     steps:
       - uses: actions/checkout@v4
-        with:
-          # References/IFC5-development: the official IFC5 code that ifcx-compose.test.ts compares with
-          submodules: true
+
+      # The official IFC5 code that ifcx-compose.test.ts compares with (not in this repo), at the commit ifc2ifcx pins too
+      - name: Official IFC5 code
+        working-directory: ${{ runner.temp }}
+        env:
+          IFC5_DEVELOPMENT_COMMIT: 1a63082ada967c683cfacee2005f8f749c8e1b79
+        run: |
+          git init -q IFC5-development
+          cd IFC5-development
+          git fetch -q --depth 1 https://github.com/buildingSMART/IFC5-development "$IFC5_DEVELOPMENT_COMMIT"
+          git checkout -q FETCH_HEAD
+          echo "IFC5_DIR=$PWD" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
