@@ -1,13 +1,13 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Dream BIM IFC -> IFCX conversion service for the web demo. The browser uploads the .ifc straight to S3 with a
-  presigned POST, a Lambda converts it with IfcOpenShell (converter/) and the browser downloads the .ifcx. Every
+  presigned POST, a Lambda converts it with IfcOpenShell (ifc2ifcx) and the browser downloads the .ifcx. Every
   file is deleted after one day.
 
 Parameters:
   ImageUri:
     Type: String
-    Description: ECR image of converter/aws/Dockerfile (npm run deploy:converter pushes it and passes it here).
+    Description: ECR image of aws/Dockerfile of the ifc2ifcx repository (npm run deploy:converter pushes it and passes it here).
   SiteOrigins:
     Type: CommaDelimitedList
     Default: 'https://dreambim.maudigitalconstructor.com,http://localhost:1420,http://localhost:4173'

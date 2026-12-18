@@ -7,6 +7,8 @@
 //   - the official bsi::ifc::prop::* properties are present with the same value
 //   - bounding box in world coordinates of its own geometry (tolerance 1 mm)
 // Also: validation of the generated one with the schema validator of the reference.
+// Called by tools/check_examples.py of ifc2ifcx (https://github.com/MauryMoreno/ifc2ifcx), which is why
+// nothing here imports it (knip.json ignores it).
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { compose } from '../src/ifcx/compose';

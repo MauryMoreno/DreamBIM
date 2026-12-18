@@ -22,7 +22,6 @@ Follow the requirements and the usage steps in the [README](README.md). Read the
   ```sh
   cd studio && npm run typecheck && npm test && npm run knip
   cd studio/src-tauri && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
-  cd converter && .venv/Scripts/python -m pytest tests
   ```
 
 ## License
