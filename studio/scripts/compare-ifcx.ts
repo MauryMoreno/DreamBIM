@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { compose } from '../src/ifcx/compose';
 import type { ComposedNode, IfcxFile } from '../src/ifcx/types';
-import { compose3 } from '../../References/IFC5-development-main/IFC5-development-main/src/viewer/compose-flattened';
+import { compose3 } from '../../References/IFC5-development/src/viewer/compose-flattened';
 
 type M = number[]; // 4x4 by rows, USD convention (row vector)
 const I: M = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];

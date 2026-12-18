@@ -21,6 +21,9 @@ jobs:
         working-directory: studio
     steps:
       - uses: actions/checkout@v4
+        with:
+          # References/IFC5-development: the official IFC5 code that ifcx-compose.test.ts compares with
+          submodules: true
 
       - uses: actions/setup-node@v4
         with:
