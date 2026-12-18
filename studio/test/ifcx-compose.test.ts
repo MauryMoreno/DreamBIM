@@ -2,12 +2,18 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, globSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { compose } from '../src/ifcx/compose';
 import { resolveStack, type Layer } from '../src/ifcx/layers';
 import type { ComposedNode, IfcxFile, IfcxNode } from '../src/ifcx/types';
-// Reference implementation of buildingSMART, used as an oracle.
-import { LoadIfcxFile, Federate } from '../../References/IFC5-development-main/IFC5-development-main/src/ifcx-core/workflows';
+
+// Reference implementation of buildingSMART (IFC5-development), used as an oracle. It is not in this repo: CI downloads
+// the pinned commit and sets IFC5_DIR; locally, point IFC5_DIR at a checkout to run the equivalence tests.
+const IFC5_DIR = process.env.IFC5_DIR;
+if (process.env.CI && !IFC5_DIR) throw new Error('IFC5_DIR is not set: CI must download IFC5-development');
+type Reference = { LoadIfcxFile: (input: unknown, ...flags: boolean[]) => unknown; Federate: (files: unknown[]) => unknown };
+const reference: Reference | null = IFC5_DIR
+  ? await import(/* @vite-ignore */ join(IFC5_DIR, 'src/ifcx-core/workflows.ts').replace(/\\/g, '/'))
+  : null;
 
 const file = (data: IfcxNode[], id = 'f'): IfcxFile => ({
   header: { id, ifcxVersion: 'ifcx_alpha', dataVersion: '1', author: '', timestamp: '' },
@@ -340,18 +346,18 @@ function compare(mine: ComposedNode, ref: Ref, path: string, errs: string[]) {
   for (const c of mine.children) compare(c, ref.children.get(c.name)!, `${path}/${c.name}`, errs);
 }
 
-const EX_DIR = fileURLToPath(new URL('../../References/IFC5-development-main/IFC5-development-main/examples/', import.meta.url));
-const examples = globSync('**/*.ifcx', { cwd: EX_DIR })
+const EX_DIR = IFC5_DIR ? join(IFC5_DIR, 'examples') : '';
+const examples = (reference ? globSync('**/*.ifcx', { cwd: EX_DIR }) : [])
   .map(p => p.replace(/\\/g, '/'))
   // the heaviest models are tested separately (the reference takes too long with them)
   .filter(p => !/TeklaHouse|Hero Model|Railway_project_IFC5|Roadway/.test(p));
 
-describe('equivalencia con la referencia', () => {
+describe.skipIf(!reference)('equivalencia con la referencia', () => {
   it.each(examples)('%s', (p) => {
     const f = JSON.parse(readFileSync(join(EX_DIR, p), 'utf-8')) as IfcxFile;
     let ref: Ref;
     try {
-      ref = LoadIfcxFile(Federate([f as any]), false, true) as unknown as Ref;
+      ref = reference!.LoadIfcxFile(reference!.Federate([f]), false, true) as Ref;
     } catch (e) {
       console.warn(`referencia falla con ${p}: ${(e as Error).message}`);
       return; // no oracle for this file
@@ -374,18 +380,18 @@ describe('equivalencia con la referencia', () => {
 });
 
 // Modelos grandes: solo con HEAVY=1 (tardan varios segundos en la referencia).
-const heavy = globSync('**/*.ifcx', { cwd: EX_DIR })
+const heavy = (reference ? globSync('**/*.ifcx', { cwd: EX_DIR }) : [])
   .map(p => p.replace(/\\/g, '/'))
   .filter(p => /TeklaHouse|Hero Model|Railway_project_IFC5|Roadway/.test(p));
 
-describe.runIf(process.env.HEAVY)('equivalencia (modelos grandes)', () => {
+describe.runIf(process.env.HEAVY && reference)('equivalencia (modelos grandes)', () => {
   it.each(heavy)('%s', (p) => {
     const f = JSON.parse(readFileSync(join(EX_DIR, p), 'utf-8')) as IfcxFile;
     let t = performance.now();
     const mine = compose([f]);
     const tMine = performance.now() - t;
     t = performance.now();
-    const ref = LoadIfcxFile(Federate([f as any]), false, true) as unknown as Ref;
+    const ref = reference!.LoadIfcxFile(reference!.Federate([f]), false, true) as Ref;
     const tRef = performance.now() - t;
     console.log(`${p}: propio ${tMine.toFixed(0)} ms, referencia ${tRef.toFixed(0)} ms, nodos ${mine.byPath.size}`);
     const errs: string[] = [];

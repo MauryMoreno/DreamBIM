@@ -12,6 +12,6 @@
     "resolveJsonModule": true
   },
   "include": ["src", "test", "scripts/*.ts", "vite.config.ts", "vitest.config.ts"],
-  // they depend on unversioned local folders (References/, Snowdon Towers Example/) and on code without strict types
+  // they depend on unversioned local folders (the official IFC5 code in IFC5_DIR, ../dreambim-sample/source) and on code without strict types
   "exclude": ["test/ifcx-compose.test.ts", "test/structure-unit-price.test.ts", "test/budget-snowdon.test.ts", "scripts/compare-ifcx.ts"]
 }
