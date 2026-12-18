@@ -7,7 +7,7 @@ import { compose } from '../src/ifcx/compose';
 import { resolveStack, type Layer } from '../src/ifcx/layers';
 import type { ComposedNode, IfcxFile, IfcxNode } from '../src/ifcx/types';
 // Reference implementation of buildingSMART, used as an oracle.
-import { LoadIfcxFile, Federate } from '../../References/IFC5-development-main/IFC5-development-main/src/ifcx-core/workflows';
+import { LoadIfcxFile, Federate } from '../../References/IFC5-development/src/ifcx-core/workflows';
 
 const file = (data: IfcxNode[], id = 'f'): IfcxFile => ({
   header: { id, ifcxVersion: 'ifcx_alpha', dataVersion: '1', author: '', timestamp: '' },
@@ -340,7 +340,7 @@ function compare(mine: ComposedNode, ref: Ref, path: string, errs: string[]) {
   for (const c of mine.children) compare(c, ref.children.get(c.name)!, `${path}/${c.name}`, errs);
 }
 
-const EX_DIR = fileURLToPath(new URL('../../References/IFC5-development-main/IFC5-development-main/examples/', import.meta.url));
+const EX_DIR = fileURLToPath(new URL('../../References/IFC5-development/examples/', import.meta.url));
 const examples = globSync('**/*.ifcx', { cwd: EX_DIR })
   .map(p => p.replace(/\\/g, '/'))
   // the heaviest models are tested separately (the reference takes too long with them)

@@ -1,0 +1,3 @@
+[submodule "References/IFC5-development"]
+	path = References/IFC5-development
+	url = https://github.com/buildingSMART/IFC5-development
