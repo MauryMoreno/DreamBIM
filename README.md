@@ -1,6 +1,6 @@
 # DreamBIM
 
-Open-source tools for working with **IFCx (IFC5 alpha)**: **Dream BIM**, a desktop BIM application with the Revit layout, and an IFC→IFCx converter.
+Open-source tools for working with **IFCx (IFC5 alpha)**: **Dream BIM**, a desktop BIM application with the Revit layout. The IFC→IFCx converter lives in its own repository, [ifc2ifcx](https://github.com/MauryMoreno/ifc2ifcx).
 
 Dream BIM opens, composes, models, classifies, budgets and schedules IFCx models. It never rewrites the original model file: everything it adds goes into IFCx layers.
 
@@ -11,7 +11,6 @@ Dream BIM opens, composes, models, classifies, budgets and schedules IFCx models
 | Folder | Technology | What it is |
 |---|---|---|
 | [`studio/`](studio/) | Tauri 2 (Rust) + Vite + TypeScript | Dream BIM desktop application |
-| [`converter/`](converter/) | Python 3.12 + IfcOpenShell | Converter from IFC2X3, IFC4 and IFC4X3 to `.ifcx` ([README](converter/README.md)) |
 | [`docs/`](docs/) | Markdown | [Architecture guide](docs/architecture.md) |
 
 ## Dream BIM
@@ -36,7 +35,6 @@ The **Assistant** shows BuiltBot inside Dream BIM. The agent (`chatbot-revit/AI_
 
 - Node 22
 - Rust 1.90 or higher
-- Python 3.12 (only for the converter)
 - Windows 10/11 with WebView2 (included in Windows 11)
 
 ## Usage
@@ -60,21 +58,15 @@ The disk commands of the desktop app only reach the folders the user picked (a f
 
 ### Converter
 
-```sh
-cd converter
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
-.venv/Scripts/python -m ifc2ifcx model.ifc      # writes model.ifcx next to it
-```
-
-The options are in the [converter README](converter/README.md).
+The IFC→IFCx converter (Python 3.12 + IfcOpenShell) is [ifc2ifcx](https://github.com/MauryMoreno/ifc2ifcx), a separate repository. **Import IFC…** in
+the web demo calls it as a service; `npm run deploy:converter` builds its image from a checkout next to this one
+(`../ifc2ifcx`) or from the folder in `IFC2IFCX_DIR` (see [`studio/deploy/README.md`](studio/deploy/README.md)).
 
 ## Tests and checks
 
 ```sh
 cd studio && npm run typecheck && npm test && npm run knip
 cd studio/src-tauri && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
-cd converter && .venv/Scripts/python -m pytest tests
 ```
 
 `npm test` does not check types. Also run `npm run typecheck`, because `npm run build` fails if `tsc` reports errors. CI runs all of the above plus `npm audit` and `cargo audit`.
