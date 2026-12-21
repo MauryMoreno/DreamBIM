@@ -10,9 +10,9 @@ import { computeBudget } from '../src/costs/budget';
 import { elementCode, readCostSystem } from '../src/costs/system';
 import { elementMeasures } from '../src/costs/takeoff';
 import { materialNodes } from '../src/materials/nodes';
-import { loadFile, quantityRows } from '../../Snowdon Towers Example/00_MANAGEMENT/cantidades_node';
+import { loadFile, quantityRows } from '../../../dreambim-sample/source/00_MANAGEMENT/cantidades_node';
 
-const PROJECT = resolve(dirname(fileURLToPath(import.meta.url)), '../../Snowdon Towers Example');
+const PROJECT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../dreambim-sample/source');
 const STR = join(PROJECT, '02_SHARED', 'STR', 'PRJ-MMA-ZZ-ZZ-M3-S-0001');
 /** The total of the budget as the migration script printed it (to the cent). */
 const TOTAL = 1_668_126.71;

@@ -1,17 +1,29 @@
 // Compares a generated IFCX with the official buildingSMART IFCX and validates its schema.
 //
-//   npx vite-node scripts/compare-ifcx.ts -- official.ifcx generated.ifcx [--json report.json]
+//   IFC5_DIR=<IFC5-development checkout> npx vite-node -c vitest.config.ts scripts/compare-ifcx.ts -- official.ifcx generated.ifcx [--json report.json]
 //
 // Criteria (per entity with bsi::ifc::class, paired by UUID):
 //   - exists in both, same class and same parent (nearest classified entity)
 //   - the official bsi::ifc::prop::* properties are present with the same value
 //   - bounding box in world coordinates of its own geometry (tolerance 1 mm)
 // Also: validation of the generated one with the schema validator of the reference.
+// Called by tools/check_examples.py of ifc2ifcx (https://github.com/MauryMoreno/ifc2ifcx), which is why
+// nothing here imports it (knip.json ignores it).
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { compose } from '../src/ifcx/compose';
 import type { ComposedNode, IfcxFile } from '../src/ifcx/types';
-import { compose3 } from '../../References/IFC5-development-main/IFC5-development-main/src/viewer/compose-flattened';
+import { join } from 'node:path';
+
+// The official composition, from a checkout of buildingSMART IFC5-development (not in this repo).
+const IFC5_DIR = process.env.IFC5_DIR;
+if (!IFC5_DIR) {
+  console.error('Set IFC5_DIR to a checkout of https://github.com/buildingSMART/IFC5-development');
+  process.exit(1);
+}
+const { compose3 } = (await import(/* @vite-ignore */ join(IFC5_DIR, 'src/viewer/compose-flattened.ts').replace(/\\/g, '/'))) as {
+  compose3: (files: unknown[]) => Promise<unknown>;
+};
 
 type M = number[]; // 4x4 by rows, USD convention (row vector)
 const I: M = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];

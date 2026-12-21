@@ -1,7 +1,8 @@
 // Deploys the IFC -> IFCX conversion service of the web demo (deploy/converter.yaml): builds the image of
-// converter/aws/Dockerfile, pushes it to ECR, creates or updates the stack and lets the web CSP reach it.
+// aws/Dockerfile of the ifc2ifcx repository, pushes it to ECR, creates or updates the stack and lets the web CSP reach it.
 // Usage: npm run deploy:converter   (needs Docker running and the AWS CLI authenticated; see deploy/README.md)
 // Then run npm run deploy:web so that the demo publishes converter.json and offers Import IFC…
+// The converter is its own repository (https://github.com/MauryMoreno/ifc2ifcx): a checkout next to this one (../ifc2ifcx) or IFC2IFCX_DIR.
 import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -27,8 +28,13 @@ try {
   aws('ecr', 'put-lifecycle-policy', '--repository-name', REPO, '--lifecycle-policy-text', JSON.stringify(policy), '--output', 'text');
 }
 
-const converter = resolve('..', 'converter');
-const tag = `${run('git', ['rev-parse', '--short', 'HEAD'])}-${Date.now()}`;
+// studio/ -> the folder that holds the DreamBIM checkout
+const converter = process.env.IFC2IFCX_DIR ?? resolve('..', '..', 'ifc2ifcx');
+if (!existsSync(resolve(converter, 'aws', 'Dockerfile'))) {
+  throw new Error(`No ifc2ifcx checkout at ${converter}: clone ${'https://github.com/MauryMoreno/ifc2ifcx'} next to DreamBIM or set IFC2IFCX_DIR`);
+}
+// the image carries the converter, so it is tagged with the converter's commit
+const tag = `${execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: converter, encoding: 'utf8' }).trim()}-${Date.now()}`;
 const image = `${registry}/${REPO}:${tag}`;
 // Lambda needs a single-platform Docker v2 manifest: no provenance attestation
 execFileSync('docker', ['build', '--platform', 'linux/amd64', '--provenance=false', '-f', 'aws/Dockerfile', '-t', image, '.'], { cwd: converter, stdio: 'inherit' });
