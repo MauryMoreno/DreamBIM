@@ -1,24 +1,33 @@
-// La demo web publica la interfaz de BuiltBot (chatbot-revit/frontend), que es la misma que usa la app de Revit.
-// So that the demo always comes from a known commit and not from whatever is half done on disk, the deploy
-// only builds BuiltBot from the branch of the web version and with `frontend/` without pending changes.
+// The Assistant's interface comes from the private dreambim-chat repository (frontend/). This says where it is and,
+// so that the demo always comes from a known commit and not from whatever is half done on disk, the deploy only
+// builds it from its main branch and with `frontend/` without pending changes.
+import { resolve } from 'node:path';
 
-export const BUILTBOT_BRANCH = 'builtbot-web';
+export const CHAT_BRANCH = 'main';
 
-export interface BuiltBotGit {
-  /** `git rev-parse --abbrev-ref HEAD` (con HEAD suelto da `HEAD`). */
+/**
+ * Folder of dreambim-chat: `DREAMBIM_CHAT_DIR` or the sibling of the DreamBIM checkout. It is not
+ * `IFCX_CHATBOT_DIR`: that one is chatbot-revit, where the desktop app finds the Python agent.
+ */
+export function chatDir(env: string | undefined, studio: string): string {
+  return env ? resolve(env) : resolve(studio, '..', '..', 'dreambim-chat');
+}
+
+export interface ChatGit {
+  /** `git rev-parse --abbrev-ref HEAD` (a detached HEAD gives `HEAD`). */
   branch: string;
-  /** Rutas con cambios sin confirmar dentro de `frontend/` (`git status --porcelain -- frontend`). */
+  /** Paths with uncommitted changes inside `frontend/` (`git status --porcelain -- frontend`). */
   dirtyFrontend: string[];
   /** `git rev-parse --short HEAD`. */
   commit: string;
 }
 
-export function checkBuiltBotSource(git: BuiltBotGit): { ok: true; commit: string } | { ok: false; reason: string } {
-  if (git.branch !== BUILTBOT_BRANCH) {
-    return { ok: false, reason: `chatbot-revit must be on branch ${BUILTBOT_BRANCH} (is on ${git.branch})` };
+export function checkChatSource(git: ChatGit): { ok: true; commit: string } | { ok: false; reason: string } {
+  if (git.branch !== CHAT_BRANCH) {
+    return { ok: false, reason: `dreambim-chat must be on branch ${CHAT_BRANCH} (is on ${git.branch})` };
   }
   if (git.dirtyFrontend.length) {
-    return { ok: false, reason: `chatbot-revit/frontend has uncommitted changes: ${git.dirtyFrontend.join(', ')}` };
+    return { ok: false, reason: `dreambim-chat/frontend has uncommitted changes: ${git.dirtyFrontend.join(', ')}` };
   }
   return { ok: true, commit: git.commit };
 }

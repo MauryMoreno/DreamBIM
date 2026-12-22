@@ -48,7 +48,7 @@ npm run tauri dev       # opens the app in development mode
 npm run tauri build     # builds the installer (unsigned)
 ```
 
-The Assistant needs the `chatbot-revit` repository next to this one, or at the path in `IFCX_CHATBOT_DIR`. The CDE folder is taken from `IFCX_PROJECT_DIR`. To copy the BuiltBot build to `studio/public/builtbot/`:
+The Assistant needs the `chatbot-revit` repository next to this one, or at the path in `IFCX_CHATBOT_DIR`. The CDE folder is taken from `IFCX_PROJECT_DIR`. Its interface comes from `dreambim-chat`, a private repository, next to this one or at the path in `DREAMBIM_CHAT_DIR`. To build it and copy it to `studio/public/builtbot/`:
 
 ```sh
 npm run sync-builtbot

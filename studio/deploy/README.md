@@ -42,11 +42,12 @@ of the stack: the own domain if there is one).
 
 The demo carries BuiltBot: the agent runs in the browser and calls the provider (Anthropic, OpenAI or DeepSeek)
 directly with the key each user enters; there is no new server and the key does not go through this infrastructure.
-The interface is that of `chatbot-revit/frontend`, which `npm run deploy:web` builds with `npm run sync-builtbot`.
+The interface is that of `dreambim-chat/frontend` (a private repository), which `npm run deploy:web` builds with `npm run sync-builtbot`.
 
-- The demo only builds BuiltBot from the **`builtbot-web`** branch of `chatbot-revit` and with `frontend/` without
-  uncommitted changes; otherwise the deploy stops with the reason. It prints the commit (`BuiltBot <commit>`).
-- `IFCX_CHATBOT_DIR` points to another `chatbot-revit` folder (by default, the sibling of `IFCx`).
+- The demo only builds it from the **`main`** branch of `dreambim-chat` and with `frontend/` without
+  uncommitted changes; otherwise the deploy stops with the reason. It prints the commit (`dreambim-chat <commit>`).
+- `DREAMBIM_CHAT_DIR` points to another `dreambim-chat` folder (by default, next to the DreamBIM checkout). Install its
+  dependencies once with `pnpm install` in its `frontend/`.
 - The conversations and the key live only in each user's browser.
 
 ## Import IFC (conversion service)

@@ -3,10 +3,10 @@
 import { execFileSync, execSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { SAMPLE_DIR } from '../../src/platform/sample-root';
-import { checkBuiltBotSource } from './builtbot-guard';
+import { chatDir, checkChatSource } from './builtbot-guard';
 import { uploadPlan } from './upload-plan';
 
 const STACK = process.env.STACK_NAME ?? 'ifcx-studio-demo';
@@ -24,16 +24,16 @@ const outputs = Object.fromEntries(
 const { BucketName: bucket, DistributionId: distribution, DistributionDomain: domain } = outputs;
 if (!bucket || !distribution || !domain) throw new Error(`Stack ${STACK} has no BucketName/DistributionId/DistributionDomain outputs`);
 
-// La demo lleva BuiltBot (el Asistente): se compila solo desde un commit conocido de la rama web de chatbot-revit
-const chatbot = process.env.IFCX_CHATBOT_DIR ? resolve(process.env.IFCX_CHATBOT_DIR) : resolve('..', '..', 'chatbot-revit');
-const git = (...args: string[]): string => execFileSync('git', ['-C', chatbot, ...args], { encoding: 'utf8' }).trim();
-const source = checkBuiltBotSource({
+// The demo carries the Assistant's interface: it is built only from a known commit of dreambim-chat
+const chat = chatDir(process.env.DREAMBIM_CHAT_DIR, process.cwd());
+const git = (...args: string[]): string => execFileSync('git', ['-C', chat, ...args], { encoding: 'utf8' }).trim();
+const source = checkChatSource({
   branch: git('rev-parse', '--abbrev-ref', 'HEAD'),
   dirtyFrontend: git('status', '--porcelain', '--', 'frontend').split(/\r?\n/).filter(Boolean).map((l) => l.slice(3)),
   commit: git('rev-parse', '--short', 'HEAD'),
 });
 if (!source.ok) throw new Error(source.reason);
-console.log(`BuiltBot ${source.commit}`);
+console.log(`dreambim-chat ${source.commit}`);
 execSync('npm run sync-builtbot', { stdio: 'inherit' });
 execSync('npm run build:web', { stdio: 'inherit' });
 execSync('npm run sample:web', { stdio: 'inherit' });

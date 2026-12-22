@@ -1,36 +1,45 @@
 // @vitest-environment node
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BUILTBOT_BRANCH, checkBuiltBotSource } from '../scripts/web/builtbot-guard';
+import { CHAT_BRANCH, chatDir, checkChatSource } from '../scripts/web/builtbot-guard';
 
-describe('origen de BuiltBot para la demo web', () => {
-  it('la rama es builtbot-web', () => {
-    expect(BUILTBOT_BRANCH).toBe('builtbot-web');
+describe('source of the chat interface', () => {
+  it('is the dreambim-chat folder next to the DreamBIM checkout', () => {
+    expect(chatDir(undefined, '/x/DreamBIM/studio')).toBe(resolve('/x/dreambim-chat'));
+    expect(chatDir('', '/x/DreamBIM/studio')).toBe(resolve('/x/dreambim-chat'));
   });
 
-  it('en la rama y sin cambios en frontend/ deja compilar y da el commit', () => {
-    expect(checkBuiltBotSource({ branch: 'builtbot-web', dirtyFrontend: [], commit: 'abc1234' })).toEqual({ ok: true, commit: 'abc1234' });
+  it('DREAMBIM_CHAT_DIR points to another folder', () => {
+    expect(chatDir('/y/chat', '/x/DreamBIM/studio')).toBe(resolve('/y/chat'));
+  });
+
+  it('the branch that is published is main', () => {
+    expect(CHAT_BRANCH).toBe('main');
+  });
+
+  it('on the branch and without changes in frontend/ it lets it build and gives the commit', () => {
+    expect(checkChatSource({ branch: 'main', dirtyFrontend: [], commit: 'abc1234' })).toEqual({ ok: true, commit: 'abc1234' });
   });
 
   it('on another branch it refuses and says which one it is on', () => {
-    expect(checkBuiltBotSource({ branch: 'New-structure', dirtyFrontend: [], commit: 'abc1234' })).toEqual({
+    expect(checkChatSource({ branch: 'feat/redesign', dirtyFrontend: [], commit: 'abc1234' })).toEqual({
       ok: false,
-      reason: 'chatbot-revit must be on branch builtbot-web (is on New-structure)',
+      reason: 'dreambim-chat must be on branch main (is on feat/redesign)',
     });
   });
 
-  it('con cambios sin confirmar en frontend/ se niega y los nombra', () => {
+  it('with uncommitted changes in frontend/ it refuses and names them', () => {
     expect(
-      checkBuiltBotSource({ branch: 'builtbot-web', dirtyFrontend: ['frontend/src/a.ts', 'frontend/src/b.tsx'], commit: 'abc1234' }),
-    ).toEqual({ ok: false, reason: 'chatbot-revit/frontend has uncommitted changes: frontend/src/a.ts, frontend/src/b.tsx' });
+      checkChatSource({ branch: 'main', dirtyFrontend: ['frontend/src/a.ts', 'frontend/src/b.tsx'], commit: 'abc1234' }),
+    ).toEqual({ ok: false, reason: 'dreambim-chat/frontend has uncommitted changes: frontend/src/a.ts, frontend/src/b.tsx' });
   });
 
   it('on a detached branch (HEAD) it also refuses', () => {
-    const r = checkBuiltBotSource({ branch: 'HEAD', dirtyFrontend: [], commit: 'abc1234' });
-    expect(r.ok).toBe(false);
+    expect(checkChatSource({ branch: 'HEAD', dirtyFrontend: [], commit: 'abc1234' }).ok).toBe(false);
   });
 
   it('the branch comes before the changes: the branch is warned about first', () => {
-    const r = checkBuiltBotSource({ branch: 'master', dirtyFrontend: ['frontend/x'], commit: 'abc' });
-    expect(r).toMatchObject({ ok: false, reason: expect.stringContaining('must be on branch builtbot-web') });
+    const r = checkChatSource({ branch: 'feat/x', dirtyFrontend: ['frontend/x'], commit: 'abc' });
+    expect(r).toMatchObject({ ok: false, reason: expect.stringContaining('must be on branch main') });
   });
 });

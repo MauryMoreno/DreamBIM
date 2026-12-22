@@ -1,38 +1,29 @@
-// Copia la interfaz de BuiltBot dentro de Studio (npm run sync-builtbot):
-//   1. compila chatbot-revit/frontend con el prefijo /builtbot;
-//   2. la copia a studio/public/builtbot/ (fuera de git);
-// La carpeta out/ de BuiltBot se deja como estaba: la usa su app de Revit.
+// Copies the Assistant's interface into Studio (npm run sync-builtbot):
+//   1. builds dreambim-chat/frontend with the /builtbot prefix;
+//   2. copies it to studio/public/builtbot/ (outside git).
 import { execSync } from 'node:child_process';
-import { cpSync, existsSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chatDir } from './web/builtbot-guard';
 
 const studio = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const chatbot = process.env.IFCX_CHATBOT_DIR
-  ? resolve(process.env.IFCX_CHATBOT_DIR)
-  : resolve(studio, '..', '..', 'chatbot-revit');
-const frontend = join(chatbot, 'frontend');
+const frontend = join(chatDir(process.env.DREAMBIM_CHAT_DIR, studio), 'frontend');
 const out = join(frontend, 'out');
-const backup = join(frontend, 'out.ifcx-backup');
 const dest = join(studio, 'public', 'builtbot');
 
 if (!existsSync(join(frontend, 'package.json'))) {
-  throw new Error(`BuiltBot not found at ${frontend}. Set IFCX_CHATBOT_DIR to the chatbot-revit folder.`);
+  throw new Error(`The chat was not found at ${frontend}. Set DREAMBIM_CHAT_DIR to the dreambim-chat folder.`);
+}
+if (!existsSync(join(frontend, 'node_modules'))) {
+  throw new Error(`The chat has no dependencies installed. Run pnpm install in ${frontend}.`);
 }
 
-// la build con prefijo pisa out/: se aparta la de la app de Revit y se repone al final
-rmSync(backup, { recursive: true, force: true });
-if (existsSync(out)) renameSync(out, backup);
-try {
-  console.log(`Building BuiltBot (${frontend}) with base path /builtbot…`);
-  // sin el NODE_ENV que pone vite-node: con un valor distinto de production, Next falla al pre-renderizar
-  const { NODE_ENV: _nodeEnv, ...env } = process.env;
-  execSync('npm run build', { cwd: frontend, stdio: 'inherit', env: { ...env, BUILTBOT_BASE_PATH: '/builtbot' } });
-  rmSync(dest, { recursive: true, force: true });
-  cpSync(out, dest, { recursive: true });
-} finally {
-  rmSync(out, { recursive: true, force: true });
-  if (existsSync(backup)) renameSync(backup, out);
-}
+console.log(`Building the chat (${frontend}) with base path /builtbot…`);
+// without the NODE_ENV that vite-node sets: with a value other than production, Next fails to pre-render
+const { NODE_ENV: _nodeEnv, ...env } = process.env;
+execSync('npm run build', { cwd: frontend, stdio: 'inherit', env: { ...env, BUILTBOT_BASE_PATH: '/builtbot' } });
+rmSync(dest, { recursive: true, force: true });
+cpSync(out, dest, { recursive: true });
 
-console.log(`BuiltBot copied to ${dest}.`);
+console.log(`Chat copied to ${dest}.`);
